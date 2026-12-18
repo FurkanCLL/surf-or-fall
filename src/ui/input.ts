@@ -25,6 +25,7 @@ export class Input {
       stick.style.transform = `translate(${reach*this.turn}px,${-reach*this.pump}px)`
     }
     hud.onpointerdown = event => {
+      if (hud.classList.contains('watching')) return
       if (event.button !== 0 || this.pointer !== null) return
       const target = event.target as Element
       if (target.closest('button')) return
@@ -39,6 +40,12 @@ export class Input {
       move(event)
     }
     hud.onpointermove = move
+    // A click without a drag is a jump. Let the player keep steering by
+    // holding the mouse down without triggering a jump on release.
+    hud.onpointerup = event => {
+      if (event.pointerId === this.pointer && event.pointerType === 'mouse' &&
+          Math.hypot(event.clientX-x,event.clientY-y) < 6) this.jump = true
+    }
     hud.onlostpointercapture = event => {
       if (this.pointer === event.pointerId) this.resetPointer()
     }

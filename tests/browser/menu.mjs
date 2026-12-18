@@ -7,7 +7,7 @@ import { chromium } from 'playwright'
 // smaller touch layout. The hosted version is covered separately by game.mjs.
 const browser = await chromium.launch({ channel:process.argv[2] || 'chrome',args:['--enable-unsafe-swiftshader'] })
 const errors = []
-const url = pathToFileURL('WebSurf.html').href
+const url = pathToFileURL('Surf-or-Fall.html').href
 mkdirSync('test-results',{recursive:true})
 async function open(width,height,touch=false) {
   const page = await browser.newPage({viewport:{width,height},offline:true,hasTouch:touch,isMobile:touch})
@@ -26,15 +26,17 @@ async function shot(page,name) {
 try {
   const page = await open(1440,900)
   const click = id => page.locator('#'+id).click()
+  assert.equal(await page.title(),'Surf or Fall')
+  assert.ok(await page.locator('.brand img').evaluate(img=>img.complete && img.naturalWidth>0))
   await shot(page,'menu')
   await click('maps')
-  await page.waitForFunction(()=>Array.from(document.images).every(i=>i.complete))
-  assert.equal(await page.locator('.card').count(),18)
-  assert.ok(await page.evaluate(()=>Array.from(document.images).every(i=>i.naturalWidth===512)))
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('.card img')).every(i=>i.complete))
+  assert.equal(await page.locator('.card').count(),20)
+  assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll('.card img')).every(i=>i.naturalWidth===512)))
   await shot(page,'library')
   for (const grade of ['Easy','Medium','Hard']) {
     await page.getByRole('button',{name:grade,exact:true}).click()
-    assert.equal(await page.locator('.card').count(),6)
+    assert.equal(await page.locator('.card').count(),grade==='Easy' ? 6 : 7)
   }
   await page.locator('.card').filter({hasText:'Black Diamond'}).click()
   assert.equal(await page.locator('#title').textContent(),'Black Diamond')
@@ -62,7 +64,7 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.locator('#title').textContent(),'Viper Canyon')
   await page.close()
-  console.log('Offline launch, all 18 previews, difficulty filters, selection and settings passed')
+  console.log('Offline launch, all 20 previews, difficulty filters, selection and settings passed')
 
   const mobile = await open(390,844,true)
   const tap = id => mobile.locator('#'+id).tap()
@@ -84,7 +86,12 @@ try {
   await shot(mobile,'mobile-ride')
   await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
   await mobile.waitForFunction(()=>!document.querySelector('#stick').style.transform)
+  // Time the first transfer using the visible prompt and tap twice.
+  await mobile.locator('#gap-cue.now').waitFor({timeout:15000})
   await tap('jump')
+  await mobile.locator('#gap-cue').waitFor({state:'hidden',timeout:2000})
+  await tap('jump')
+  await mobile.getByText('Double jump',{exact:true}).waitFor({timeout:2500})
   await tap('pause')
   await mobile.locator('#paused').waitFor()
   await tap('pause-settings')
@@ -99,6 +106,19 @@ try {
   await shot(mobile,'landscape')
   await tap('prev')
   assert.equal(await mobile.locator('#title').textContent(),'Skyline')
+  await mobile.locator('label[for=view]').tap()
+  await tap('maps')
+  await mobile.locator('.card').filter({hasText:'Moonveil'}).tap()
+  await shot(mobile,'moonveil-menu')
+  await tap('surf')
+  assert.ok(await mobile.locator('#touch').isHidden())
+  await tap('pause')
+  await tap('skip')
+  assert.equal(await mobile.locator('#run-name').textContent(),'Sunset Bay')
+  assert.equal(await mobile.title(),'Surf or Fall')
+  await tap('pause')
+  await tap('quit')
+  assert.ok(await mobile.locator('#personal').isHidden())
   assert.deepEqual(errors,[])
   console.log('Touch selection, steering, jump, pause, nested settings and rotation passed')
 } finally {

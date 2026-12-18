@@ -48,6 +48,13 @@ export class Ride implements Rider {
   get gap() { return this.course.gaps[this.gapIndex] }
   get toLip() { return this.gap ? (this.gap.start-this.s)/this.speed : Infinity }
   get canDouble() { return !this.grounded && this.airJump && !this.falling && this.grace <= 0 }
+  get canLaunch() { return this.grounded || this.grace > 0 }
+  get jumpWindow() {
+    // Leave room for the longer outside line through a bend. Once past the
+    // lip the grace timer, not a distance estimate, owns the end of the cue.
+    const lead = this.course.grade === 'Easy' ? .48 : this.course.grade === 'Medium' ? .4 : .30
+    return this.canLaunch && this.toLip <= lead
+  }
   get needsRescue() {
     if (!this.gap || !this.canDouble || this.toLip > 0) return false
     const t = (this.gap.end - this.s) / this.speed
@@ -55,7 +62,7 @@ export class Ride implements Rider {
   }
 
   private takeoff() {
-    const near = this.toLip <= .72 && this.toLip >= -GRACE-.04
+    const near = this.toLip <= .72 && (this.toLip >= 0 || this.grace > 0)
     if (this.grounded || this.grace > 0) {
       this.airJump = true
       this.lift = Math.max(0, this.lift)
@@ -78,8 +85,10 @@ export class Ride implements Rider {
       // Reset downward velocity. A second press remains useful after the apex.
       this.airJump = false
       this.doubleJumps++
-      this.vertical = clamp(13.6 - this.lift*.75, 8, 15)
-      this.gravity = GRAVITY
+      // Even a quick double tap should carry at least as far as a single
+      // takeoff. Retain the gentler gravity used on the longest transfers.
+      this.vertical = Math.max(this.vertical + 1.6, clamp(14 - this.lift*.75, 8, 15))
+      this.gravity = Math.min(this.gravity, GRAVITY)
     } else return
     this.jumps++
   }

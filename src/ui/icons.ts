@@ -1,5 +1,8 @@
 // Share the same strokes between touch controls, dialogs and the HUD.
 const paths = {
+  gamepad:'<path d="M8 5h8c3 0 4 2 5 7l1 5c.3 2-1.6 3.3-3.1 2L15.5 16h-7l-3.4 3C3.6 20.3 1.7 19 2 17l1-5c1-5 2-7 5-7Z"/><path d="M6 10.7h4m-2-2v4m7.1-.7h.15m2.35-2.6h.15"/>',
+  eye:'<path d="M1.5 12q10.5-16 21 0-10.5 16-21 0Z"/><circle cx="12" cy="12" r="3.25"/>',
+  finish:'<path d="M4 21V4h16v12H4"/><path fill="currentColor" stroke="none" d="M4 4h4v4H4zm8 0h4v4h-4zM8 8h4v4H8zm8 0h4v4h-4zM4 12h4v4H4zm8 0h4v4h-4z"/>',
   play: '<path fill="currentColor" d="M5 4.7A1.7 1.7 0 0 1 7.6 3.2l12.1 7.3a1.75 1.75 0 0 1 0 3L7.6 20.8A1.7 1.7 0 0 1 5 19.3Z"/>',
   pause: '<path d="M8.5 5v14m7-14v14" stroke-width="4"/>',
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',

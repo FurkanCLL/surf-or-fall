@@ -1,15 +1,23 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { rolldown } from 'rolldown'
 
 // The static build stays cacheable. This second copy also opens directly from disk.
 const text = name => readFileSync('dist/'+name,'utf8')
 const embed = (name,mime) => 'data:'+mime+';base64,'+readFileSync('dist/'+name,'base64')
 const assets = readdirSync('dist/assets')
-const modules = assets.filter(name=>name.endsWith('.js'))
 const sheets = assets.filter(name=>name.endsWith('.css'))
-assert.equal(modules.length,1,'The offline edition expects one JS module')
 assert.equal(sheets.length,1,'The offline edition expects one stylesheet')
-const moduleText = text('assets/'+modules[0]).replaceAll(/<\/script/gi,'<\\/script')
+// Recombine the exact hosted chunks for local file URLs. The portable game
+// has no module requests and therefore needs no local HTTP server.
+const page = text('index.html')
+const entry = page.match(/<script type="module"[^>]*src="\.\/(assets\/[^"]+\.js)"/)?.[1]
+assert.ok(entry, 'Missing game entry point')
+const bundle = await rolldown({input:'dist/'+entry})
+const {output} = await bundle.generate({format:'es',codeSplitting:false,minify:true})
+await bundle.close()
+assert.ok(output.length === 1 && output[0].type==='chunk' && !output[0].imports.length)
+const moduleText = output[0].code.replaceAll(/<\/script/gi,'<\\/script')
 const css = text('assets/'+sheets[0]).replace(/url\(\.\/([\w.-]+\.woff2)\)/g,
   (_,font) => 'url('+embed('assets/'+font,'font/woff2')+')')
 const maps = {}
@@ -21,12 +29,13 @@ const licenses = ['three','@fontsource-variable/montserrat','@fontsource-variabl
   .map(pkg=>pkg+'\n'+readFileSync('node_modules/'+pkg+'/LICENSE','utf8')).join('\n\n')
 writeFileSync('dist/THIRD_PARTY.txt',licenses)
 
-const html = text('index.html')
+const html = page.replace(/<link rel="modulepreload"[^>]*>/g,'')
+  .replace('./surf-or-fall.webp',embed('surf-or-fall.webp','image/webp'))
   .replace('./wave.svg',embed('wave.svg','image/svg+xml'))
   .replace(/<script type="module"[^>]+><\/script>/,()=>'<script type="module">'+moduleText+'</script>')
   .replace(/<link rel="stylesheet"[^>]+>/,()=>'<style>'+css+'</style>')
   .replace('</body>',()=>'<script type="application/json" id="embedded-maps">'+JSON.stringify(maps)
     +'</script>\n<!--\n'+licenses+'\n-->\n</body>')
 assert.ok(!html.includes('src="./assets/') && !html.includes('href="./assets/'))
-writeFileSync('WebSurf.html',html)
-console.log('Portable WebSurf.html built with',Object.keys(maps).length,'map previews.')
+writeFileSync('Surf-or-Fall.html',html)
+console.log('Portable Surf-or-Fall.html built with',Object.keys(maps).length,'map previews.')

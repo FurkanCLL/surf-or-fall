@@ -12,6 +12,7 @@ const distance = (course: Course) => (course.length/1000).toFixed(2) + ' km'
 // The double-click edition embeds its thumbnails. Hosted copies load normal URLs.
 const embedded = document.getElementById('embedded-maps')
 const previews: Record<string,string> = embedded ? JSON.parse(embedded.textContent!) : {}
+export const coverFor = (course: Course) => previews[course.id] ?? `${import.meta.env.BASE_URL}maps/${course.id}.jpg`
 const grade = (course: Course) =>
   `<i class="grade" data-grade="${course.grade}" aria-hidden="true"><b></b><b></b><b></b></i>${course.grade}`
 
@@ -38,7 +39,7 @@ function openLibrary(profile: Profile, select: (course: Course) => void) {
       const best = profile.records.get(course.id)
       if (course === profile.course) button.setAttribute('aria-current','true')
       // All strings here come from authored courses or formatted numbers.
-      const cover = previews[course.id] ?? `${import.meta.env.BASE_URL}maps/${course.id}.jpg`
+      const cover = coverFor(course)
       button.innerHTML = `<img src="${cover}" alt="" width="512" height="288">
         <b>${course.name}</b><span>${grade(course)} · ${distance(course)}</span>
         ${best ? '<span class="record" data-rank="'+medal(course.id,best.time).rank+'">'+icon('trophy')+clock(best.time)+'</span>' : ''}`
@@ -67,7 +68,6 @@ function openLibrary(profile: Profile, select: (course: Course) => void) {
 export function paintSelection(profile: Profile) {
   const {course,records} = profile
   el('title').textContent = course.name
-  document.title = course.name + ' · WebSurf'
   el('difficulty').innerHTML = grade(course)
   el('length').innerHTML = icon('route') + distance(course)
   el('index').textContent = String(courses.indexOf(course)+1).padStart(2,'0')

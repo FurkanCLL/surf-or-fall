@@ -84,7 +84,7 @@ test('only a faster completed ride replaces a personal best', () => {
 test('View cannot score and old automatic records stay separate', () => {
   const storage = new MemoryStorage()
   const {rider,splits,trail} = run(courses[0])
-  storage.setItem('websurf.v1.sunset-bay',JSON.stringify({time:rider.elapsed,splits,trail}))
+  storage.setItem('surf-or-fall.v1.sunset-bay',JSON.stringify({time:rider.elapsed,splits,trail}))
   const profile = new Profile(storage,courses,false)
   assert.equal(profile.records.size,0)
   assert.equal(profile.complete({...rider,mode:'view'},splits,trail),false)
@@ -110,9 +110,9 @@ test('corrupt values are skipped without losing valid neighbouring records', () 
   const second = run(courses[1])
   const time = second.rider.elapsed
   const { splits, trail } = second
-  const key = 'websurf.v1.play.' + courses[1].id
-  storage.setItem('websurf.v1.selected', '"removed-map"')
-  storage.setItem('websurf.v1.settings', JSON.stringify({
+  const key = 'surf-or-fall.v1.play.' + courses[1].id
+  storage.setItem('surf-or-fall.v1.selected', '"removed-map"')
+  storage.setItem('surf-or-fall.v1.settings', JSON.stringify({
     volume: -1, music: 2, muted: 1, motion: null, ghost: 'yes', quality: 'Ultra', fov: '70',
   }))
   for (const payload of [

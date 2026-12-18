@@ -18,7 +18,7 @@ export interface RecordTime {
   trail: number[]
 }
 
-const prefix = 'websurf.v1.'
+const prefix = 'surf-or-fall.v1.'
 const bounded = (n: unknown, min: number, max: number, fallback: number) =>
   typeof n === 'number' && n >= min && n <= max ? n : fallback
 

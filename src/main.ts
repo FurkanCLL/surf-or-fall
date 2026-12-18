@@ -2,8 +2,8 @@ import './ui/styles.css'
 import { Ride, STEP } from './game/ride'
 import { clock, Profile, recordPoint } from './game/profile'
 import { courses } from './game/courses'
-import { medal } from './game/medals'
-import { icon } from './ui/icons'
+import { pilot } from './game/pilot'
+import { feedback, revealPlayer, showResult, startHud, updateHud } from './ui/race'
 import type { Course } from './game/types'
 import { Sound } from './sound'
 import { Input } from './ui/input'
@@ -20,12 +20,8 @@ const sound = new Sound()
 const input = new Input()
 const paused = dialog('paused')
 const results = dialog('results')
-const speed = el('speed')
-const timer = el('timer')
-const progress = el('fill')
-const hint = el('hint')
 const split = el('split')
-const touch = matchMedia('(pointer:coarse)')
+const watching = el('view') as HTMLInputElement
 let view: View
 let state: 'menu' | 'riding' | 'paused' | 'finished' = 'menu'
 let ride: Ride
@@ -34,8 +30,6 @@ let trail: number[] = []
 let accumulator = 0
 let lastTime = 0
 let splitUntil = 0
-let boostUntil = 0
-let coached = false
 let frame = 0
 
 function nextCourse(dir: number) {
@@ -49,14 +43,15 @@ function load(course: Course) {
 
 function home(course = profile.course) {
   cancelAnimationFrame(frame)
+  if (state!=='menu') sound.stop()
   state = 'menu'
   paused.close()
   results.close()
-  sound.stop()
   if (course !== profile.course) load(course)
   el('home').hidden = false
   el('hud').hidden = true
   paintSelection(profile)
+  if (!document.hidden) sound.menu(course.theme)
   view.draw(0)
 }
 
@@ -67,28 +62,20 @@ function begin(course = profile.course) {
   results.close()
   sound.unlock()
   if (course !== profile.course) load(course)
-  ride = new Ride(course)
+  ride = new Ride(course, watching.checked ? 'view' : 'play')
   input.clear()
   view.jumpIn()
   sound.start(course.theme)
   sound.cue('jump')
   trail = []
-  recordPoint(trail,ride)
+  if (ride.mode==='play') recordPoint(trail,ride)
   splits = []
   accumulator = 0
-  splitUntil = boostUntil = 0
+  splitUntil = 0
   el('home').hidden = true
-  el('hud').hidden = false
-  el('run-name').textContent = course.name
-  el('progress').querySelectorAll('i').forEach(tick => tick.remove())
-  for (const s of course.checkpoints) {
-    const tick = document.createElement('i')
-    tick.style.left = (s / course.length * 100)+'%'
-    el('progress').append(tick)
-  }
   split.textContent = ''
-  updateCheckpoints()
-  updateHud()
+  startHud(ride)
+  el('hud').focus()
   view.draw(0,ride)
   lastTime = performance.now()
   frame = requestAnimationFrame(loop)
@@ -100,6 +87,7 @@ function pause() {
   cancelAnimationFrame(frame)
   input.clear()
   sound.pause()
+  revealPlayer()
   paused.showModal()
 }
 
@@ -107,46 +95,34 @@ function resume() {
   if (state !== 'paused') return
   state = 'riding'
   paused.close()
+  // The dialog may restore focus to Pause. Space should jump on return.
+  el('hud').focus()
   sound.unlock()
   sound.resume()
+  revealPlayer()
   lastTime = performance.now()
   frame = requestAnimationFrame(loop)
 }
 
 function finish() {
+  // Spectators never enter the results or persistence path. The playlist
+  // wraps to the first course with the same automatic controls.
+  if (ride.mode==='view') {
+    begin(nextCourse(1))
+    return
+  }
   state = 'finished'
   input.clear()
-  coached = true
   sound.cue('finish')
   sound.stop()
-  const course = profile.course
-  const previous = profile.records.get(course.id)
-  const best = profile.complete(ride,splits,trail)
-  if (best) view.setTrail(trail)
+  const previous = profile.records.get(ride.course.id)
+  if (profile.complete(ride,splits,trail)) view.setTrail(trail)
   el('hud').hidden = true
-  const score = medal(course.id,ride.elapsed)
-  el('result-name').textContent = course.name
-  el('medal').dataset.rank = score.rank
-  el('medal').innerHTML = icon('trophy') + score.rank
-  el('target').textContent = score.target ? score.next+' at '+clock(score.target) : 'Top medal'
-  el('result-heading').textContent = best && previous ? 'New record' : 'Finish'
-  el('total').textContent = clock(ride.elapsed)
-  const difference = previous ? previous.time-ride.elapsed : 0
-  el('record').textContent = !profile.persistent ? 'Records are available for this session only.' :
-    previous && best ? difference.toFixed(3)+'s faster than your best' :
-    best ? 'First personal best' : 'Personal best  ' + clock(previous!.time)
-  el('peak').textContent = Math.round(ride.peak*3.6)+' km/h'
-  el('boosts').textContent = ride.boosts+' / '+course.boosts.length
-  results.showModal()
-}
-
-function updateCheckpoints() {
-  el('run-check').textContent = `Checkpoint ${ride.checkpoint} / ${profile.course.checkpoints.length}`
+  showResult(ride,nextCourse(1),profile,previous?.time)
 }
 
 function checkpoint() {
   sound.cue('checkpoint')
-  updateCheckpoints()
   const time = ride.elapsed
   const previous = profile.records.get(profile.course.id)?.splits[ride.checkpoint-1]
   splitUntil = time+2
@@ -155,52 +131,53 @@ function checkpoint() {
   splits.push(time)
 }
 
-function updateHud() {
-  timer.textContent = clock(ride.elapsed)
-  speed.textContent = String(Math.round(ride.speed*3.6))
-  progress.style.transform = `scaleX(${ride.s/profile.course.length})`
-  if (splitUntil && ride.elapsed>splitUntil) {
-    splitUntil = 0
+function tick() {
+  const { grounded, boosts, jumps, doubleJumps, perfects, falling } = ride
+  const auto = ride.mode==='view'
+  ride.step(auto ? pilot(ride) : input.read())
+  if (!falling && ride.falling) sound.cue('fall')
+  if (falling && !ride.falling) {
+    // Drop the abandoned part of the ghost line and any replayed splits.
+    trail.length = Math.ceil(ride.s/4)*2
+    splits.length = ride.checkpoint
     split.textContent = ''
+    view.jumpIn()
+    feedback(ride,'Try again',.65)
+  } else if (jumps !== ride.jumps) {
+    if (doubleJumps !== ride.doubleJumps) {
+      feedback(ride,'Double jump')
+      sound.cue('double')
+    } else if (perfects !== ride.perfects) {
+      feedback(ride,'Perfect jump')
+      sound.cue('perfect')
+    } else sound.cue('jump')
+  } else if (!grounded && ride.grounded) sound.cue('land')
+  if (ride.boosts>boosts) {
+    sound.cue('boost')
+    view.kick()
+    feedback(ride,'Boost')
   }
-  const boost = ride.elapsed < boostUntil
-  let message = ''
-  if (boost) message = 'Boost'
-  else if (!coached && !profile.records.size) {
-    if (ride.elapsed<3.6) message = touch.matches ? 'Drag the pad to steer' : 'A / D to steer'
-    else if (ride.elapsed<6.8) message = touch.matches ? 'Slide up to dive' : 'W to dive · S to lift'
-    else if (ride.elapsed<10) message = 'Hit the triple arrows for speed'
-    else coached = true
-  }
-  if (hint.textContent !== message) {
-    hint.textContent = message
-    hint.classList.toggle('boost',boost)
+  if (!auto) {
+    if (ride.checkpoint > splits.length) checkpoint()
+    if (!ride.falling) recordPoint(trail,ride)
   }
 }
 
-// Only the riding state schedules another frame. Menus are static, and
-// returning from a background tab never fast-forwards the simulation.
 function loop(now: number) {
   if (state !== 'riding') return
   const dt = Math.max(0,Math.min((now-lastTime)/1000,.25))
   lastTime = now
   accumulator += dt
   while (accumulator >= STEP && !ride.finished) {
-    const grounded = ride.grounded
-    const boost = ride.boosts
-    ride.step(input.read())
-    if (grounded !== ride.grounded) sound.cue(ride.grounded ? 'land' : 'jump')
-    if (ride.boosts>boost) {
-      sound.cue('boost')
-      view.kick()
-      boostUntil = ride.elapsed+.87
-    }
-    if (ride.checkpoint > splits.length) checkpoint()
-    recordPoint(trail,ride)
+    tick()
     accumulator -= STEP
   }
   sound.tick(ride)
-  updateHud()
+  if (splitUntil && ride.elapsed>splitUntil) {
+    splitUntil = 0
+    split.textContent = ''
+  }
+  updateHud(ride)
   view.draw(ride.elapsed,ride,dt)
   if (ride.finished) finish()
   else frame = requestAnimationFrame(loop)
@@ -211,6 +188,18 @@ function controls() {
     view.refreshQuality()
     redraw()
   })
+  // A mode change only sets up the next launch. Native radio buttons keep
+  // the arrow-key behaviour predictable for keyboard users.
+  const mode = el('mode')
+  const syncMode = () => {
+    el('launch').textContent = watching.checked ? 'Watch' : 'Surf'
+    el('home').classList.toggle('view-selected',watching.checked)
+  }
+  mode.onchange = syncMode
+  syncMode()
+  el('hud').addEventListener('pointermove',revealPlayer)
+  el('hud').addEventListener('pointerdown',revealPlayer)
+  el('skip').onclick = () => begin(nextCourse(1))
   el('surf').onclick = () => begin()
   el('prev').onclick = () => home(nextCourse(-1))
   el('next').onclick = () => home(nextCourse(1))
@@ -227,6 +216,8 @@ function controls() {
     const key = event.code
     if (state==='menu') {
       if (event.repeat) return
+      if (mode.contains(event.target as Node) && key.startsWith('Arrow')) return
+      if (key==='Enter' && mode.contains(event.target as Node)) begin()
       if (key==='ArrowLeft' || key==='ArrowRight') home(nextCourse(key==='ArrowRight'?1:-1))
       if (key==='Space' && !(event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible'))) {
         event.preventDefault()
@@ -236,16 +227,38 @@ function controls() {
       if (key==='Escape' || key==='KeyP') {
         event.preventDefault()
         if (!event.repeat) pause()
-      } else if (key==='KeyR' && !event.repeat) begin()
-      else if (key==='Space' || key.startsWith('Arrow') || ['KeyW','KeyS','KeyA','KeyD'].includes(key)) {
+      } else if (ride.mode==='view' && key==='ArrowRight' && !event.repeat) begin(nextCourse(1))
+      else if (key==='KeyR' && !event.repeat) begin()
+      else if (ride.mode==='play' && (key==='Space' || key.startsWith('Arrow') || ['KeyW','KeyS','KeyA','KeyD'].includes(key))) {
         if (key==='Space' && event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible')) return
         event.preventDefault()
         if (!event.repeat) input.press(key)
       }
     }
   })
-  window.addEventListener('blur',pause)
-  document.addEventListener('visibilitychange',() => { if (document.hidden) pause() })
+  // A visible View window can keep playing beside another app. Suspend
+  // background tabs without asking a spectator to resume on every return.
+  window.addEventListener('blur',() => { if (ride?.mode==='play') pause() })
+  document.addEventListener('visibilitychange',() => {
+    if (state==='riding' && ride.mode==='view') {
+      if (document.hidden) {
+        cancelAnimationFrame(frame)
+        sound.pause()
+      } else {
+        sound.resume()
+        lastTime = performance.now()
+        frame = requestAnimationFrame(loop)
+      }
+    } else if (document.hidden) pause()
+    if (state==='menu') {
+      if (document.hidden) sound.stop()
+      else sound.menu(profile.course.theme)
+    }
+  })
+  // Browsers may keep the audio context suspended until the first gesture.
+  for (const kind of ['pointerdown','keydown'] as const) {
+    document.addEventListener(kind,() => sound.unlock(),{capture:true})
+  }
   window.addEventListener('resize',() => { view.resize(); redraw() })
 }
 

@@ -63,6 +63,15 @@ test('All courses are playable with simple jumps and View earns its boosts with 
   }
 })
 
+test('The first jump cue works on both sides of each ramp and under sustained dives', () => {
+  for (const course of courses) {
+    for (const turn of [-1,0,1]) for (const pump of [-1,0,1]) {
+      const rider = complete(course, r => ({turn,pump,jump:r.jumpWindow}))
+      assert.equal(rider.jumps, course.gaps.length, course.name)
+    }
+  }
+})
+
 test('A missed lip has a short grace period and an early jump can be rescued once', () => {
   const r = new Ride(courses[0])
   while (r.s<r.gap.start+2) r.step(idle)
@@ -92,6 +101,17 @@ test('Clean takeoffs and controlled dives reward timing', () => {
   assert.equal(sweet.perfects,c.gaps.length)
   assert.ok(sweet.elapsed < neutral.elapsed && dive.elapsed < neutral.elapsed)
   assert.deepEqual(complete(c,pilot,'view'),complete(c,pilot,'view'))
+})
+
+test('A quick second tap still clears long transfers', () => {
+  for (const c of courses) {
+    let remaining = 0
+    const r = complete(c, rider => {
+      if (rider.grounded && rider.toLip<.27) remaining = 2
+      return {...idle,jump:remaining-- > 0}
+    })
+    assert.equal(r.doubleJumps,c.gaps.length)
+  }
 })
 
 test('A retry never farms boosts or skips a gap', () => {

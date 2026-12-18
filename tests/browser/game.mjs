@@ -24,7 +24,7 @@ try {
       cookies: [],
       origins: [{
         origin: new URL(url).origin,
-        localStorage: [{ name: 'websurf.v1.settings', value: JSON.stringify({ quality: 'Low', muted: true }) }],
+        localStorage: [{ name: 'surf-or-fall.v1.settings', value: JSON.stringify({ quality: 'Low', muted: true }) }],
       }],
     },
   })
@@ -43,7 +43,7 @@ try {
     return Number(minutes) * 60 + Number(seconds)
   }
   const progress = () => page.locator('#fill').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a)
-  const record = () => page.evaluate(() => JSON.parse(localStorage.getItem('websurf.v1.sunset-bay')))
+  const record = () => page.evaluate(() => JSON.parse(localStorage.getItem('surf-or-fall.v1.play.sunset-bay')))
 
   await page.goto(url, { waitUntil: 'networkidle' })
   assert.deepEqual(errors, [])
@@ -81,21 +81,43 @@ try {
   assert.ok(await progress() > distance)
   assert.equal(await record(), null, 'A partial run must not set a record')
 
-  // From here to the finish the browser receives no further keyboard or mouse input.
-  const start = performance.now()
+  await page.locator('#pause').click()
+  await page.locator('#resume').click()
+  await press('Space')
+  assert.ok(await page.locator('#paused').isHidden())
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'hud')
+
+  // Deliberately miss the first transfer. The retry keeps the clock running.
   await press('r')
   assert.ok(await elapsed() < frozen)
   assert.ok(await progress() < distance)
-  console.log('Keyboard launch, steering, boost, pause, resume and restart passed')
-  for (let n = 1; n <= 3; n++) {
-    await page.locator('#run-check').filter({ hasText: 'Checkpoint ' + n + ' / 3' }).waitFor({
-      state: 'attached', timeout: 45_000,
-    })
+  await page.locator('#hint').filter({ hasText: 'Missed gap' }).waitFor({timeout:15000})
+  const missTime = await elapsed()
+  await page.waitForFunction(()=>document.querySelector('#hint').textContent==='Try again')
+  assert.ok(await elapsed()>missTime)
+  assert.ok(await progress()<.10)
+  assert.equal(await record(),null)
+  console.log('Steering, boost, pause, recovery and restart passed')
+
+  // Jump from the live cue, just as a player would. Check the first cue and
+  // wait for it to clear before pressing Space at the next ramp.
+  await press('r')
+  const start = performance.now()
+  const cue = page.locator('#gap-cue.now')
+  for (let gap=0;gap<4;gap++) {
+    await cue.waitFor({timeout:22000})
+    await press('Space')
+    await cue.waitFor({state:'hidden',timeout:2000})
+    if(gap===0) {
+      await wait(340)
+      await press('Space')
+      await page.locator('#hint').filter({hasText:'Double jump'}).waitFor({timeout:2500})
+    }
   }
-  await page.locator('#results').waitFor({ timeout: 45_000 })
+  await page.locator('#results').waitFor({timeout:17000})
   const wallTime = (performance.now() - start) / 1000
   const best = await record()
-  assert.ok(best.time > 35 && best.time < 42)
+  assert.ok(best.time > 31 && best.time < 42)
   assert.ok(wallTime >= best.time - .2, 'The run finished faster than real time')
   assert.equal(best.splits.length, 3)
   assert.ok(best.splits.every((s, i) => s > (best.splits[i - 1] ?? 0) && s < best.time))
@@ -103,12 +125,18 @@ try {
   assert.equal(await text('result-name'), 'Sunset Bay')
   assert.equal(await text('record'), 'First personal best')
   assert.equal(await text('boosts'), '0 / 8')
-  assert.equal(await text('medal'), 'Bronze')
-  assert.equal(await text('target'), 'Silver at 00:35.000')
+  assert.equal(await text('falls'),'0')
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'advance')
+  assert.equal(await text('next-name'),'Snowline')
   const total = await text('total')
   await page.screenshot({path:'test-results/finish.png',animations:'disabled'})
   assert.equal(total, '00:' + best.time.toFixed(3))
-  console.log('Hands-free Sunset Bay', total, 'in', wallTime.toFixed(1), 'seconds of wall time')
+  await page.setViewportSize({width:1366,height:768})
+  await page.screenshot({path:'test-results/finish-desktop.png',animations:'disabled'})
+  await page.setViewportSize({width:390,height:844})
+  await page.screenshot({path:'test-results/finish-mobile.png',animations:'disabled'})
+  await page.setViewportSize({width:720,height:405})
+  console.log('Play Sunset Bay', total, 'in', wallTime.toFixed(1), 'seconds of wall time')
 
   // Advance from results, quit the second ride, then reopen the first saved best.
   await page.locator('#advance').click()
@@ -135,8 +163,27 @@ try {
   await press('p')
   await page.locator('#quit').click()
   assert.deepEqual(await record(), best)
-  assert.deepEqual(errors, [])
+  assert.equal(await page.title(),'Surf or Fall')
   console.log('Results, next map, exit, personal best and reload passed')
+
+  // The spectator must start the next ride without storing the faster bot time.
+  await page.locator('label[for=view]').click()
+  assert.equal(await text('launch'),'Watch')
+  await page.locator('#surf').click()
+  await page.locator('#hud.watching').waitFor()
+  await wait(4100)
+  await page.screenshot({path:'test-results/watch.png'})
+  await page.locator('#run-name').filter({hasText:'Snowline'}).waitFor({state:'attached',timeout:60000})
+  assert.ok(await page.locator('#results').isHidden())
+  assert.deepEqual(await record(),best)
+  assert.equal(await page.title(),'Surf or Fall')
+  await press('Escape')
+  await page.locator('#skip').click()
+  assert.equal(await text('run-name'),'Red Mesa')
+  await press('p')
+  await page.locator('#quit').click()
+  assert.deepEqual(errors, [])
+  console.log('Unscored View, playlist advance and manual skip passed')
 } finally {
   if (errors.length) console.error(errors)
   await browser?.close()
