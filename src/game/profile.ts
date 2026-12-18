@@ -1,4 +1,5 @@
 import type { Course, Rider } from './types'
+import type { Mode } from './ride'
 
 export type Quality = 'Auto' | 'High' | 'Low'
 export interface Preferences {
@@ -57,7 +58,9 @@ export class Profile {
     const selected = read(storage,'selected')
     this.course = courses.find(c => c.id === selected) ?? courses[0]
     for (const course of courses) {
-      const best = read(storage,course.id)
+      // The first prototype had automatic transfers. Preserve those old
+      // records in place, outside the manual timing table.
+      const best = read(storage,'play.'+course.id)
       if (!best || !bounded(best.time,1,3600,0)) continue
       if (!Array.isArray(best.splits) || best.splits.length !== course.checkpoints.length ||
         !best.splits.every((s: number,i: number) => Number.isFinite(s) && s > (best.splits[i-1] ?? 0) && s < best.time)) continue
@@ -83,12 +86,13 @@ export class Profile {
     this.write('selected',course.id)
   }
 
-  complete(rider: Rider, splits: number[], trail: number[]) {
+  complete(rider: Rider & { mode: Mode }, splits: number[], trail: number[]) {
+    if (rider.mode !== 'play') return false
     const old = this.records.get(this.course.id)
     if (!rider.finished || (old && old.time <= rider.elapsed)) return false
     const best = { time:rider.elapsed, splits:splits.slice(), trail:trail.slice() }
     this.records.set(this.course.id,best)
-    this.write(this.course.id,best)
+    this.write('play.'+this.course.id,best)
     return true
   }
 }

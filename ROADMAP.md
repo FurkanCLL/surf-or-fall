@@ -1,6 +1,10 @@
 # WebSurf roadmap
 
-## Product brief
+## Current milestone · Play and View
+
+This is a playable prototype. Keep the assisted camera and minimal interface. Make timing and steering matter in Play. Reserve automatic runs for a score-free View playlist. Refresh the city maps and add two longer fantasy courses. Future courses should give the scenery and the player more time, aiming for at least 90 seconds of normal play.
+
+## Original product brief
 
 A first-person browser surf game for people who bounce off traditional strafe controls. Choose an island or a skyline, jump in, glide down sloping ramps and float over gaps. The default ride takes care of forward motion, turns and landing. Players improve their times by carving down the face, hitting boost lines and timing jumps. Every map is available immediately.
 
@@ -23,7 +27,7 @@ A first-person browser surf game for people who bounce off traditional strafe co
 
 ## Status
 
-All six steps are complete for version 1.0. The game ships as a static site and a self-contained HTML file. It has 18 courses across six regions, 162 gaps, 284 boost pads and 77 intermediate gates. Each course has three medal tiers and a local best line. Map covers come from the same WebGL camera used by the selector.
+The first prototype shipped as a static site and a self-contained HTML file with 18 courses. The milestones above describe that starting point.
 
 The [verification record](docs/VERIFICATION.md) covers the 17 automated tests, Chrome browser checks, offline audio renders and their limits. [Course authoring](docs/COURSES.md) explains how to add or rebalance maps.
 

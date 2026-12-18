@@ -4,7 +4,7 @@
 
 Use Vite, strict TypeScript and Three.js with WebGL 2. UI is a small native HTML layer with modal dialogs. Host the built directory as static files. No credentials, account, service dependencies or remote runtime media. Keep the production entrypoint independent of environment files.
 
-## 002 · Assisted surf
+## 002 · Assisted surf (gap handling superseded by 010)
 
 Decouple longitudinal travel from lateral carving. Simulate position relative to a sloped, changing face so the game handles steering through turns. Resolve height against the same surface the mesh uses. Spring assistance protects the edges. Automatic launch over designed gaps lets an idle player keep moving. Treat the clock as simulation time and explicitly pause on lost focus.
 
@@ -41,3 +41,9 @@ Keep the static site in `dist/`. The build also generates `WebSurf.html` at the 
 The [WebSurf workflow](.github/workflows/pages.yml) installs the locked dependencies with Node.js 24, runs the tests and builds the game. Only a successful build on `main` can publish `dist/`. The deployment job alone gets Pages and identity permissions. A manual run on `main` can redeploy the site.
 
 Keep the relative Vite base so the same build works at `/websurf/` and at a domain root. If the hostname changes, update the README and repository website. Records stay with the original browser origin.
+
+## 010 · Split the ride into Play and View
+
+Keep the assisted camera and lateral carving in both modes. Play leaves the jump to the rider. Allow a short grace period over a lip and one extra jump in the air. A miss returns the rider to the approach with the clock still running. Rewind samples, boosts and checkpoint progress along with the rider.
+
+View drives the same simulation with steering and timed jumps. Loop the playlist without a result screen, medal or record. Store Play records separately so the automatic prototype times never compete with manual runs. Keep existing preferences and old data intact.

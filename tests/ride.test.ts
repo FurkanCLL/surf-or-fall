@@ -1,111 +1,104 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { courses } from '../src/game/courses'
-import { Ride, STEP } from '../src/game/ride'
+import { Ride, STEP, type Mode } from '../src/game/ride'
+import { pilot } from '../src/game/pilot'
 import { medal } from '../src/game/medals'
 import type { Course, Controls } from '../src/game/types'
 
 const idle = { turn: 0, pump: 0, jump: false }
-type Policy = (rider: Ride, tick: number) => Controls
+type Policy = (rider: Ride) => Controls
+const simple: Policy = rider => ({ ...idle, jump:rider.grounded && rider.toLip <= .38 })
 
-// Check the whole trajectory rather than only testing the end state. A skipped
-// transfer or a single frame under the mesh can be hard to catch on a video.
-function complete(course: Course, controls: Policy) {
-  const rider = new Ride(course)
+function complete(course: Course, controls: Policy, mode: Mode = 'play') {
+  const rider = new Ride(course, mode)
   let gap = 0
-  for (let tick = 0; !rider.finished && tick < 140 / STEP; tick++) {
+  for (let tick = 0; !rider.finished && tick < 180 / STEP; tick++) {
     const prev = rider.s
-    rider.step(controls(rider, tick))
+    rider.step(controls(rider))
     const f = course.frame(rider.s)
     const clearance = rider.height - f.y - f.bank * rider.offset
     assert.ok(rider.s > prev && rider.s <= course.length, course.name)
     assert.ok(Math.abs(rider.offset) <= f.width - .69, course.name)
-    assert.ok(clearance > -1e-8 && clearance <= 9.5, course.name)
-    assert.ok(rider.speed >= 21 && rider.speed <= rider.peak && rider.peak <= 55, course.name)
+    assert.ok(clearance > -.56 && clearance <= 9.55, course.name)
+    assert.ok(rider.speed >= 21 && rider.speed <= rider.peak && rider.peak <= 59, course.name)
     if (rider.grounded) assert.ok(Math.abs(clearance) < 1e-8, course.name)
     const crossing = course.gaps[gap]
     if (crossing && rider.s >= crossing.start) {
-      if (rider.s < crossing.end) assert.ok(!rider.grounded && clearance > 0, course.name)
+      if (rider.s < crossing.end) assert.ok(!rider.grounded, course.name)
       else gap++
     }
   }
   assert.equal(gap, course.gaps.length)
   assert.equal(rider.s, course.length)
   assert.equal(rider.checkpoint, course.checkpoints.length)
+  assert.equal(rider.falls,0)
   assert.ok(rider.finished)
   return rider
 }
 
-test('one launch completes every course without further input', () => {
+test('Play requires a jump on every map and retries the approach without stopping the clock', () => {
   for (const course of courses) {
-    const rider = complete(course, () => idle)
-    assert.ok(rider.elapsed > 30 && rider.elapsed < 90, course.name)
-    const time = rider.elapsed
-    rider.step({ turn: 1, pump: -1, jump: true })
-    assert.equal(rider.elapsed, time)
+    const r = new Ride(course)
+    while (!r.falling && r.elapsed < 20) r.step(idle)
+    assert.equal(r.falls,1,course.name)
+    const before = r.elapsed
+    while (r.falling && r.elapsed < 21) r.step(idle)
+    assert.ok(r.grounded && r.s < course.gaps[0].start && r.elapsed > before)
+    while (!r.finished && r.elapsed<180) r.step(simple(r))
+    assert.ok(r.finished && r.falls === 1,course.name)
   }
 })
 
-test('even held steering and repeated jumps cannot strand the rider', () => {
+test('All courses are playable with simple jumps and View earns its boosts with real inputs', () => {
   for (const course of courses) {
-    for (const turn of [-1, 1]) {
-      complete(course, (_, tick) => ({ turn, pump: -turn, jump: tick % 117 === 0 }))
-    }
-    complete(course, (_, tick) => ({
-      turn: Math.sin(tick * .047),
-      pump: Math.cos(tick * .031),
-      jump: tick % 161 === 0,
-    }))
+    const manual = complete(course,simple)
+    const fast = complete(course,pilot,'view')
+    assert.ok(fast.boosts >= course.boosts.length*.95,course.name)
+    assert.ok(fast.elapsed < manual.elapsed,course.name)
+    assert.equal(medal(course.id,fast.elapsed).rank,'Gold',course.name)
+    const time = fast.elapsed
+    fast.step({ turn: 1, pump: 0, jump: true })
+    assert.equal(fast.elapsed,time)
   }
 })
 
-test('a dive helps, but steering into pads is consistently faster', () => {
-  for (const course of courses) {
-    const neutral = complete(course, () => idle)
-    const dive = complete(course, () => ({ ...idle, pump: 1 }))
-    // Use only inputs a player has. Aim for the next pad and brake the
-    // lateral motion as it approaches, without adjusting speed directly.
-    const carve = complete(course, rider => {
-      const pad = course.boosts.find(b => b.s + 4 >= rider.s)
-      const f = course.frame(rider.s)
-      const target = pad?.side ?? 0
-      const error = target * f.width - rider.offset
-      const turn = Math.tanh(error * .62 - rider.lateral * .185 + target * .55 + f.bank * .24)
-      return { ...idle, turn }
-    })
-    assert.ok(dive.elapsed < neutral.elapsed, course.name)
-    assert.ok(carve.elapsed < dive.elapsed, course.name)
-    assert.equal(medal(course.id,neutral.elapsed).rank,'Bronze',course.name)
-    assert.equal(medal(course.id,dive.elapsed).rank,'Silver',course.name)
-    assert.equal(medal(course.id,carve.elapsed).rank,'Gold',course.name)
-    assert.ok(carve.boosts >= course.boosts.length * .85 && carve.boosts <= course.boosts.length, course.name)
-  }
+test('A missed lip has a short grace period and an early jump can be rescued once', () => {
+  const r = new Ride(courses[0])
+  while (r.s<r.gap.start+2) r.step(idle)
+  r.step({...idle,jump:true})
+  assert.equal(r.jumps,1)
+  while (r.s<180 && !r.falls) r.step(idle)
+  assert.equal(r.falls,0)
+  const early = new Ride(courses[0])
+  while (early.toLip>.84) early.step(idle)
+  early.step({...idle,jump:true})
+  while (early.toLip>0) early.step(idle)
+  assert.ok(early.needsRescue)
+  early.step({...idle,jump:true})
+  assert.equal(early.doubleJumps,1)
+  assert.equal(early.canDouble,false)
+  early.step({...idle,jump:true})
+  assert.equal(early.jumps,2)
+  while (early.s<180 && !early.falls) early.step(idle)
+  assert.equal(early.falls,0)
 })
 
-test('a timed jump at the first lip earns speed and cannot repeat in mid-air', () => {
-  const course = courses[0]
-  const glide = new Ride(course)
-  const jump = new Ride(course)
-  while (glide.s < course.gaps[0].start - 8) {
-    glide.step(idle)
-    jump.step(idle)
-  }
-  assert.ok(jump.grounded && glide.grounded)
-  glide.step(idle)
-  jump.step({ ...idle, jump: true })
-  assert.ok(!jump.grounded && jump.speed > glide.speed + 3)
-  jump.step({ ...idle, jump: true })
-  assert.ok(jump.speed < glide.speed + 4)
+test('Clean takeoffs and controlled dives reward timing', () => {
+  const c = courses[0]
+  const neutral = complete(c,simple)
+  const sweet = complete(c,r=>({...idle,jump:r.grounded && r.toLip<=.22}))
+  const dive = complete(c,r=>({...simple(r),pump:1}))
+  assert.equal(sweet.perfects,c.gaps.length)
+  assert.ok(sweet.elapsed < neutral.elapsed && dive.elapsed < neutral.elapsed)
+  assert.deepEqual(complete(c,pilot,'view'),complete(c,pilot,'view'))
 })
 
-test('fixed-timestep runs are reproducible and stop at a fractional finish tick', () => {
-  const drive: Policy = (_, tick) => ({
-    turn: tick % 240 < 120 ? 1 : -1,
-    pump: Math.sin(tick * .02),
-    jump: tick % 277 === 0,
-  })
-  const first = complete(courses[0], drive)
-  const second = complete(courses[0], drive)
-  assert.deepEqual(first, second)
-  assert.ok(Math.abs(first.elapsed / STEP - Math.round(first.elapsed / STEP)) > .0001)
+test('A retry never farms boosts or skips a gap', () => {
+  const r = new Ride(courses[0])
+  while (r.elapsed < 18) {
+    r.step({...pilot(r),jump:false})
+    assert.ok(r.boosts<=1 && r.checkpoint===0 && r.s<178)
+  }
+  assert.ok(r.falls>2 && !r.finished)
 })

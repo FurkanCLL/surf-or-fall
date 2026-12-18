@@ -1,10 +1,10 @@
-import type { Controls, Course, Frame, Rider } from './types'
+import type { Controls, Course, Rider } from './types'
 
-// Keep the clock and the integrator in step regardless of the display refresh rate.
 export const STEP = 1 / 120
-
+export type Mode = 'play' | 'view'
+const GRAVITY = 26
+const GRACE = .17
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
-const floorAt = (frame: Frame, offset: number) => frame.y + frame.bank * offset
 
 export class Ride implements Rider {
   s = 0
@@ -18,32 +18,111 @@ export class Ride implements Rider {
   checkpoint = 0
   grounded = false
   finished = false
+  falls = 0
+  falling = 0
+  jumps = 0
+  doubleJumps = 0
+  perfects = 0
   readonly course: Course
+  readonly mode: Mode
 
+  // Integrate flight relative to the bank beneath the rider. The same jump
+  // should still work when the landing ramp climbs or switches sides.
+  private lift = 0
   private vertical = 9
-  private jumpBuffer = 0
+  private gravity = GRAVITY
+  private grace = 0
+  private airJump = true
   private gapIndex = 0
   private padIndex = 0
-  private arcHeight = 0
   private readonly cruise: number
+  private approach = { station: 0, boosts: 0, pad: 0, checkpoint: 0 }
 
-  constructor(course: Course) {
+  constructor(course: Course, mode: Mode = 'play') {
     this.course = course
-    // The start action is the first jump. The initial impulse carries the rider
-    // onto the face, so no additional input or countdown is necessary.
+    this.mode = mode
     this.height = course.frame(0).y
     this.cruise = { Easy: 30, Medium: 34, Hard: 38 }[course.grade]
   }
 
+  get gap() { return this.course.gaps[this.gapIndex] }
+  get toLip() { return this.gap ? (this.gap.start-this.s)/this.speed : Infinity }
+  get canDouble() { return !this.grounded && this.airJump && !this.falling && this.grace <= 0 }
+  get needsRescue() {
+    if (!this.gap || !this.canDouble || this.toLip > 0) return false
+    const t = (this.gap.end - this.s) / this.speed
+    return this.lift + this.vertical*t - .5*this.gravity*t*t < -.4 && t > .08
+  }
+
+  private takeoff() {
+    const near = this.toLip <= .72 && this.toLip >= -GRACE-.04
+    if (this.grounded || this.grace > 0) {
+      this.airJump = true
+      this.lift = Math.max(0, this.lift)
+      this.vertical = 12.8
+      this.grounded = false
+      this.grace = 0
+      this.gravity = GRAVITY
+      if (near) {
+        // A broad timing window clears a normal approach. The last quarter
+        // second is faster, but a very early jump still needs a second tap.
+        const sweet = this.toLip >= 0 && this.toLip < .27
+        if (sweet) this.perfects++
+        this.speed += sweet ? 4.2 : 1.4
+        const window = this.course.grade === 'Easy' ? .64 : this.course.grade === 'Medium' ? .55 : .47
+        const duration = clamp((this.gap.end-this.gap.start)/this.speed + window, .94, 1.93)
+        this.vertical = Math.min(16.5, 12 + duration*2.6)
+        this.gravity = 2*this.vertical/duration
+      }
+    } else if (this.canDouble) {
+      // Reset downward velocity. A second press remains useful after the apex.
+      this.airJump = false
+      this.doubleJumps++
+      this.vertical = clamp(13.6 - this.lift*.75, 8, 15)
+      this.gravity = GRAVITY
+    } else return
+    this.jumps++
+  }
+
+  private recover() {
+    const {station, boosts, pad, checkpoint} = this.approach
+    this.s = station
+    this.boosts = boosts
+    this.padIndex = pad
+    this.checkpoint = checkpoint
+    this.speed = this.cruise
+    this.offset = this.lateral = this.lift = this.vertical = this.grace = 0
+    this.height = this.course.frame(station).y
+    this.airJump = false
+    this.grounded = true
+    this.falling = 0
+  }
+
   step(input: Controls) {
     if (this.finished) return
+    if (this.falling) {
+      this.elapsed += STEP
+      this.falling += STEP
+      this.height -= Math.min(19, 9 + 23*this.falling)*STEP
+      if (this.falling > .65) this.recover()
+      return
+    }
+
     const here = this.course.frame(this.s)
     const fraction = this.offset / here.width
     const turn = clamp(input.turn, -1, 1)
     const pump = clamp(input.pump, -1, 1)
+    const gap = this.gap
+    // Save a short run-up on solid ground, never inside the previous gap.
+    if (gap && this.s < gap.start && this.grounded) {
+      const station = Math.max(gap.start-66,(this.course.gaps[this.gapIndex-1]?.end ?? 0)+2)
+      if (this.approach.station < station && this.s >= station) {
+        this.approach = {station:this.s, boosts:this.boosts, pad:this.padIndex, checkpoint:this.checkpoint}
+      }
+    }
+    if (input.jump) this.takeoff()
 
-    // Positive offsets shorten a right bend. Blend only part of that advantage
-    // into the clock so a beginner near the outside still carries good speed.
+    // Cut the inside line to shorten a turn. Steering still matters in flight.
     const ahead = this.course.frame(this.s + 1)
     const bend = ahead.heading - here.heading
     const line = 1 + clamp(bend * this.offset * .72, -.14, .14)
@@ -51,79 +130,60 @@ export class Ride implements Rider {
     const dt = Math.min(STEP, (this.course.length - this.s) / travel)
     const nextS = Math.min(this.course.length, this.s + travel * dt)
     const next = this.course.frame(nextS)
-    const ground = floorAt(here, this.offset)
-
-    // A buffered tap just before touchdown still jumps. Taking off at the lip
-    // earns a little more distance and speed than the automatic transfer.
-    this.jumpBuffer = input.jump ? .12 : Math.max(0, this.jumpBuffer - dt)
-    const gap = this.course.gaps[this.gapIndex]
-    if (this.grounded && this.jumpBuffer > 0) {
-      const lip = gap && gap.start >= this.s && gap.start - this.s < 11
-      // On a steep climb the surface can rise faster than the jump impulse.
-      // Keep at least a little separation so the button always takes effect.
-      this.vertical = Math.max(this.vertical + 5, clamp(this.vertical, -5, 6) + (lip ? 13 : 10.5))
-      if (lip) this.speed += 3.5
-      this.jumpBuffer = 0
-      this.grounded = false
-    }
+    const ground = here.y + here.bank*this.offset
 
     // Grounded riders slide toward the low side. Dive and lift change where
     // they ride that face; steering still takes priority over both assists.
     const low = -here.bank * (this.grounded ? 1 : .22)
     const target = (.95 * turn + low * (.21 + .62 * pump)) * here.width
     const edge = Math.max(0, Math.abs(fraction) - .73)
-    const pull = (target - this.offset) * (this.grounded ? 5.8 : 3.3)
+    const pull = (target - this.offset) * (this.grounded ? 7.3 : 5.2)
     const buffer = 76 * edge * this.offset
-    const damping = (this.grounded ? 3.45 : 2.45) + edge * 20
+    const damping = (this.grounded ? 3.95 : 3.12) + edge * 20
     this.lateral = clamp(this.lateral + (pull - buffer - this.lateral * damping) * dt, -16, 16)
     const limit = next.width - .7
     this.offset = clamp(this.offset + this.lateral * dt, -limit, limit)
     if (Math.abs(this.offset) === limit && this.offset * this.lateral > 0) this.lateral = 0
 
-    // Convert drops into forward speed, including the drop from carving down
-    // a bank. A well-timed dive adds more energy than simply holding forward.
-    const floor = floorAt(next, this.offset)
-    const descent = (ground - floor) / dt
-    const slope = clamp(descent / travel, -.75, .75)
+    // Diving on a downslope builds speed. Keep part of the momentum through
+    // the next bend rather than snapping straight back to cruise speed.
+    const floor = next.y + next.bank*this.offset
+    const slope = clamp((ground-floor)/(travel*dt), -.75, .75)
     const compression = Math.max(0, slope * pump)
-    const gravity = this.grounded ? 15 * slope + 7 * compression + .35 * pump : 0
-    const drag = (this.cruise - this.speed) * (this.speed < this.cruise ? .9 : .27)
+    const gravity = this.grounded ? 19*slope + 8*compression + .3*pump : 0
+    const drag = (this.cruise - this.speed) * (this.speed < this.cruise ? .86 : .31)
     this.speed += (gravity + drag) * dt
 
-    // Free jumps are ballistic in world space. A low arc over missing sections
-    // catches a short jump, but leaves higher jumps and air steering intact.
-    if (gap && this.s < gap.start && nextS >= gap.start) {
-      const flight = (gap.end + 8 - gap.start) / travel
-      this.arcHeight = clamp(flight * 3.2, 1.8, 5.5)
+    const overGap = gap && nextS >= gap.start && this.s < gap.end
+    if (overGap && this.grounded) {
       this.grounded = false
+      this.grace = GRACE
+      this.gravity = GRAVITY
     }
-    if (this.grounded) {
-      this.height = floor
-      this.vertical = -descent
-    } else {
-      this.vertical -= (24 + 6 * pump) * dt
-      // On a steep drop a world-space jump can sail above a checkpoint.
-      // Ease into a ceiling relative to the moving face and cushion touchdown.
-      const clearance = this.height - ground
-      const liftLimit = Math.min(16, 3 * (9.5 - clearance))
-      const sinkLimit = Math.min(18, 7 + 4 * clearance)
-      this.vertical = clamp(this.vertical + descent, -sinkLimit, liftLimit) - descent
-      this.height += this.vertical * dt
-      if (gap && nextS >= gap.start && nextS < gap.end + 8) {
-        const span = gap.end + 8 - gap.start
-        const progress = (nextS - gap.start) / span
-        const assist = floor + 4 * this.arcHeight * progress * (1 - progress)
-        if (this.height < assist) {
-          this.height = assist
-          this.vertical = -descent + 4 * this.arcHeight * (1 - 2 * progress) * travel / span
+    if (!this.grounded) {
+      this.grace = Math.max(0,this.grace-dt)
+      this.vertical -= this.gravity*dt
+      this.lift += this.vertical*dt
+      // The soft ceiling leaves clearance below checkpoint arches.
+      if (this.lift>8) this.vertical = Math.min(this.vertical,(9.45-this.lift)*3)
+      if (overGap) {
+        if (this.lift < -2.35 || (nextS >= gap.end && this.lift < -.55)) {
+          this.falling = STEP
+          this.falls++
+        } else if (nextS >= gap.end) {
+          this.gapIndex++
+          // A long double jump can skip a very short landing. Always keep a
+          // valid return point beyond the gap that was just cleared.
+          this.approach = {station:nextS, boosts:this.boosts, pad:this.padIndex, checkpoint:this.checkpoint}
         }
-      } else if (this.height <= floor) {
-        this.height = floor
-        this.vertical = -descent
+      }
+      if (!this.falling && (!overGap || nextS >= gap.end) && this.lift <= 0) {
+        this.lift = this.vertical = 0
         this.grounded = true
+        this.airJump = false
       }
     }
-    if (gap && nextS >= gap.end + 8) this.gapIndex++
+    this.height = floor + this.lift
 
     // Contact anywhere on the painted area counts once, including late landings.
     const pad = this.course.boosts[this.padIndex]
@@ -133,12 +193,12 @@ export class Ride implements Rider {
       } else if (this.grounded && Math.abs(this.offset - pad.side * next.width) <= 2.2) {
         this.boosts++
         this.padIndex++
-        this.speed += 9
+        this.speed += 10.5
       }
     }
 
     this.s = nextS
-    this.speed = clamp(this.speed, 21, 55)
+    this.speed = clamp(this.speed, 21, 59)
     this.peak = Math.max(this.peak, this.speed)
     this.elapsed += dt
     if (nextS >= this.course.checkpoints[this.checkpoint]) this.checkpoint++

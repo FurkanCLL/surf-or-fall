@@ -10,6 +10,7 @@ import { courses } from '../../src/game/courses'
 import { Profile } from '../../src/game/profile'
 import { View } from '../../src/world/view'
 import { Ride } from '../../src/game/ride'
+import { pilot } from '../../src/game/pilot'
 
 const profile = new Profile(null,courses,false)
 const view = new View(document.querySelector('canvas'),profile.settings)
@@ -17,8 +18,9 @@ const view = new View(document.querySelector('canvas'),profile.settings)
 window.frameAt = (index,s=-1) => {
   const course = courses[index]
   view.load(course)
-  const rider = new Ride(course)
-  while (rider.s < s && !rider.finished) rider.step({turn:0,pump:0,jump:false})
+  const rider = new Ride(course,'view')
+  while (rider.s < s && !rider.finished && !rider.falls) rider.step(pilot(rider))
+  if (rider.falls) throw new Error('Pilot missed a transfer')
   view.jumpIn()
   view.draw(rider.elapsed,s < 0 ? undefined : rider)
 }
