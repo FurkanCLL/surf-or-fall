@@ -1,10 +1,12 @@
-# WebSurf
+# Surf or Fall
 
-[Play WebSurf](https://furkancll.github.io/websurf/)
+[Play Surf or Fall](https://furkancll.github.io/surf-or-fall/)
 
-I wanted to enjoy the feeling of surfing in Counter-Strike without spending hours learning how to stay on a ramp. In WebSurf, you can press **Space**, let go of the keyboard and ride all the way to the finish.
+I wanted the feeling of surfing in Counter-Strike without spending hours learning how to stay on a ramp.
 
-Once you know the route, try steering into the boost pads with **A** and **D**. Use **W** to dive, **S** to climb and **Space** to jump. All 18 maps are open from the start. Your best times stay in your browser.
+In **Play**, the camera takes the turns. You handle the jumps. Press **Space** at the striped edge, then once more in the air if you need it. Steer with **A** and **D**, dive with **W** and climb with **S**. Miss a gap and you get another shot at it.
+
+In **View**, the game rides all 20 maps on a loop. Sit back and enjoy the scenery. Only Play saves times.
 
 ## Run locally
 
@@ -15,4 +17,4 @@ npm ci
 npm run dev
 ```
 
-Open the link printed in the terminal. For an offline copy, run `npm run build` and open `WebSurf.html`.
+Open the link printed in the terminal. For an offline copy, run `npm run build` and open `Surf-or-Fall.html`.

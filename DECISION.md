@@ -14,7 +14,7 @@ Distances are in metres, time in seconds. Use a right-handed world with +Y up, +
 
 ## 004 · Art and interface
 
-Create original environments with stylised faceted landforms, atmospheric depth, sunlit architectural details, graphic ramp markings and animated water. The landing view is a course preview. A small wordmark, utility controls, current map and launch controls frame the world. Reserve explanations for contextual hints and a dedicated controls view. Avoid dashboard panels over scenery.
+Create original environments with stylised faceted landforms, atmospheric depth, sunlit architectural details, graphic ramp markings and animated water. The landing view is a course preview. Lead with the illustrated Surf or Fall wordmark. Keep the course name secondary, and keep the browser title fixed across map changes. Reserve explanations for contextual hints and a dedicated controls view.
 
 ## 005 · Progress
 
@@ -34,16 +34,20 @@ Generate music and effects with Web Audio after a user gesture. Keep music and e
 
 ## 008 · Packaging
 
-Keep the static site in `dist/`. The build also generates `WebSurf.html` at the project root by embedding the single JS module, CSS, fonts, icon, all JPEG covers and third-party notices. Commit the reproducible sources and map covers. Leave generated builds out of version control.
+Keep the static site in `dist/`. Cache the renderer separately from menu and gameplay code. The portable build recombines those modules and embeds the CSS, fonts, title art, icon, map covers and third-party notices in `Surf-or-Fall.html`. Leave generated builds out of version control.
 
 ## 009 · GitHub Pages
 
-The [WebSurf workflow](.github/workflows/pages.yml) installs the locked dependencies with Node.js 24, runs the tests and builds the game. Only a successful build on `main` can publish `dist/`. The deployment job alone gets Pages and identity permissions. A manual run on `main` can redeploy the site.
+The [Surf or Fall workflow](.github/workflows/pages.yml) installs the locked dependencies with Node.js 24, runs the tests and builds the game. Only a successful build on `main` can publish `dist/`. The deployment job alone gets Pages and identity permissions. A manual run on `main` can redeploy the site.
 
-Keep the relative Vite base so the same build works at `/websurf/` and at a domain root. If the hostname changes, update the README and repository website. Records stay with the original browser origin.
+Keep the relative Vite base so the same build works at `/surf-or-fall/` and at a domain root. If the hostname changes, update the README and repository website. Records stay with the original browser origin.
 
 ## 010 · Split the ride into Play and View
 
 Keep the assisted camera and lateral carving in both modes. Play leaves the jump to the rider. Allow a short grace period over a lip and one extra jump in the air. A miss returns the rider to the approach with the clock still running. Rewind samples, boosts and checkpoint progress along with the rider.
 
-View drives the same simulation with steering and timed jumps. Loop the playlist without a result screen, medal or record. Store Play records separately so the automatic prototype times never compete with manual runs. Keep existing preferences and old data intact.
+View drives the same simulation with steering and timed jumps. Loop the playlist without a result screen, medal or record. A visible spectator window can keep playing beside another app. Suspend playback when the tab is hidden. The new storage prefix leaves the earlier prototype data untouched. Start Play records and preferences fresh on the renamed site.
+
+## 011 · Music and responsiveness
+
+Prepare the instrument samples in short batches before the first gesture. Start the audio context on that gesture. The menu has its own score clock so browsing a map never requires a continuous 3D render loop. Give each region its own tempo and arrangement. An unavailable audio device should leave all game controls usable.

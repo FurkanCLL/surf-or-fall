@@ -2,6 +2,8 @@
 
 ## Shape
 
+Plan for at least 90 seconds on a typical first clear. Vary the rhythm of gaps and give each stretch a distinctive landmark. Use Cloudspire and Moonveil as length references.
+
 Add a layout to `src/game/courses.ts`. A course ID identifies its local record and JPEG preview. Use an unused ID and seed. If a route changes in a way that invalidates records, give it a new ID or migrate the saved data.
 
 Each row in `keys` contains these values in order.
@@ -22,11 +24,11 @@ Use `gaps` for missing station ranges, `pads` for pairs of station and signed wi
 
 Pick a family in `src/world/scenery.ts`. Place landmarks with `Landscape.shore` using a side, distance down the world Z axis and footprint radius. World Z distance differs from course station on a turn. Use seeded random values for variation and flush groups in sections so the camera can cull distant scenery. Use `b.glow` sparingly for windows, lanterns and other self-lit details.
 
-Keep each course below 170,000 scenery triangles and at most 32 scenery batches. The scenery test clips triangles against overlapping boxes around the sloped ramp to catch stray branches, bridges or cables. Check the actual view before merging. Small trees can still obscure an important landmark in the camera shot.
+The standard scenery budget is 170,000 triangles and 32 batches. Detailed city buildings use up to 245,000 triangles and 44 batches. Courses of 3,500 m or more can use 320,000 and 55. The scenery test clips triangles against overlapping boxes around the sloped ramp to catch stray branches, bridges or cables. Check the actual view before merging. Small trees can still obscure an important landmark in the camera shot.
 
 ## Tuning and review
 
-1. Set the silver and gold times in `src/game/medals.ts`. Compare neutral, sustained dive and pad-seeking runs in `tests/ride.test.ts`. Those are reproducible reference inputs. Check the difficulty with a player too.
+1. Set silver and gold times in `src/game/medals.ts`. Compare the jump-only run with the pilot in `tests/ride.test.ts`. Check first-cue jumps while holding each direction and verify that the pilot can clear every gap without retries.
 2. Run `npm test`. Geometry tests cover continuous centre-line movement, clearance over sea level, forward travel, gap spacing, finish timing, collision assistance and repeatability.
 3. Inspect the preview and transfers with `node tests/browser/capture.mjs 1280 800 0 0-154`. Replace zero with the course index and 154 with a station near a transfer.
 4. Regenerate covers with `npm run thumbnails`. Run `npm run build` and `npm run test:browser`. If the total changes, update the inventory assertions, tests and public description.
