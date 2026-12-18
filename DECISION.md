@@ -35,3 +35,9 @@ Generate music and effects with Web Audio after a user gesture. Keep music and e
 ## 008 · Packaging
 
 Keep the static site in `dist/`. The build also generates `WebSurf.html` at the project root by embedding the single JS module, CSS, fonts, icon, all JPEG covers and third-party notices. Commit the reproducible sources and map covers. Leave generated builds out of version control.
+
+## 009 · GitHub Pages
+
+The [WebSurf workflow](.github/workflows/pages.yml) installs the locked dependencies with Node.js 24, runs the tests and builds the game. Only a successful build on `main` can publish `dist/`. The deployment job alone gets Pages and identity permissions. A manual run on `main` can redeploy the site.
+
+Keep the relative Vite base so the same build works at `/websurf/` and at a domain root. If the hostname changes, update the README and repository website. Records stay with the original browser origin.

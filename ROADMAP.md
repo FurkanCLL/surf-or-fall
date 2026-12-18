@@ -27,6 +27,10 @@ All six steps are complete for version 1.0. The game ships as a static site and 
 
 The [verification record](docs/VERIFICATION.md) covers the 17 automated tests, Chrome browser checks, offline audio renders and their limits. [Course authoring](docs/COURSES.md) explains how to add or rebalance maps.
 
+## Publishing
+
+[Play WebSurf on GitHub Pages](https://furkancll.github.io/websurf/). The release workflow checks pull requests and publishes successful builds from `main`. See [the hosting decision](DECISION.md#009--github-pages) for details.
+
 ## Next playtest
 
 Watch a first-time player on Sunset Bay and a returning player on Eventide. Check whether they can find the fast line from the approach arrows and whether the camera tilt is comfortable. Measure frame pacing on a physical phone before changing the automatic resolution thresholds. These are follow-up evaluations, not prerequisites for playing.

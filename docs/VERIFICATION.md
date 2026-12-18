@@ -39,4 +39,10 @@ Times are simulated seconds rounded to two decimals. The game displays milliseco
 
 ## Limits
 
-Only Sunset Bay was timed end to end in a real-time browser run. Other courses were completed with the same simulation in Node. Browser automation and emulator results cannot establish physical phone performance, GPU frame rates on other hardware, speaker latency, or player comfort. Safari and Firefox were not tested. No external service was deployed.
+Only Sunset Bay was timed end to end in a real-time browser run. Other courses were completed with the same simulation in Node. Browser automation and emulator results cannot establish physical phone performance, GPU frame rates on other hardware, speaker latency, or player comfort. Safari and Firefox were not tested.
+
+## Publishing checks
+
+The GitHub Pages setup passed all 17 tests and the local production build. Check the [workflow history](https://github.com/FurkanCLL/websurf/actions/workflows/pages.yml) for the result of each hosted build. For a live smoke test, open the game at its project URL, load the map library and start a ride. This checks that the scripts, fonts and map covers resolve under the project path.
+
+For the full local browser suite, run `npm run build` followed by `npm run test:browser` with Chrome installed. These checks cover the offline menu, touch controls, a timed ride, storage and audio.
