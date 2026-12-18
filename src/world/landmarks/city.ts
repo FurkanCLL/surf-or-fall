@@ -1,63 +1,26 @@
 import { add, Landscape, mix, radial, TAU, type P } from './kit'
+import { Windows } from './cityGlass'
+import { tower } from './cityBlocks'
+import { market, radio, station, suspension } from './cityPort'
 
-const slate = [0x232750, 0x34336b, 0x22284b, 0x3f3577, 0x47346b]
 const ink = 0x15162f
 const neon = [0xff4e95, 0x50f1ff, 0x50bbff, 0xffae59, 0xcc72ff]
-const glass = [0x4ea7eb, 0x858ee9, 0xf4a4b9, 0xfbc980, 0x99dcfd]
-
-function tower(b: Landscape, p: P, w: number, h: number, depth: number, side: number, detail: boolean) {
-  const tint = b.pick(slate), edge = b.pick(neon), pane = b.pick(glass)
-  const roof = add(p, 0, h, 0)
-  b.box(p, w, h, depth, tint, 0.28)
-  b.box(roof, w + 0.48, 1, depth + 0.48, ink)
-  b.box(add(roof, 0, 1, 0), 0.53 * w, 4, 0.66 * depth, tint)
-  if (b.rand() > 0.56) {
-    b.glow.box(add(roof, 0, 0.98, 0), w + 0.39, 0.67, depth + 0.39, edge)
-    b.pole(roof, add(roof, 0, 14, 0), 0.47, ink)
-    b.glow.box(add(roof, 0, 14, 0), 0.9, 1.48, 0.9, 0xff375c)
-  }
-  // Draw only the street and approach faces. Each bank of lights has gaps,
-  // color variation and a separate rhythm from the neighboring building.
-  const strip = b.rand() < 0.39
-  for (const front of [true, false]) {
-    const span = front ? w : depth
-    const at = (u: number, y: number) => front ?
-      add(p, u, y, depth / 2 + 0.052) : add(p, -side * (w / 2 + 0.052), y, u)
-    const n = detail && !strip ? Math.max(3, Math.floor(span / 3)) : 1
-    const step = detail ? 4.2 : 6
-    for (let y = 6; y < h - 4; y += step) {
-      for (let j = 0; j < n; j++) {
-        const x = span * (-0.43 + j * 0.86 / n)
-        const end = x + span / n * (n === 1 ? 0.86 : 0.63)
-        const light = b.rand() > (n === 1 ? 0.32 : 0.46)
-        if (!light && !detail) continue
-        const batch = light ? b.glow : b
-        const size = n === 1 ? 1.09 : 1.9
-        batch.quad(at(x, y), at(end, y), at(end, y + size), at(x, y + size),
-          light ? pane : ink, b.rand(0.39, 1))
-      }
-    }
-    if (detail && b.rand() > 0.53) {
-      // Uninterrupted luminous fins help distinguish silhouettes at speed.
-      for (const sign of [-1, 1]) {
-        const x = sign * span * 0.47
-        b.glow.quad(at(x - 0.32, 4), at(x + 0.32, 4), at(x + 0.32, h), at(x - 0.32, h), edge)
-      }
-    }
-    if (detail && strip) {
-      // Corner braces sit just proud of the glass, casting dark diagonals.
-      for (let j = 0; j < 4; j++) {
-        const x = (j % 2 ? 1 : -1) * span * 0.43
-        b.pole(at(x, h * j / 4), at(-x, h * (j + 1) / 4), 1.14, ink)
-      }
-    }
-  }
-}
 
 function needle(b: Landscape, p: P, k: number) {
   const shaft = 0x4a4a77
   const at = (h: number) => add(p, 0, h * k, 0)
   b.cone(p, 10 * k, 88 * k, 3.2 * k, shaft)
+  b.cone(p,22*k,6*k,18*k,ink,24)
+  for (let i=0;i<8;i++) {
+    const angle = TAU*i/8
+    b.pole(radial(at(6),16*k,0,angle),radial(at(80),8*k,0,angle+.87),1.13*k,0x738fc4)
+    b.glow.pole(radial(at(6),13*k,0,angle),radial(at(80),6*k,0,angle),.41*k,0x33e7fb)
+  }
+  for(const height of [9,28,69]) {
+    const r = (height>29 ? 8:16)*k
+    b.cone(at(height),r,1.3*k,r,ink,20)
+    b.glow.cone(at(height+1.3),r,.45*k,r,0xf6558e,20)
+  }
   b.cone(at(74), 4 * k, 6 * k, 16 * k, ink, 24)
   b.glow.cone(at(80), 16 * k, 1.16 * k, 16 * k, 0xff388e, 24)
   b.cone(at(81.16), 15 * k, 6 * k, 16.3 * k, 0x202741, 24)
@@ -108,50 +71,116 @@ function skytrain(b: Landscape, d: number, y: number) {
     b.glow.box(add(p, 0, y - 4.8, 0), 5.32, 0.59, 9.48, 0x4af2ff)
   }
   const width = right[0] - left[0]
-  b.box(point(0.5, 0), width + 37, 2.49, 7.6, slate[0])
+  b.box(point(0.5, 0), width + 37, 2.49, 7.6, 0x232750)
   b.glow.box(point(0.5, 1.22), width + 37, 0.26, 7.71, 0x59ddfa)
+  // Channel girders carry the rail over the water. Use a short eave so
+  // the roofline still reads at steep viewing angles under the viaduct.
+  for (const z of [-3.6,3.6]) {
+    const n = Math.round((width+37)/4.3)
+    const at = (i:number,h:number) => add(point(.5,h,z), (width+37)*(i/n-.5),0,0)
+    b.pole(at(0,-2.14),at(n,-2.14),.52,ink)
+    for (let i=0;i<n;i++) b.pole(at(i,i%2 ? 0 : -2.14),at(i+1,i%2 ? -2.14 : 0),.35,0x646087)
+    b.glow.pole(at(0,-2.47),at(n,-2.47),.21,0xff704a)
+  }
   const cabins = Math.floor(width / 15)
   for (let i = 0; i < cabins; i++) {
     const cab = point((i + 0.5) / cabins, 2.49)
     const len = width / cabins
     b.box(cab, len - 0.53, 5.35, 5.8, 0x5b6186)
     b.glow.box(add(cab, 0, 0.56, 0), len - 0.32, 0.48, 5.95, 0xff3683)
+    b.box(add(cab,0,5.35,0),len-.59,.66,6.11,ink)
+    b.glow.box(add(cab,0,4.59,0),len-.4,.34,5.99,0xff7339)
+    b.box(add(cab,0,6.01,0),len*.54,.64,3.77,0x817487)
+    for (const side of [-1,1]) {
+      b.box(add(cab,side*(len*.5-.6),0,0),.45,5.3,5.99,ink)
+      b.box(add(cab,side*1.35,0,0),.16,4.58,5.99,ink)
+    }
     for (let j = -2; j <= 2; j++) {
-      b.glow.box(add(cab, j * 2.78, 1.86, 0), 2.38, 2, 5.95, j ? 0x94ecfa : 0x4977b1)
+      b.glow.box(add(cab, j * len / 5.55, 1.86, 0), len*.132, 2.12, 5.95, j ? 0x94ecfa : 0x4977b1)
     }
   }
 }
 
-export function city(b: Landscape) {
-  // Long boulevards open into a waterfront with a skyline landmark.
-  const side = b.variant === 1 ? -1 : 1
-  const gap = b.variant === 2 ? 39 : 46
-  if (b.variant === 2) {
-    skytrain(b, 127, 91)
-    wheel(b, b.shore(-side, 391, 42), -side)
+// The three opening bends face different parts of town. Keep the centre
+// clear for the sunset and frame the curve with the tallest landmark.
+function harbour(b: Landscape, glass: Windows) {
+  if (b.variant===0) {
+    needle(b,[55,0,-141],1)
+    wheel(b,b.shore(-1,152,42),-1)
+    tower(b,glass,[57,0,-40],12,98,1,0,0)
+    tower(b,glass,[-49,0,-35],14,39,-1,0,1)
+  } else if (b.variant===1) {
+    radio(b,[-43,0,-128],.86)
+    tower(b,glass,[59,0,-63],15,108,1,0,3)
+    tower(b,glass,[-42,0,-36],11,45,-1,0,0)
   } else {
-    needle(b, b.shore(side, 154, 25), 0.92)
-    wheel(b, b.shore(-side, 141, 42), -side)
+    skytrain(b,128,88)
+    station(b,[47,0,-112],89)
+    tower(b,glass,[-55,0,-42],13,83,-1,0,2)
   }
-  for (let d = 14, i = 0; d < b.end + 185; d += gap, i++) {
-    for (const sign of [-1, 1]) {
-      const z = d + sign * 11
-      if (z < 63 || z > 196) {
-        const tall = b.variant === 2 || b.rand() > 0.6
-        const p = b.shore(sign, z, 22, b.rand(0, 14))
-        const h = z < 63 && sign === -side ? 23 : tall ? b.rand(48, 98) : b.rand(14, 45)
-        tower(b, p, b.rand(18, 30), h, 29, sign, true)
-        const quay = add(p, 0, -1, 0)
-        b.box(quay, 38, 4.2, 36, ink)
-        b.glow.box(add(quay, 0, 4.2, 0), 38.1, 0.37, 36.1, b.pick(neon))
+}
+
+export function city(b: Landscape) {
+  const glass = new Windows()
+  harbour(b,glass)
+  const trains = [128,528,917,1375,1870]
+  const stalls = [362,775,1303]
+  const bridges = [384,904]
+  // Keep the horizon open at the preview camera, including roofs one or
+  // two blocks back. Angles are measured in the same frame as the sky.
+  const heading = [-.07,.16,-.3][b.variant]
+  const camera = b.course.frame(0)
+  const block = b.variant===2 ? 43 : 48
+  for (let d=18,i=0;d<b.end+235;d+=block,i++) {
+    for (const side of [-1,1]) {
+      const z = d+side*7
+      let special = z<202
+      if (b.variant===0) {
+        if (bridges.some(s=>Math.abs(s-z)<30)) special=true
+        if (side===1 && i===13) {
+          wheel(b,b.shore(side,z,42),side)
+          special=true
+        }
+      } else if (b.variant===1) {
+        if (stalls.some(s=>Math.abs(s-z)<37)) special=true
+        if (side===1 && i===21) {
+          radio(b,b.shore(side,z,30),1.12)
+          special=true
+        }
+      } else {
+        if (trains.some(s=>Math.abs(s-z)<28)) special=true
+        if ((i===9 || i===27 || i===37) && side===(i===27 ? 1 : -1)) {
+          station(b,b.shore(side,z,28),b.rand(65,102))
+          special=true
+        }
       }
-      for (let layer = 0; layer < 3; layer++) {
-        const p = b.shore(sign, z + layer * 19, 28, b.rand(45, 54) + layer * 47)
-        const h = b.rand(39, 126) + layer * b.rand(6, 39)
-        tower(b, p, b.rand(21, 38), h, b.rand(24, 35), sign, layer === 0 && i % 2 === 0)
+      // Smaller foreground blocks leave room for a parade of roof tanks,
+      // hotel marquees and restaurants. Rear rows build up the silhouette.
+      for (let layer=special?1:0;layer<=3;layer++) {
+        const r = layer===0 ? b.rand(10,14) : b.rand(12,18)
+        const offset = layer===0 ? b.rand(0,7) : 42*layer+b.rand(1,8)
+        const p = b.shore(side,z+layer*11,r*1.46+3,offset)
+        const horizon = -Math.sign(camera.bank)*20+heading*(19-p[2])
+        const nearSun = Math.abs(p[0]-horizon)<(19-p[2])*.1+24
+        let height = layer===0 ? b.rand(34,90) : b.rand(46,102)+layer*b.rand(5,23)
+        let style = Math.floor(b.rand(0,4))
+        if (layer===0 && i%4===0) style=[0,3,2][b.variant]
+        if (z<430 && nearSun) {
+          height = Math.min(height,camera.y+b.rand(-12,10))
+          if (style===0) style=3
+        }
+        tower(b,glass,p,r,height,side,layer,style)
       }
     }
-    if (b.variant === 2 && i % 11 === 8) skytrain(b, d, 103)
-    if (i % 4 === 3) b.section()
+    // A group contains about 200 metres of quay and its nearest crossings.
+    const here = (s:number) => s>=d && s<d+block
+    if (b.variant===0) bridges.filter(here).forEach(s=>suspension(b,s))
+    if (b.variant===1) stalls.filter(here).forEach(s=>market(b,s))
+    if (b.variant===2) trains.slice(1).filter(here).forEach(s=>skytrain(b,s,94))
+    if (i%5===4) {
+      b.section()
+      glass.flush(b.group)
+    }
   }
+  glass.flush(b.group)
 }

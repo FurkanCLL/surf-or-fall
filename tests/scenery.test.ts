@@ -101,10 +101,21 @@ function inspect(group: Group, course?: Course) {
     triangles += position.count / 3
     hash.update(position.array)
     hash.update(color.array)
-    if (course && bins) checkSection(position.array, bins, course.name)
+    if (course && bins) {
+      checkSection(position.array, bins, course.name)
+      // Check clearance at different phases of the stroke.
+      if (mesh.userData.swim) for (let t=0;t<4;t+=.25) {
+        mesh.userData.swim(t)
+        checkSection(position.array,bins,course.name)
+      }
+    }
   }
-  assert.ok(triangles > 0 && triangles <= 170_000)
-  assert.ok(group.children.length <= 32)
+  // Keep the original cap on smaller scenes. Longer maps have additional
+  // frustum-culled sections and the skylines have detailed facades.
+  const long = course && course.length >= 3500
+  const city = course?.theme === 'city'
+  assert.ok(triangles > 0 && triangles <= (!course || long ? 320_000 : city ? 245_000 : 170_000))
+  assert.ok(group.children.length <= (!course || long ? 55 : city ? 44 : 32))
   return hash.digest('hex')
 }
 
