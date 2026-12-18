@@ -18,13 +18,14 @@ try {
     window.Sound = Sound
   }, source)
 
-  for (const theme of ['coast', 'alpine', 'desert', 'city', 'sakura', 'aurora']) {
+  const tracks = new Set()
+  for (const theme of ['coast', 'alpine', 'desert', 'city', 'sakura', 'aurora', 'cloud', 'grove']) {
     const result = await page.evaluate(async (theme) => {
       const rate = 32000
       let context
       window.AudioContext = class extends OfflineAudioContext {
         constructor() {
-          super(2, 18 * rate, rate)
+          super(2, 25 * rate, rate)
           context = this
         }
 
@@ -32,37 +33,77 @@ try {
         async resume() {}
       }
 
+      // Step the score timer against audio time. In the static menu no game
+      // frame calls tick(), so the interval is the only source of new notes.
+      const timers = new Set()
+      let starts = 0
+      window.setInterval = handler => {
+        timers.add(handler)
+        starts++
+        return handler
+      }
+      window.clearInterval = handler => timers.delete(handler)
       const sound = new window.Sound()
       sound.setVolume(0, 1)
-      sound.start(theme)
+      sound.menu(theme)
       if (context) throw Error('Playback started before the first gesture')
+      const before = performance.now()
       sound.unlock()
+      const startupMs = Math.round(performance.now() - before)
       const rider = { speed: 43, lateral: -13, grounded: true }
-      sound.tick(rider)
 
       // Wake on exact audio ticks rather than wall time, so this test runs
       // consistently even with timer throttling or a busy GPU.
       const ticks = []
-      for (let i = 1; i < 72; i++) {
+      for (let i = 1; i < 100; i++) {
         ticks.push(context.suspend(i / 4).then(() => {
-          if (i === 40) sound.setVolume(1, 1)
-          if (i === 41) sound.cue('jump')
-          if (i === 42) sound.cue('land')
-          if (i === 43) sound.cue('boost')
-          if (i === 44) sound.cue('checkpoint')
-          if (i === 48) sound.pause()
-          if (i === 50) {
+          if (i === 2 || i === 6) sound.menu(theme)
+          if (i === 9) sound.menu('city')
+          if (i === 12) {
+            if (starts !== 1) throw Error('Repeated menu calls restarted the title')
+            sound.start(theme)
+          }
+          if (i === 52) sound.setVolume(1, 1)
+          if (i === 53) sound.cue('jump')
+          if (i === 54) sound.cue('land')
+          if (i === 55) sound.cue('boost')
+          if (i === 56) sound.cue('checkpoint')
+          if (i === 57) sound.cue('perfect')
+          if (i === 58) sound.cue('double')
+          if (i === 59) sound.cue('fall')
+          if (i === 60) sound.pause()
+          if (i === 62) {
             sound.setVolume(1, 0)
             sound.resume()
+            rider.speed = 16
           }
-          if (i === 56) sound.setVolume(0, 0)
-          if (i === 59) sound.stop()
-          if (i === 60) {
+          if (i === 66) rider.speed = 51
+          if (i === 70) {
+            rider.speed = 0
+            rider.grounded = false
+          }
+          if (i === 72) sound.cue('perfect')
+          if (i === 75) sound.cue('double')
+          if (i === 78) sound.cue('fall')
+          if (i === 81) sound.setVolume(0, 0)
+          if (i === 83) {
+            sound.stop()
+            sound.setVolume(0, 1)
+            sound.menu(theme)
+            sound.start(theme)
+            sound.pause()
+            sound.resume()
+            sound.stop()
+          }
+          if (i === 86) {
             sound.setVolume(1, 0)
             sound.cue('click')
           }
-          if (i === 62) sound.cue('finish')
-          sound.tick(rider)
+          if (i === 88) sound.cue('finish')
+          const expected = i < 60 ? 1 : 0
+          if (timers.size !== expected) throw Error('Score timer count at tick ' + i + ': ' + timers.size)
+          for (const advance of timers) advance()
+          if (i >= 12) sound.tick(rider)
           return OfflineAudioContext.prototype.resume.call(context)
         }))
       }
@@ -78,15 +119,20 @@ try {
       let peak = 0
       for (let i = 0; i < left.length; i++) peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
       return {
-        peak, score: rms(0, 10), paused: rms(12.1, 12.45), wind: rms(13, 14),
-        muted: rms(14.3, 14.7), ui: rms(15, 15.2), finish: rms(15.5, 16.4), silence: rms(17.5, 18),
+        startupMs, peak, menu: rms(2, 3), score: rms(3.2, 13), paused: rms(15.1, 15.45),
+        slow: rms(16, 16.5), fast: rms(17, 17.5), perfect: rms(18, 18.4), double: rms(18.75, 19.15),
+        fall: rms(19.5, 20), muted: rms(20.55, 20.7), ui: rms(21.5, 21.7),
+        finish: rms(22, 23), silence: rms(24, 25),
       }
     }, theme)
-    console.log(theme, result)
+    console.log(theme, 'peak', result.peak.toFixed(3), 'first gesture', result.startupMs, 'ms')
+    tracks.add(result.score.toFixed(5))
     assert.ok(result.peak < 1, 'Full-volume output should leave headroom')
-    for (const key of ['score', 'wind', 'ui', 'finish']) assert.ok(result[key] > 0.001, key)
+    assert.ok(result.fast > result.slow * 1.5, 'Wind should respond to speed')
+    for (const key of ['menu', 'score', 'fast', 'double', 'perfect', 'fall', 'ui', 'finish']) assert.ok(result[key] > 0.001, key)
     for (const key of ['paused', 'muted', 'silence']) assert.ok(result[key] < 0.00001, key)
   }
+  assert.equal(tracks.size, 8, 'All eight ride scores should produce distinct audio')
 } finally {
   await browser.close()
 }

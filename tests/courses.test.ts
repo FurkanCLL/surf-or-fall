@@ -6,10 +6,13 @@ import { point } from '../src/game/types'
 test('each environment has an independent route at every grade', () => {
   const expected = ['alpine', 'aurora', 'city', 'coast', 'desert', 'sakura']
   for (const grade of ['Easy', 'Medium', 'Hard']) {
-    const group = courses.filter(c => c.grade === grade)
+    const group = courses.filter(c => c.grade === grade && expected.includes(c.theme))
     assert.deepEqual(group.map(c => c.theme).sort(), expected)
   }
   assert.equal(new Set(courses.map(c => c.id)).size, courses.length)
+  assert.equal(courses.length,20)
+  assert.deepEqual(courses.slice(18).map(c=>c.theme),['cloud','grove'])
+  assert.ok(courses.slice(18).every(c=>c.length>=4000))
   assert.equal(new Set(courses.map(c => c.seed)).size, courses.length)
   // Renaming a course or changing its scenery alone shouldn't count as a new route.
   const outlines = courses.map(c => [100, 400, 900].map(s => c.frame(s).x.toFixed(2)).join(','))

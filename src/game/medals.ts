@@ -19,6 +19,8 @@ const targets: Record<string, [silver: number, gold: number]> = {
   overdrive: [57, 51],
   ronin: [59, 53],
   eventide: [68, 61],
+  cloudspire: [114, 97],
+  moonveil: [115, 98],
 }
 
 export function medal(id: string, elapsed: number) {

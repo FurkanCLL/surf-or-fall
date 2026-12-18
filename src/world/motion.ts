@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, Float32BufferAttribute, Group, Points, ShaderMaterial,
+  BufferGeometry, Color, Float32BufferAttribute, Group, Points, ShaderMaterial, Mesh, DoubleSide,
 } from 'three'
 import type { Course } from '../game/types'
 
@@ -8,6 +8,7 @@ import type { Course } from '../game/types'
 export function makeMotion(course: Course) {
   const snow = course.theme === 'alpine' || course.theme === 'aurora'
   const bloom = course.theme === 'sakura'
+  const fireflies = course.theme === 'grove'
   const group = new Group()
   const geo = new BufferGeometry()
   const cells: number[] = []
@@ -21,16 +22,17 @@ export function makeMotion(course: Course) {
     uniforms: {
       time: { value:0 }, wind: { value:0 }, resolution: { value:1 },
       tint: { value:new Color(bloom ? 0xffb5cc : 0xffffff) },
-      petals:{ value:+bloom },
+      petals:{ value:+bloom }, sparks:{ value:+fireflies },
     },
     transparent:true, depthWrite:false,
     vertexShader:`
-      uniform float time, resolution, petals, wind;
+      uniform float time, resolution, petals, wind, sparks;
       varying float opacity, angle, trail;
       void main() {
         vec3 p=position*vec3(78.,38.,78.);
         angle=time*3.+position.y*26.;
         p+=vec3(cos(angle*.5)*1.1+time*2.,-time*(1.6+position.x*1.2),sin(angle));
+        if (sparks>.5) p=position*vec3(78.,38.,78.)+vec3(sin(angle*.32),cos(angle*.53),sin(angle*.4));
         vec3 delta=mod(p-cameraPosition,vec3(78.,38.,78.))-vec3(39.,19.,39.);
         vec4 v=viewMatrix*vec4(delta+cameraPosition,1.);
         gl_Position=projectionMatrix*v;
@@ -41,14 +43,25 @@ export function makeMotion(course: Course) {
         float size=(.036+.035*position.x+.042*petals)*resolution;
         gl_PointSize=clamp(size*(1.+wind*2.)/max(z,.5),1.,42.);
         opacity=(1.-smoothstep(20.,36.,dist))*smoothstep(.85,3.,z)*.74;
+        if(sparks>.5) {
+          gl_PointSize=clamp(size*4./max(z,.5),1.,48.);
+          opacity*=.93+.37*sin(time*1.6+position.z*102.);
+        }
         if(cameraPosition.y<0.) opacity=0.;
       }`,
     fragmentShader:`
       varying float opacity, angle, trail;
-      uniform float petals;
+      uniform float petals, sparks;
       uniform vec3 tint;
       void main() {
         vec2 v=gl_PointCoord*2.-1.;
+        if(sparks>.5) {
+          float dist=length(v);
+          float halo=.45*exp(-dist*3.5)+1.-smoothstep(.08,.27,dist);
+          vec3 amber=mix(vec3(1.,.94,.43),vec3(.39,1.,.83),step(0.,sin(angle)));
+          gl_FragColor=vec4(amber,halo*opacity);
+          return;
+        }
         float a=angle;
         v=mat2(cos(a),-sin(a),sin(a),cos(a))*v;
         v.x*=1.+petals*abs(cos(angle*2.))+trail*1.8;
@@ -60,15 +73,54 @@ export function makeMotion(course: Course) {
   const particles = new Points(geo,material)
   particles.frustumCulled = false
   group.add(particles)
+  // Tapered slips of air in the periphery. Only the thin ribbons are
+  // rasterised. A full-screen blur would obscure the takeoff stripes.
+  const strips = new BufferGeometry()
+  const verts: number[] = []
+  for (let i=0; i<52; i++) {
+    for (const [x,y] of [[0,-1],[0,1],[1,1],[0,-1],[1,1],[1,-1]]) verts.push(x,y,i)
+  }
+  strips.setAttribute('position',new Float32BufferAttribute(verts,3))
+  const gusts = new ShaderMaterial({
+    side:DoubleSide, transparent:true, depthWrite:false, depthTest:false,
+    uniforms:{ time:{value:0}, wind:{value:0} },
+    vertexShader:`
+      uniform float time, wind;
+      varying float strength;
+      void main() {
+        float id=position.z;
+        float seed=fract(id*.75487766);
+        float age=fract(.37*id+time*(1.15+1.6*seed));
+        float a=id*2.39996;
+        vec2 ray=vec2(cos(a),sin(a));
+        ray/=max(abs(ray.x),abs(ray.y));
+        float r=.56+seed*.24+age*.60;
+        r+=position.x*(.045+wind*.22);
+        vec2 off=vec2(-ray.y,ray.x)*position.y*.0022*(1.-position.x*.94);
+        gl_Position=vec4(ray*r+off,0.,1.);
+        strength=wind*wind*.52*sin(3.14159*age)*(1.-position.x);
+        if(cameraPosition.y<0.) strength=0.;
+      }`,
+    fragmentShader:`
+      varying float strength;
+      void main() { gl_FragColor=vec4(.88,.97,1.,strength); }`,
+  })
+  const streaks = new Mesh(strips,gusts)
+  streaks.renderOrder = 90
+  streaks.frustumCulled = false
+  group.add(streaks)
   return {
     group,
     update(time: number, height: number, speed: number, kick: number) {
       group.visible = time>0
-      const wind = Math.min(1,Math.max((speed-35)/18,kick))
+      const wind = Math.min(1,Math.max(0,(speed-27)/30)+kick*.64)
+      gusts.uniforms.time.value = time
+      gusts.uniforms.wind.value = wind
+      streaks.visible = wind>.08
       material.uniforms.time.value = time
       material.uniforms.resolution.value = height
       material.uniforms.wind.value = wind
-      geo.setDrawRange(0,snow ? 900 : bloom ? 620 : 65+Math.round(wind*190))
+      geo.setDrawRange(0,snow ? 900 : bloom || fireflies ? 620 : 65+Math.round(wind*190))
     },
     dispose() {
       geo.dispose()

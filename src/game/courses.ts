@@ -1,4 +1,6 @@
 import { buildCourse, type Layout } from './courseBuilder'
+import { cloudLayout } from './cloud'
+import { groveLayout } from './grove'
 import type { Course } from './types'
 
 // Keys are [distance, heading in degrees, elevation, bank in %, half-width].
@@ -323,4 +325,4 @@ const layouts: Layout[] = [
   },
 ]
 
-export const courses: Course[] = layouts.map(buildCourse)
+export const courses: Course[] = [...layouts,cloudLayout,groveLayout].map(buildCourse)

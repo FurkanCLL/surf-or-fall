@@ -6,9 +6,14 @@ import { Sound } from '../src/sound'
 function playWithoutAudio() {
   const sound = new Sound()
   sound.setVolume(0.5, 0)
+  sound.menu('cloud')
   sound.unlock()
+  sound.menu('grove')
   sound.start('sakura')
   sound.cue('jump')
+  sound.cue('double')
+  sound.cue('perfect')
+  sound.cue('fall')
   sound.tick({
     s: 5, speed: 30, offset: 0, lateral: 2, height: 45, peak: 30, elapsed: 0.1,
     grounded: false, finished: false, boosts: 0, checkpoint: 0,
@@ -32,5 +37,35 @@ test('a missing or blocked audio device does not interrupt gameplay', () => {
   } finally {
     if (saved) Object.defineProperty(globalThis, 'AudioContext', saved)
     else Reflect.deleteProperty(globalThis, 'AudioContext')
+  }
+})
+
+test('a failed sample allocation cannot hang or repeatedly open audio devices', async () => {
+  const context = Object.getOwnPropertyDescriptor(globalThis,'AudioContext')
+  const buffer = Object.getOwnPropertyDescriptor(globalThis,'AudioBuffer')
+  let opened = 0, closed = 0
+  class LimitedDevice {
+    constructor() { opened++ }
+    createGain() { return { gain: {value:0}, connect() {} } }
+    async close() { closed++ }
+  }
+  class BlockedBuffer {
+    constructor() { throw new Error('Allocation blocked') }
+  }
+  try {
+    Object.defineProperty(globalThis,'AudioContext',{ configurable:true, value:LimitedDevice })
+    Object.defineProperty(globalThis,'AudioBuffer',{ configurable:true, value:BlockedBuffer })
+    const sound = new Sound()
+    sound.menu('cloud')
+    await new Promise(resolve => setTimeout(resolve,20))
+    sound.unlock()
+    sound.unlock()
+    sound.start('grove')
+    assert.deepEqual([opened,closed],[1,1])
+  } finally {
+    for (const [key,descriptor] of [['AudioContext',context],['AudioBuffer',buffer]] as const) {
+      if (descriptor) Object.defineProperty(globalThis,key,descriptor)
+      else Reflect.deleteProperty(globalThis,key)
+    }
   }
 })

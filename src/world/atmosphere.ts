@@ -45,7 +45,7 @@ const noiseSource = `
 const skyShader = `
   varying vec3 direction;
   uniform vec3 zenith, horizon, glow;
-  uniform float seed, peak, night, polar;
+  uniform float seed, peak, night, polar, forest, metro;
   ${noiseSource}
   void main() {
     vec3 d = normalize(direction);
@@ -76,9 +76,19 @@ const skyShader = `
     }
 
     sky += glow*(.011/(.042+dist)+.24*exp(-dist*14.));
-    float size = polar>.5 ? .028 : .047;
-    sky += vec3(1.,.58,.24)*exp(-abs(dist-size)*60.)*.36;
-    sky = mix(sky, vec3(1.,.995,.87), 1.-smoothstep(size-.001,size+.001,dist));
+    float size = polar>.5 ? .028 : .047+forest*.03+metro*.068;
+    vec3 aura = mix(vec3(1.,.58,.24),glow,max(forest,metro));
+    sky += aura*exp(-abs(dist-size)*36.)*.36;
+    float disc = 1.-smoothstep(size-.001,size+.001,dist);
+    vec3 orb = mix(vec3(1.,.995,.87),vec3(.69,.94,1.),forest);
+    // The lower half of the city sun breaks into increasingly wide bands.
+    if (metro>.5) {
+      float h=(y-sun.y)/size;
+      float stripe=abs(fract(h*6.)-.5);
+      disc*=1.-smoothstep(.48,.51,stripe+clamp(.05-h*.22,0.,.31));
+      orb=mix(vec3(1.,.08,.24),vec3(1.,.94,.39),smoothstep(-.86,.68,h));
+    }
+    sky=mix(sky,orb,disc);
 
     // Vary the height of the billows and thin them near the disc of the sun.
     float field = fbm(p+vec2(0.,.20*wisps));
@@ -88,7 +98,7 @@ const skyShader = `
     vec3 lit = mix(vec3(1.),glow,.68*warm);
     vec3 cloudColor = mix(lit,shade,smoothstep(.01,.20,cloud));
     cloudColor += vec3(.35,.15,.06)*warm;
-    sky = mix(sky, mix(cloudColor,zenith*.6,night*.78), cover*(1.-polar*.8));
+    sky = mix(sky, mix(cloudColor,zenith*.6,night*.78), cover*(1.-polar*.8)*(1.-metro*.85));
 
     // Two bands of jagged distant peaks meet the shore fog.
     for (int i=0; i<2; ++i) {
@@ -103,7 +113,7 @@ const skyShader = `
       float mask = 1.-smoothstep(m-.001,m+.001,y);
       sky = mix(sky,rock,mask*smoothstep(-.075,.03,y));
     }
-    sky = mix(sky,haze,1.-smoothstep(-.098,.023,y));
+    sky = mix(sky,haze,1.-smoothstep(-.02,.08,y));
     gl_FragColor = vec4(sky,1.);
     #include <colorspace_fragment>
   }
@@ -114,7 +124,7 @@ const oceanShader = `
   varying vec3 world;
   uniform vec3 deep, shoal, glow;
   uniform sampler2D tDiffuse;
-  uniform float dry, night, mirrors;
+  uniform float dry, night, mirrors, clouds;
   ${noiseSource}
   void main() {
     vec3 ray = world-cameraPosition;
@@ -143,6 +153,15 @@ const oceanShader = `
       float dune = sin(p.y*.51+reef*14.+sin(p.x*.2));
       sea = mix(deep,shoal,reef+.17*dune+.06*a);
     }
+    // For Cloudspire this plane is the top of a drifting cloud layer.
+    if (clouds>.5) {
+      vec2 drift = p*.018+vec2(.009,-.007)*t;
+      float cloud = fbm(drift+reef*.28);
+      float crest = fbm(drift*1.6+view.xz*.19);
+      float rim = smoothstep(.5,.75,crest+.16*reef);
+      sea = mix(deep,shoal,smoothstep(.15,.72,cloud+.21*rim));
+      sea += glow*.13*rim;
+    }
     sea = mix(sea,haze,smoothstep(230.,570.,distanceToSea));
     gl_FragColor = vec4(sea,1.);
     #include <colorspace_fragment>
@@ -161,6 +180,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
       haze: { value: new Color(style.haze) }, glow: { value: new Color(style.light) },
       peak: { value: course.theme === 'alpine' ? .42 : course.theme === 'city' ? .12 : .236 },
       night: { value: +style.dark }, polar: { value: +(course.theme === 'aurora') },
+      forest: { value: +(course.theme === 'grove') }, metro: { value: +(course.theme === 'city') },
       seed: { value: course.seed % 177 },
     },
     vertexShader: `
@@ -174,7 +194,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
   }))
   sky.frustumCulled = false
   sky.renderOrder = 50
-  const water = new Reflector(new PlaneGeometry(4200, 5200), {
+  const water = new Reflector(new PlaneGeometry(6200, course.length+3600), {
     textureWidth: 512, textureHeight: 320, multisample: 0, clipBias: .002,
     shader: {
       name: 'Tidal water',
@@ -184,6 +204,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
         deep: { value: new Color(style.deep) }, shoal: { value: new Color(style.shoal) },
         glow: { value: new Color(style.light) }, haze: { value: new Color(style.haze) },
         dry: { value: +(course.theme === 'desert') }, night: { value: +style.dark },
+        clouds: { value: +(course.theme === 'cloud') },
       },
       vertexShader: `
         uniform mat4 textureMatrix;
@@ -228,7 +249,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
         key.shadow.needsUpdate = true
         shadowStation = station
       }
-      const mirrors = quality && course.theme !== 'desert'
+      const mirrors = quality && course.theme !== 'desert' && course.theme !== 'cloud'
       water.onBeforeRender = mirrors ? reflect : skipReflection
       waterMaterial.uniforms.mirrors.value = +mirrors
       waterMaterial.uniforms.t.value = sky.material.uniforms.t.value = time

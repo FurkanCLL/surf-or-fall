@@ -1,5 +1,5 @@
 // The same station and lateral offset describe a point in physics and in the world.
-export type Theme = 'coast' | 'alpine' | 'desert' | 'city' | 'sakura' | 'aurora'
+export type Theme = 'coast' | 'alpine' | 'desert' | 'city' | 'sakura' | 'aurora' | 'cloud' | 'grove'
 export type Grade = 'Easy' | 'Medium' | 'Hard'
 export interface Frame {
   x: number

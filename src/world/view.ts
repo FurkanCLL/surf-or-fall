@@ -53,9 +53,11 @@ export class View {
   private course!: Course
   private air?: ReturnType<typeof makeAtmosphere>
   private weather?: ReturnType<typeof makeMotion>
+  private swimmers: Array<(time:number)=>void> = []
   private line?: Mesh
   private scale = 1
   private boost = 0
+  private field = 0
   private pitch = 0
   private yaw = 0
   private roll = 0
@@ -91,11 +93,14 @@ export class View {
     this.course = course
     const style = paletteFor(course)
     this.scene.background = new Color(style.haze)
-    this.scene.fog = new FogExp2(style.haze,style.dark ? .0038 : .0034)
+    const density = course.theme==='city' ? .0028 : course.theme==='cloud' ? .0026 : style.dark ? .0038 : .0034
+    this.scene.fog = new FogExp2(style.haze,density)
     this.air = makeAtmosphere(course,style)
     this.weather = makeMotion(course)
     const scenery = makeScenery(course)
+    this.swimmers = []
     scenery.traverse(obj => {
+      if (obj.userData.swim) this.swimmers.push(obj.userData.swim)
       if (obj instanceof Mesh && !(obj.material instanceof MeshBasicMaterial)) {
         obj.castShadow = obj.receiveShadow = true
       }
@@ -142,7 +147,8 @@ export class View {
     const camera = this.camera
     // Keep pitch stable on takeoff. Aim down the face, not at a moving landing point.
     const slope = (ahead.y-f.y+(ahead.bank-f.bank)*offset)/(speed*.52)
-    const pitch = MathUtils.clamp(Math.atan(slope)*.63-.162,-.42,.15)
+    const heightOverDeck = Math.max(0,height-p.y)
+    const pitch = MathUtils.clamp(Math.atan(slope)*.63-.162-heightOverDeck*.018,-.43,.15)
     const curve = ahead.heading-f.heading
     const lean = moving ? MathUtils.clamp(-curve*.26-lateral*.004+f.bank*.08,-.16,.16) : 0
     this.pitch = this.initial ? pitch : MathUtils.damp(this.pitch,pitch,8,dt)
@@ -152,8 +158,10 @@ export class View {
     this.yaw = this.initial ? yaw : MathUtils.damp(this.yaw,yaw,15,dt)
     camera.position.set(p.x,height+2.42,p.z)
     camera.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ')
-    const wide = moving ? MathUtils.clamp((speed-30)*.28,-2,7)+this.boost*4 : 0
-    camera.fov = this.settings.fov+wide
+    // Let the optics ease back after a pad instead of popping on every impulse.
+    const wide = moving ? MathUtils.clamp((speed-30)*.42,-3,10)+this.boost*5 : 0
+    this.field = this.initial ? wide : MathUtils.damp(this.field,wide,10,dt)
+    camera.fov = this.settings.fov+this.field
     this.initial = false
   }
 
@@ -170,9 +178,12 @@ export class View {
         }
       }
     } else this.preview()
-    if (this.line) this.line.visible = Boolean(rider && this.settings.ghost)
+    if (this.line) this.line.visible = Boolean(rider && 'mode' in rider && rider.mode==='play' && this.settings.ghost)
     this.camera.updateProjectionMatrix()
     this.air?.update(time,this.settings.quality !== 'Low' && this.scale > .8,rider?.s ?? 0)
+    if (rider && rider.s>1580 && rider.s<2320 && this.settings.motion) {
+      for (const swim of this.swimmers) swim(time)
+    }
     this.weather?.update(this.settings.motion ? time : 0,this.renderer.domElement.height,rider?.speed ?? 0,this.boost)
     this.renderer.render(this.scene,this.camera)
   }

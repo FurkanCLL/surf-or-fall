@@ -16,6 +16,16 @@ export type Palette = {
 
 // Each region has its own atmospheric and material colours. These are sRGB swatches.
 const palettes: Record<Theme, Palette> = {
+  cloud: {
+    zenith: 0x317bdb, horizon: 0xffdfb0, haze: 0xdeedff, light: 0xffebc5,
+    deep: 0x929bd5, shoal: 0xfffdec, accent: 0x0da7b7, pad: 0xff8c25,
+    dark: false, elevation: .18, azimuth: -.16,
+  },
+  grove: {
+    zenith: 0x170e44, horizon: 0x809de2, haze: 0x364b89, light: 0x97e2ff,
+    deep: 0x100c3d, shoal: 0x159fa5, accent: 0x7dffcf, pad: 0xffaa43,
+    dark: true, elevation: .18, azimuth: .06,
+  },
   coast: {
     zenith: 0x1571cc, horizon: 0xffb875, haze: 0xb5d0e0, light: 0xffd697,
     deep: 0x026d9b, shoal: 0x24e6d0, accent: 0xff5925, pad: 0x00c5e0,
@@ -50,6 +60,15 @@ const palettes: Record<Theme, Palette> = {
 
 export function paletteFor(course: Course) {
   const palette = { ...palettes[course.theme] }
+  if (course.theme==='cloud' || course.theme==='grove') return palette
+  // Hold a clear slice of skyline around the sun on each waterfront.
+  if (course.theme==='city') {
+    if (course.id==='night-shift') return { ...palette, azimuth:.16, elevation:.17,
+      haze:0x343376, zenith:0x100b37, horizon:0x5949b3, light:0xa0eaff, accent:0x4ae8ff, pad:0xff528f }
+    if (course.id==='overdrive') return { ...palette, azimuth:-.3, elevation:.15,
+      haze:0xb84e74, zenith:0x3c2562, horizon:0xff8353, light:0xffae6d, accent:0xff653b }
+    return { ...palette, azimuth:-.07, elevation:.155, haze:0x734498 }
+  }
   // Alternate sun angles keep later routes in each region distinct.
   if (course.grade === 'Medium') {
     palette.azimuth *= -1
