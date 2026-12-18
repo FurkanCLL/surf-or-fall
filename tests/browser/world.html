@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WebSurf scene review</title>
+<link rel="icon" href="/wave.svg">
+<style>body{margin:0}canvas{display:block;width:100vw;height:100dvh}</style>
+<canvas></canvas>
+<script type="module">
+import { courses } from '../../src/game/courses'
+import { Profile } from '../../src/game/profile'
+import { View } from '../../src/world/view'
+import { Ride } from '../../src/game/ride'
+
+const profile = new Profile(null,courses,false)
+const view = new View(document.querySelector('canvas'),profile.settings)
+// Inspect an exact station without a real-time run or any production debug hooks.
+window.frameAt = (index,s=-1) => {
+  const course = courses[index]
+  view.load(course)
+  const rider = new Ride(course)
+  while (rider.s < s && !rider.finished) rider.step({turn:0,pump:0,jump:false})
+  view.jumpIn()
+  view.draw(rider.elapsed,s < 0 ? undefined : rider)
+}
+window.frameAt(0)
+</script>
+</html>

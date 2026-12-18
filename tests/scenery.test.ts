@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { test } from 'node:test'
+import { Mesh, type Group } from 'three'
+import { courses } from '../src/game/courses'
+import type { Course, Frame } from '../src/game/types'
+import { makeScenery } from '../src/world/scenery'
+
+type Point = [forward: number, across: number, above: number]
+type Slice = {
+  s: number
+  frame: Frame
+  sin: number
+  cos: number
+  extentX: number
+  minY: number
+  maxY: number
+}
+
+const bucket = (z: number) => Math.floor(z / 8)
+
+// Sample overlapping boxes along the whole ride, keeping headroom over jumps
+// and 1 m of space beside either rail. Bucket by Z to skip distant triangles.
+function corridor(course: Course) {
+  const bins = new Map<number, Slice[]>()
+  for (let s = 0; s <= course.length + 2; s += 3) {
+    const frame = course.frame(Math.min(s, course.length))
+    const { heading, width, bank, y, z } = frame
+    const sin = Math.sin(heading), cos = Math.cos(heading)
+    const extentX = Math.abs(cos) * (width + 1) + Math.abs(sin) * 2.4
+    const extentZ = Math.abs(sin) * (width + 1) + Math.abs(cos) * 2.4
+    const rise = Math.abs(bank) * (width + 1)
+    const slice = { s, frame, sin, cos, extentX, minY: y - 2 - rise, maxY: y + 14 + rise }
+    for (let i = bucket(z - extentZ); i <= bucket(z + extentZ); i++) {
+      if (!bins.has(i)) bins.set(i, [])
+      bins.get(i)!.push(slice)
+    }
+  }
+  return bins
+}
+
+// Clip against a single plane. Testing vertices alone misses long cables,
+// bridge decks and other triangles crossing the track between their endpoints.
+function clip(points: Point[], axis: number, limit: number, sign: number) {
+  const result: Point[] = []
+  let previous = points.at(-1)!
+  let distance = previous[axis] * sign - limit
+  for (const p of points) {
+    const next = p[axis] * sign - limit
+    if ((next < 0) !== (distance < 0)) {
+      const t = next / (next - distance)
+      result.push(p.map((value, i) => value + t * (previous[i] - value)) as Point)
+    }
+    if (next <= 0) result.push(p)
+    previous = p
+    distance = next
+  }
+  return result
+}
+
+function checkSection(positions: ArrayLike<number>, bins: Map<number, Slice[]>, name: string) {
+  for (let i = 0; i < positions.length; i += 9) {
+    const minX = Math.min(positions[i], positions[i + 3], positions[i + 6])
+    const maxX = Math.max(positions[i], positions[i + 3], positions[i + 6])
+    const minY = Math.min(positions[i + 1], positions[i + 4], positions[i + 7])
+    const maxY = Math.max(positions[i + 1], positions[i + 4], positions[i + 7])
+    const minZ = Math.min(positions[i + 2], positions[i + 5], positions[i + 8])
+    const maxZ = Math.max(positions[i + 2], positions[i + 5], positions[i + 8])
+    if (!Number.isFinite(minX + maxX + minY + maxY + minZ + maxZ)) assert.fail(name + ' has invalid vertices')
+
+    for (let n = bucket(minZ); n <= bucket(maxZ); n++) {
+      const slices = bins.get(n)
+      if (!slices) continue
+      for (const { frame: f, cos, sin, extentX, minY: low, maxY: high, s } of slices) {
+        if (minX > f.x + extentX || maxX < f.x - extentX || minY > high || maxY < low) continue
+        let polygon: Point[] = [i, i + 3, i + 6].map(j => {
+          const x = positions[j] - f.x, z = positions[j + 2] - f.z
+          const xLocal = x * cos + z * sin
+          return [x * sin - z * cos, xLocal, positions[j + 1] - f.y - xLocal * f.bank]
+        })
+        for (const [axis, limit, sign] of [
+          [0, 2.4, 1], [0, 2.4, -1], [1, f.width + 1, 1], [1, f.width + 1, -1], [2, 14, 1], [2, 2, -1],
+        ]) {
+          polygon = clip(polygon, axis, limit, sign)
+          if (!polygon.length) break
+        }
+        if (polygon.length) assert.fail(name + ' has scenery inside the ride corridor at ' + s + ' m')
+      }
+    }
+  }
+}
+
+function inspect(group: Group, course?: Course) {
+  const hash = createHash('sha256')
+  const bins = course && corridor(course)
+  let triangles = 0
+  for (const mesh of group.children) {
+    assert.ok(mesh instanceof Mesh)
+    const { position, color } = mesh.geometry.attributes
+    assert.equal(position.count, color.count)
+    triangles += position.count / 3
+    hash.update(position.array)
+    hash.update(color.array)
+    if (course && bins) checkSection(position.array, bins, course.name)
+  }
+  assert.ok(triangles > 0 && triangles <= 170_000)
+  assert.ok(group.children.length <= 32)
+  return hash.digest('hex')
+}
+
+test('landmarks clear every ride corridor and stay within the scenery budget', () => {
+  for (const course of courses) inspect(makeScenery(course), course)
+})
+
+test('revisiting a map reproduces its landscape exactly', () => {
+  const reference = courses.map(c => inspect(makeScenery(c)))
+  assert.equal(new Set(reference).size, courses.length)
+  for (let i = courses.length - 1; i >= 0; i--) {
+    assert.equal(inspect(makeScenery(courses[i])), reference[i], courses[i].name)
+  }
+})

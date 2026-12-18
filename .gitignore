@@ -1,0 +1,11 @@
+node_modules/
+dist/
+WebSurf.html
+.vite/
+.env
+.env.local
+*.log
+test-results/
+coverage/
+*.tsbuildinfo
+.playwright/

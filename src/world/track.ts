@@ -1,0 +1,247 @@
+import {
+  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color,
+  DoubleSide, Float32BufferAttribute, FogExp2, Group, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TubeGeometry, Vector3,
+} from 'three'
+import { point, type Course, type Frame } from '../game/types'
+import type { Palette } from './palette'
+
+// Lines are drawn in course space. The filtering width follows screen pixels,
+// so a seam remains thin instead of shimmering as it recedes into the distance.
+const deckFragment = `
+  uniform vec3 accent, boost, fogColor, sunlight;
+  uniform float fogDensity, night, finish;
+  varying vec2 lane, lip;
+  varying vec3 pad;
+  varying vec3 world, up;
+  float band(float distanceFromCenter, float radius) {
+    float w = max(fwidth(distanceFromCenter)*.65,.0001);
+    return 1.-smoothstep(radius-w,radius+w,abs(distanceFromCenter));
+  }
+  float tiles(float value,float interval) {
+    return abs(mod(value+.5*interval, interval)-.5*interval);
+  }
+  float grain(vec2 p) {
+    vec3 hash = fract(vec3(p.xyx)*.1031);
+    hash += dot(hash,hash.yzx+33.33);
+    return fract((hash.x+hash.y)*hash.z);
+  }
+  void main() {
+    float s=lane.y;
+    float u=lane.x;
+    float edge=1.-abs(u);
+    vec3 ray=world-cameraPosition;
+    float depth=length(ray);
+    vec3 normal=normalize(up);
+    vec3 light=normalize(vec3(-.6,.79,-.56));
+    float brightness=max(0.,dot(normal,light));
+    float shine=pow(max(0.,dot(reflect(normalize(ray),normal),light)),28.);
+    vec3 shade=mix(vec3(.42,.56,.71),vec3(.97,.95,.90),brightness)*.93;
+    shade=mix(shade,shade*vec3(.17,.22,.46)+accent*.034,night);
+    float tileS=tiles(s,7.);
+    float tileU=tiles(u,.333333)*12.;
+    float fleck=grain(floor(vec2(u*800.,s*64.)));
+    float icy=grain(vec2(floor(u*3.),floor(s/7.)));
+    vec3 ink=vec3(.018,.035,.067);
+    float gap=min(lip.x,lip.y);
+    vec3 paint=shade*(.973+.05*icy+.045*(fleck-.5)) + .21*shine*sunlight;
+    // Inset panels, corner fasteners and fine machine lines.
+    float seam=max(band(tileS,.018),band(tileU,.012));
+    paint=mix(paint,ink,.42*seam);
+    float stud=length(vec2(tileS-.14,tileU-.14));
+    paint=mix(paint,ink,.50*band(stud,.035)*(1.-smoothstep(8.,30.,depth)));
+    float bevel=band(edge-.166,.003)+band(edge-.172,.001);
+    paint=mix(paint,ink,.41*bevel);
+    float marker=1.-smoothstep(.145,.147,edge);
+    paint=mix(paint,accent*(.77+.22*brightness+.06*icy),marker);
+    paint=mix(paint,ink,.95*band(edge-.027,.020));
+    paint=mix(paint,vec3(1.),.86*band(edge-.061,.004));
+    paint=mix(paint,accent,band(edge-.193,.006));
+    paint=mix(paint,vec3(1.),band(edge-.007,.005));
+    float dash=mod(s+abs(edge-.106)*19.+5.,20.)-5.;
+    float arrows=max(band(dash-1.,.32),max(band(dash-2.45,.32),band(dash-3.9,.32)));
+    paint=mix(paint,vec3(1.),arrows*band(edge-.106,.03)*.96);
+    paint+=night*.20*accent*exp(-abs(edge-.13)*18.);
+    // Launch lips are marked with crosswise hazard stripes.
+    float lipBand=band(gap-.7,.7);
+    paint=mix(paint,ink,lipBand);
+    paint=mix(paint,accent,lipBand*band(tiles(u*12.+s*.6,2.),.53));
+    paint=mix(paint,accent,band(gap-1.6,.09));
+    // Each boost has a dark surround, a bright rim and three forward arrows.
+    float x=abs(pad.x);
+    float y=pad.y;
+    // Three smaller arrows lead into each speed pad. They follow the surface
+    // through bends, giving the player time to cross to the other side.
+    float approach=y+.52*x;
+    float cue=band(approach+12.,.40)+band(approach+21.,.36)+band(approach+30.,.32);
+    float fade=smoothstep(-36.,-8.,y);
+    paint=mix(paint,boost,cue*step(.999,pad.z)*band(x,1.42)*(.45+.44*fade));
+    float cut=max(x-2.21,abs(y)+.55*x-4.45);
+    float outline=(1.-smoothstep(-.05,.05,cut))*step(.999,pad.z);
+    paint=mix(paint,ink,outline);
+    paint=mix(paint,boost,outline*(.82+.18*cos(x*.6)));
+    paint=mix(paint,ink,band(cut+.19,.072));
+    float chevron=y+.63*x;
+    float mark=max(band(chevron+1.6,.49),max(band(chevron-.48,.49),band(chevron-2.56,.49)));
+    paint=mix(paint,vec3(1.),mark*band(x,1.66)*outline);
+    // Chequered finish across the whole surface.
+    float flag=mod(floor(u*12.)+floor(s-finish),2.);
+    paint=mix(paint,mix(ink,vec3(1.),flag),band(s-finish,2.));
+    float fog=1.-exp(-pow(depth*fogDensity,2.));
+    paint=clamp(paint,0.,1.);
+    gl_FragColor=vec4(mix(paint,fogColor,fog),1.);
+    #include <colorspace_fragment>
+  }
+`
+
+function deckMaterial(palette: Palette, fog: FogExp2, course: Course) {
+  return new ShaderMaterial({
+    uniforms: {
+      accent: { value: new Color(palette.accent) }, boost: { value: new Color(palette.pad) },
+      fogColor: { value: fog.color }, fogDensity: { value: fog.density },
+      night: { value: +palette.dark }, sunlight: { value: new Color(palette.light) },
+      finish: { value: course.length },
+    },
+    vertexShader: `
+      attribute vec2 ends;
+      attribute vec3 boostLine;
+      varying vec2 lane, lip;
+      varying vec3 pad;
+      varying vec3 world, up;
+      void main() {
+        lane=uv; pad=boostLine; lip=ends;
+        world=position; up=normal;
+        gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
+      }
+    `,
+    fragmentShader: deckFragment,
+  })
+}
+
+function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, trim: MeshLambertMaterial, style: Palette) {
+  const pos: number[] = [], uv: number[] = [], pads: number[] = [], ends: number[] = [], faces: number[] = []
+  const hull: number[] = [], colors: number[] = [], triangles: number[] = []
+  const stripe = new Color(style.accent)
+  const rail = new Color(0x263954)
+  const rib = new Color(0x546176)
+  const white = new Color(0xfffaf1)
+  const steps = Math.ceil((end-start)/1.4)
+  const divisions = 10
+  // Sample extra rows across the face. This keeps changes of bank from
+  // cutting diagonally through the rider's feet on a twisted panel.
+  for (let i=0; i<=steps; i++) {
+    const s = start+(end-start)*i/steps
+    const f = course.frame(s)
+    const boost = course.boosts.find(b => b.s-s<36 && s-b.s<7)
+    for (let j=0; j<=divisions; j++) {
+      const u = j*2/divisions-1
+      const p = point(f,u*f.width)
+      const k = pos.length/3
+      pos.push(p.x,p.y,p.z)
+      uv.push(u,s)
+      // Suppress interpolated ghost markings where a new pad comes into range.
+      pads.push((u-(boost?.side ?? 0))*f.width,boost ? s-boost.s : 12,boost ? 1 : 0)
+      ends.push(s-start,end-s)
+      if (i && j) {
+        const a = k-divisions-2
+        faces.push(a,a+1,k, a,k,k-1)
+      }
+    }
+    // A folded keel and inset coloured rails give every ramp a solid silhouette.
+    const profile: [number,number,Color][] = [
+      [-1,0,white],[-1,-.18,stripe],[-1,-.73,stripe],[-.99,-.8,rail],
+      [-.986,-1.16,rail],[-.94,-1.25,rib],[0,-3.15,rail],
+      [.94,-1.25,rib],[.986,-1.16,rail],[.99,-.8,rail],[1,-.73,stripe],[1,-.18,stripe],[1,0,white],
+    ]
+    for (let j=0; j<profile.length; j++) {
+      const [u,h,c] = profile[j]
+      const p = point(f,u*f.width,h)
+      const k = hull.length/3
+      hull.push(p.x,p.y,p.z)
+      colors.push(c.r,c.g,c.b)
+      if (i && j) {
+        const a = k-profile.length-1
+        triangles.push(a,k,a+1, a,k-1,k)
+      }
+      if ((i===0 || i===steps) && j>0 && j<profile.length-1) {
+        triangles.push(k-j,k,k+1)
+      }
+    }
+  }
+  const geo = new BufferGeometry()
+  geo.setAttribute('position',new Float32BufferAttribute(pos,3))
+  geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
+  geo.setAttribute('boostLine',new Float32BufferAttribute(pads,3))
+  geo.setAttribute('ends',new Float32BufferAttribute(ends,2))
+  geo.setIndex(faces)
+  geo.computeVertexNormals()
+  const base = new BufferGeometry()
+  base.setAttribute('position',new Float32BufferAttribute(hull,3))
+  base.setAttribute('color',new Float32BufferAttribute(colors,3))
+  base.setIndex(triangles)
+  base.computeVertexNormals()
+  const mesh = new Mesh(geo,deck)
+  mesh.add(new Mesh(base,trim))
+  return mesh
+}
+
+// A broad arch clears the highest jump even on the uphill side.
+function gate(f: Frame, label: string, style: Palette, last: boolean) {
+  const group = new Group()
+  group.position.set(f.x,f.y,f.z)
+  group.rotation.y = -f.heading
+  const spread = f.width + .4
+  const top = 19 + Math.abs(f.bank)*f.width
+  const arch = new CatmullRomCurve3([
+    new Vector3(-spread,-f.width*f.bank-1,0),
+    new Vector3(-spread,top-6,0), new Vector3(-spread+4,top-1,0),
+    new Vector3(0,top,0),
+    new Vector3(spread-4,top-1,0), new Vector3(spread,top-6,0),
+    new Vector3(spread,f.width*f.bank-1,0),
+  ])
+  const dark = new MeshLambertMaterial({ color:0x233349 })
+  const colour = new MeshBasicMaterial({ color:last ? 0xfafff7 : style.accent })
+  const pipe = new Mesh(new TubeGeometry(arch,48,.65,8),dark)
+  const rim = new Mesh(new TubeGeometry(arch,48,.26,6),colour)
+  rim.position.z = .55
+  group.add(pipe,rim)
+  for (const dir of [-1,1]) {
+    const pylon = new Mesh(new BoxGeometry(1.7,5,2.7),dark)
+    pylon.position.set(spread*dir,dir*f.width*f.bank+1.7,0)
+    const cap = new Mesh(new BoxGeometry(1.8,.4,2.8),colour)
+    cap.position.copy(pylon.position)
+    cap.position.y += 1.86
+    group.add(pylon,cap)
+  }
+  const board = document.createElement('canvas')
+  board.width = 512
+  board.height = 128
+  const ctx = board.getContext('2d')!
+  ctx.fillStyle = '#132334'
+  ctx.fillRect(0,0,512,128)
+  ctx.font = 'italic 900 85px Arial, sans-serif'
+  ctx.fillStyle = 'white'
+  ctx.textAlign = 'center'
+  ctx.fillText(label,256,96)
+  const map = new CanvasTexture(board)
+  map.colorSpace = SRGBColorSpace
+  const sign = new Mesh(new PlaneGeometry(11,2.75),new MeshBasicMaterial({map}))
+  sign.position.set(0,top,.9)
+  group.add(sign)
+  return group
+}
+
+export function makeTrack(course: Course, style: Palette, fog: FogExp2) {
+  const track = new Group()
+  const deck = deckMaterial(style,fog,course)
+  const trim = new MeshLambertMaterial({vertexColors:true,side:DoubleSide})
+  let start = -44
+  for (const gap of course.gaps) {
+    track.add(ramp(course,start,gap.start,deck,trim,style))
+    start = gap.end
+  }
+  track.add(ramp(course,start,course.length+55,deck,trim,style))
+  course.checkpoints.forEach((s,i) => track.add(gate(course.frame(s),String(i+1).padStart(2,'0'),style,false)))
+  track.add(gate(course.frame(course.length),'FINISH',style,true))
+  return track
+}

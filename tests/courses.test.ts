@@ -1,0 +1,66 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { courses } from '../src/game/courses'
+import { point } from '../src/game/types'
+
+test('each environment has an independent route at every grade', () => {
+  const expected = ['alpine', 'aurora', 'city', 'coast', 'desert', 'sakura']
+  for (const grade of ['Easy', 'Medium', 'Hard']) {
+    const group = courses.filter(c => c.grade === grade)
+    assert.deepEqual(group.map(c => c.theme).sort(), expected)
+  }
+  assert.equal(new Set(courses.map(c => c.id)).size, courses.length)
+  assert.equal(new Set(courses.map(c => c.seed)).size, courses.length)
+  // Renaming a course or changing its scenery alone shouldn't count as a new route.
+  const outlines = courses.map(c => [100, 400, 900].map(s => c.frame(s).x.toFixed(2)).join(','))
+  assert.equal(new Set(outlines).size, courses.length)
+})
+
+test('course geometry is continuous, navigable and above the water', () => {
+  for (const course of courses) {
+    const start = course.frame(0)
+    assert.equal(start.x, 0)
+    assert.equal(start.z, 0)
+    assert.equal(start.heading, 0)
+    let prev = course.frame(-1)
+    // Include the straight extensions used by the preview and finish camera.
+    for (let s = 0; s <= course.length + 5; s++) {
+      const f = course.frame(s)
+      const label = course.name + ' at ' + s
+      assert.ok(Math.abs(Math.hypot(f.x - prev.x, f.z - prev.z) - 1) < 1e-8, label)
+      assert.ok(f.z < prev.z && f.width >= 7, label)
+      // Excessive curvature makes the inside edge fold back onto itself.
+      assert.ok(Math.abs(f.heading - prev.heading) * f.width < .25, label)
+      for (const side of [-1, 1]) {
+        const edge = point(f, side * f.width)
+        const oldEdge = point(prev, side * prev.width)
+        assert.ok(edge.y >= 14 && edge.z < oldEdge.z, label)
+        assert.ok(Math.abs(edge.y - oldEdge.y) < .75, label)
+      }
+      prev = f
+    }
+  }
+})
+
+test('transfer gaps, pads and timing gates leave room for landing', () => {
+  for (const course of courses) {
+    let last = 0
+    for (const { start, end } of course.gaps) {
+      assert.ok(start - last >= 35 && end > start && end < course.length, course.name)
+      last = end
+    }
+    for (const points of [course.checkpoints, course.boosts.map(b => b.s)]) {
+      last = 0
+      for (const s of points) {
+        assert.ok(s > last && s < course.length, course.name)
+        for (const gap of course.gaps) {
+          assert.ok(s <= gap.start - 10 || s >= gap.end + 10, course.name)
+        }
+        last = s
+      }
+    }
+    for (const pad of course.boosts) {
+      assert.ok((1 - Math.abs(pad.side)) * course.frame(pad.s).width > 2.2, course.name)
+    }
+  }
+})

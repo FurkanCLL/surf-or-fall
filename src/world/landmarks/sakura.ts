@@ -1,0 +1,158 @@
+import { add, Landscape, radial, TAU, type P } from './kit'
+import { flock, mound } from './island'
+
+const coral = 0xc93425, umber = 0x4a2b36, tile = 0x28304c, gold = 0xffc15a
+const petals = [0xff94be, 0xffb6cc, 0xffdde3, 0xed639e, 0xffadc3]
+
+function cherry(b: Landscape, p: P, k: number) {
+  const phase = b.rand(0, TAU)
+  const fork = radial(p, k * 0.9, k * 4.1, phase)
+  b.cone(p, k * 0.81, k * 4.1, k * 0.42, umber, 6, fork[0] - p[0], fork[2] - p[2])
+  // Branches divide beneath layered clusters of blossoms.
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4 + phase
+    const branch = radial(fork, (i ? 2 : 0.6) * k, k * b.rand(0.7, 2.6), a)
+    const tip = radial(branch, k * 1.31, k * (i ? 1.7 : 3.36), a - 0.48)
+    b.pole(fork, branch, 0.55 * k, umber, 0.66)
+    b.pole(branch, tip, k * 0.39, umber, 0.32)
+    b.rock(tip, k * 3.3, k * 2.38, k * 3.33, b.pick(petals))
+    b.rock(radial(tip, k * 1.84, k * 0.95, a), k * 2.54, k * 1.92, k * 2.55, b.pick(petals))
+    if (k > 1.46) {
+      for (let j = 0; j < 5; j++) {
+        const bud = radial(tip, 2.95 * k, k * b.rand(-0.2, 1.26), a + j)
+        b.rock(bud, k * 1.1, k, k, b.pick(petals))
+      }
+    }
+  }
+}
+
+function torii(b: Landscape, p: P, k: number) {
+  const pos = (x: number, y: number, z = 0) => add(p, k * x, k * y, k * z)
+  for (const x of [-9, 9]) {
+    const base = pos(x, 0)
+    b.cone(base, k * 1.26, k * 19, k * 0.94, coral, 10, -x * k * 0.12)
+    b.cone(base, k * 1.5, k * 3.8, k * 1.39, tile, 10)
+    b.cone(pos(0.882 * x, 18), 1.45 * k, k * 0.45, k * 1.45, tile)
+  }
+  b.box(pos(0, 14), k * 24, k * 1.24, k * 1.41, coral)
+  b.box(pos(0, 18.4), k * 27, k * 1.32, k * 2.1, coral)
+  b.box(pos(0, 15), k * 2.47, k * 3.41, k, gold)
+  b.box(pos(0, 15.26, 0.51), k * 1.98, k * 2.98, k * 0.16, tile)
+  for (let i = -5; i < 5; i++) {
+    const x = i * 3, y = 19.51 + i * i * 0.054
+    const next = 19.51 + (i + 1) ** 2 * 0.054
+    const a = pos(x, y, 1.7), d = pos(x + 3, next, 1.7)
+    b.quad(a, d, pos(x + 3, next + 1.21, 1.7), pos(x, y + 1.21, 1.7), tile)
+    b.quad(pos(x, y + 1.21, -1.7), pos(x, y + 1.21, 1.7),
+      pos(x + 3, next + 1.21, 1.7), pos(x + 3, next + 1.21, -1.7), tile)
+  }
+}
+
+// Timber garden bridge over a quiet inlet. The buttresses sit on their
+// own islets, so both ends meet land even around sharp bends.
+function bridge(b: Landscape, p: P, k: number, angle: number) {
+  const at = (i: number, y: number, side: number) =>
+    radial(radial(p, i * k * 3.3, (6 + y + 9 * (1 - (i / 9) ** 2)) * k, angle),
+      side * k * 3, 0, angle + Math.PI / 2)
+  for (const sign of [-1, 1]) {
+    const pier = radial(p, sign * k * 29, 0, angle)
+    b.rock(pier, 10 * k, 6.46 * k, 10 * k, 0x735e6e)
+    for (let j = -9; j < 9; j++) {
+      const base = at(j, 0, sign), next = at(j + 1, 0, sign)
+      b.quad(base, next, at(j + 1, -2.37, sign), at(j, -2.37, sign), umber)
+      if (sign > 0) b.quad(base, next, at(j + 1, 0, -sign), at(j, 0, -sign), coral)
+      b.pole(base, at(j, 3.23, sign), k * 0.34, coral)
+      b.pole(at(j, 2.67, sign), at(j + 1, 2.67, sign), k * 0.38, coral)
+      if (j % 4 === 0) {
+        b.pole(base, add(base, 0, -16 * k, 0), 0.68 * k, umber)
+        b.glow.rock(at(j, 3.7, sign), 0.63 * k, 1.09 * k, 0.63 * k, 0xffc15a)
+      }
+    }
+  }
+}
+
+function pagoda(b: Landscape, p: P, k: number, floors: number) {
+  const at = (x: number, y: number, z: number) => add(p, k * x, k * y, k * z)
+  b.box(p, k * 16, k * 2, k * 16, 0x736376)
+  for (let i = 0; i < floors; i++) {
+    const r = 6 - i * 0.63, y = 2 + i * 6.4
+    b.box(at(0, y, 0), 2 * r * k, 4.6 * k, 2 * r * k, coral)
+    b.box(at(0, y + 0.7, 0), (r + 0.12) * 2 * k, 2.36 * k, (r + 0.12) * 2 * k, 0xffcb97)
+    b.box(at(0, y - 0.2, 0), (2 * r + 2.2) * k, 0.58 * k, (2 * r + 2.2) * k, umber)
+    for (let j = -2; j <= 2; j++) {
+      for (const side of [-1, 1]) {
+        b.box(at(j * r * 0.5, y, r * side), 0.47 * k, 4 * k, 0.53 * k, umber)
+        if (Math.abs(j) !== 2) b.box(at(r * side, y, j * r * 0.5), 0.53 * k, 4 * k, 0.47 * k, umber)
+      }
+    }
+    // Upturned eaves flare at the corners, with a bright trim underneath.
+    for (let face = 0; face < 4; face++) {
+      const row = (width: number, j: number, h: number, bend: number) => {
+        const u = j / 3, v = width * u, z = width
+        const rise = h + bend * u ** 4
+        if (face === 0) return at(v, rise, z)
+        if (face === 1) return at(z, rise, -v)
+        if (face === 2) return at(-v, rise, -z)
+        return at(-z, rise, v)
+      }
+      for (let j = -3; j < 3; j++) {
+        const eave = row(r + 3.32, j, y + 4.1, 1.37), next = row(r + 3.32, j + 1, y + 4.1, 1.37)
+        const mid = row(r + 0.8, j, y + 4.53, 0.6), end = row(r + 0.8, j + 1, y + 4.53, 0.6)
+        const top = i === floors - 1 ? 0.35 : r - 1.58
+        b.quad(eave, next, end, mid, tile, 1.43, 1.22)
+        b.quad(mid, end, row(top, j + 1, y + 6.4, 0), row(top, j, y + 6.4, 0), tile, 1.2, 0.67)
+        b.quad(eave, next, add(next, 0, -0.5 * k, 0), add(eave, 0, -0.5 * k, 0), coral)
+        b.pole(eave, next, k * 0.114, gold)
+      }
+    }
+  }
+  const cap = 2 + 6.4 * floors
+  b.cone(at(0, cap, 0), 0.67 * k, k * 8, 0, gold)
+  for (let j = 0; j < 5; j++) b.cone(at(0, cap + j, 0), k * (1.3 - j * 0.15), k * 0.4, k * 0.5, gold)
+}
+
+function garden(b: Landscape, p: P, r: number, h: number, hero = false) {
+  const top = mound(b, p, r, [
+    [1, -3, 0, 0.61], [0.85, h * 0.35, 0x61405b, 0.95],
+    [0.71, h * 0.92, 0x866974, 0.81], [0.64, h, 0x879851, 1],
+  ])
+  for (let j = 0; j < 16; j++) {
+    const foot = radial(p, r * 0.82, h * 0.27, j * 2.4)
+    b.rock(foot, r * 0.18, h * b.rand(0.42, 0.72), r * 0.16, b.pick([0x6a5565, 0x5d4352, 0x897783]))
+    const root = radial(top, r * b.rand(0.37, 0.51), -0.58, j * 2.4)
+    if (j % 4 === 1) cherry(b, root, hero ? b.rand(1.47, 2.33) : b.rand(0.8, 1.37))
+    else b.rock(root, 3.6, 2.45, 3.7, b.pick([0x43623d, 0x869b5b, 0x394147]))
+  }
+  return top
+}
+
+export function sakura(b: Landscape) {
+  const sign = b.variant === 1 ? -1 : 1
+  const high = b.variant === 2
+  const hill = garden(b, b.shore(sign, 122, 36), 36, high ? 56 : 27, true)
+  pagoda(b, hill, 1.23, 5)
+  const near = garden(b, b.shore(-sign, 28, 24, 8), 24, high ? 38 : 28)
+  cherry(b, near, 2.36)
+  if (high) bridge(b, b.shore(-sign, 107, 39), 1.28, -0.75)
+  else torii(b, b.shore(-sign, 88, 27, b.variant ? 8 : 0), b.variant === 1 ? 3.1 : 2.24)
+  flock(b, add(hill, -sign * 23, 47, 9), 5)
+
+  for (let d = 193, i = 0; d < b.end + 100; d += 84, i++) {
+    const side = i % 2 ? sign : -sign
+    const p = b.shore(side, d, 34)
+    const crest = garden(b, p, 34, b.rand(14, 53))
+    if (i % 5 === 2) pagoda(b, crest, 0.97, b.variant === 2 ? 5 : 3)
+    const q = b.shore(-side, d + 45, 39, b.rand(29, 98))
+    garden(b, q, 42, b.rand(34, 86))
+    if (high && i % 4 === 2) bridge(b, b.shore(-side, d, 29), 0.86, -side * 0.73)
+    if (i % 4 === 0 || b.variant === 1) torii(b, b.shore(-side, d, 18), b.rand(0.84, 1.48))
+
+    // Small illuminated paper lanterns mark the channel between islands.
+    for (let j = 0; j < 6; j++) {
+      const pos = add(b.shore(-side, d + j * 13, 3, b.rand(0, 11)), 0, b.rand(6, 49), 0)
+      b.glow.cone(pos, 0.87, 2.81, 1.24, b.pick([0xffae38, 0xffda73, 0xff7c39]))
+      b.cone(pos, 0.97, 0.38, 0.91, umber)
+    }
+    if (i % 3 === 2) b.section()
+  }
+}

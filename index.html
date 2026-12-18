@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111b2b">
+  <meta name="description" content="Jump into WebSurf, a first-person surf game. Carve along banked ramps, hit speed pads and beat your best time across 18 maps.">
+  <link rel="icon" href="/wave.svg" type="image/svg+xml">
+  <title>WebSurf</title>
+</head>
+<body>
+  <main>
+    <canvas id="world" aria-label="First-person surf course"></canvas>
+    <section id="home" hidden>
+      <header>
+        <div class="brand"><svg aria-hidden="true" viewBox="0 0 64 48"><path d="M1 34C17 35 18 2 45 4c9 .7 15 6 18 15-6-5-13-5-17-1-6 7 3 14 14 12-10 10-25 6-26-5-1-8 6-14 15-14C26 6 30 42 1 34Z"/><path d="M1 38c16 4 24-4 30-13 1 12 14 16 24 13-21 13-24-3-33 2-8 4-16 2-21-2Z"/></svg>WebSurf</div>
+        <nav aria-label="Game options">
+          <button class="round" data-icon="keyboard" id="help" aria-label="How to play"></button>
+          <button class="round" data-icon="sound" id="mute" aria-label="Mute"></button>
+          <button class="round" data-icon="settings" id="options" aria-label="Settings"></button>
+          <button class="round" data-icon="expand" id="fullscreen" aria-label="Enter fullscreen"></button>
+        </nav>
+      </header>
+      <div class="selection">
+        <div class="details" aria-live="polite">
+          <div class="meta">
+            <span id="difficulty"></span><i></i>
+            <span id="length"></span>
+            <span id="personal" hidden></span>
+          </div>
+          <h1 id="title"></h1>
+        </div>
+        <div class="actions">
+          <button id="surf" class="button primary" data-icon="play">Surf<kbd>Space</kbd></button>
+          <button id="maps" class="button glass" data-icon="grid">Maps</button>
+        </div>
+      </div>
+      <nav class="stepper" aria-label="Choose a map">
+        <button id="prev" class="round" data-icon="left" aria-label="Previous map"></button>
+        <span><b id="index">01</b><em>/</em><span id="count"></span></span>
+        <button id="next" class="round" data-icon="right" aria-label="Next map"></button>
+      </nav>
+    </section>
+    <section id="hud" hidden aria-label="Surfing">
+      <div class="run-map"><span id="run-name"></span><span id="run-check"></span></div>
+      <div class="timing">
+        <div id="timer" role="timer">00:00.000</div>
+        <div id="progress"><div id="fill"></div></div>
+        <div id="split"></div>
+      </div>
+      <button id="pause" class="round" data-icon="pause" aria-label="Pause"></button>
+      <div class="reticle" aria-hidden="true"></div>
+      <div class="dial"><div id="hint"></div><strong id="speed">0</strong><small>km/h</small></div>
+      <div id="touch">
+        <div id="pad" aria-label="Drag to steer, dive or lift"><div id="stick"></div></div>
+        <button id="jump" data-icon="jump" class="round" aria-label="Jump"></button>
+      </div>
+    </section>
+    <p id="status" role="status"></p>
+    <div id="failure" hidden>
+      <h1>WebSurf needs WebGL 2</h1>
+      <p>Enable hardware acceleration in your browser and reload to play.</p>
+      <button class="button primary" id="reload">Reload</button>
+    </div>
+    <noscript>Enable JavaScript to play WebSurf.</noscript>
+  </main>
+
+  <dialog id="library" aria-labelledby="maps-heading">
+    <div class="dialog-head">
+      <h1 id="maps-heading">Maps</h1>
+      <button class="round" data-close data-icon="close" aria-label="Close maps"></button>
+    </div>
+    <div role="group" id="filters" aria-label="Map difficulty"></div>
+    <ul id="map-grid"></ul>
+  </dialog>
+  <dialog id="settings" aria-labelledby="settings-heading">
+    <div class="dialog-head">
+      <h1 id="settings-heading">Settings</h1>
+      <button class="round" data-close data-icon="close" aria-label="Close settings"></button>
+    </div>
+    <label class="row" for="volume">Effects <input id="volume" type="range" min="0" max="100"><output for="volume"></output></label>
+    <label class="row" for="music">Music <input id="music" type="range" min="0" max="100"><output for="music"></output></label>
+    <label class="row" for="fov">Field of view <input id="fov" type="range" min="60" max="95"><output for="fov"></output></label>
+    <label class="row" for="quality">Graphics
+      <select id="quality"><option>Auto</option><option>High</option><option>Low</option></select>
+    </label>
+    <label class="row" for="motion">Camera tilt &amp; speed effects <input id="motion" type="checkbox" role="switch"></label>
+    <label class="row" for="ghost">Show personal best line <input id="ghost" type="checkbox" role="switch"></label>
+  </dialog>
+  <dialog id="controls" aria-labelledby="controls-heading">
+    <div class="dialog-head">
+      <h1 id="controls-heading">How to play</h1>
+      <button class="round" data-close data-icon="close" aria-label="Close controls"></button>
+    </div>
+    <p>Jump in and let the ramp carry you. Turns and landings are automatic. Steer with the keys or drag with the mouse.</p>
+    <dl id="keys">
+      <div class="row"><dt>Carve left or right</dt><dd><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></dd></div>
+      <div class="row"><dt>Dive for speed</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div>
+      <div class="row"><dt>Lift up the bank</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div>
+      <div class="row"><dt>Start or jump</dt><dd><kbd>Space</kbd></dd></div>
+      <div class="row"><dt>Restart</dt><dd><kbd>R</kbd></dd></div>
+      <div class="row"><dt>Pause or resume</dt><dd><kbd>Esc</kbd></dd></div>
+    </dl>
+    <p class="mobile-help">Drag the left pad to steer. Slide up to dive and down to lift. Tap the right button to jump.</p>
+    <p>Ride over the triple arrows for a boost. Jump just before a striped edge for extra speed.</p>
+  </dialog>
+  <dialog id="paused" class="intermission" aria-labelledby="paused-heading">
+    <h1 id="paused-heading">Paused</h1>
+    <button class="button primary" id="resume" data-icon="play" autofocus>Resume</button>
+    <button class="button" id="restart" data-icon="restart">Restart</button>
+    <button class="button" id="pause-settings" data-icon="settings">Settings</button>
+    <button class="button" id="quit" data-icon="home">Main menu</button>
+  </dialog>
+  <dialog id="results" class="intermission" aria-labelledby="result-heading">
+    <div id="result-name"></div>
+    <h1 id="result-heading">Finish</h1>
+    <div id="total"></div>
+    <p id="record"></p>
+    <div class="stats">
+      <div><strong id="medal"></strong><span id="target"></span></div>
+      <div><strong id="peak"></strong>Top speed</div>
+      <div><strong id="boosts"></strong>Boosts</div>
+    </div>
+    <button class="button primary" id="again" data-icon="restart" autofocus>Ride again</button>
+    <button class="button" id="advance" data-icon="next">Next map</button>
+    <button class="button" id="leave" data-icon="home">Main menu</button>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
