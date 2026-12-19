@@ -40,7 +40,7 @@ Keep the static site in `dist/`. Cache the renderer separately from menu and gam
 
 The [Surf or Fall workflow](.github/workflows/pages.yml) installs the locked dependencies with Node.js 24, runs the tests and builds the game. Only a successful build on `main` can publish `dist/`. The deployment job alone gets Pages and identity permissions. A manual run on `main` can redeploy the site.
 
-Keep the relative Vite base so the same build works at `/surf-or-fall/` and at a domain root. If the hostname changes, update the README and repository website. Records stay with the original browser origin.
+GitHub Pages serves the game at `surforfall.surf`. The repository Pages setting owns the custom domain. The Actions build needs no CNAME file. Keep Vite’s relative base for both the site root and portable builds. Browser records remain tied to their original origin.
 
 ## 010 · Split the ride into Play and View
 

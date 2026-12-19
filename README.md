@@ -1,6 +1,6 @@
 # Surf or Fall
 
-[Play Surf or Fall](https://furkancll.github.io/surf-or-fall/)
+[Play Surf or Fall](https://surforfall.surf/)
 
 I wanted the feeling of surfing in Counter-Strike without spending hours learning how to stay on a ramp.
 

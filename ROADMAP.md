@@ -21,4 +21,4 @@ Give future routes more room to develop than the first 18. Aim for at least 90 s
 
 ## Publishing
 
-[Play Surf or Fall on GitHub Pages](https://furkancll.github.io/surf-or-fall/). The release workflow checks pull requests and publishes successful builds from `main`. See [decisions](DECISION.md) and [verification](docs/VERIFICATION.md) for the architecture and coverage.
+[Play Surf or Fall](https://surforfall.surf/). The release workflow checks pull requests and publishes successful builds from `main` to GitHub Pages. See [decisions](DECISION.md) and [verification](docs/VERIFICATION.md) for the architecture and coverage.
