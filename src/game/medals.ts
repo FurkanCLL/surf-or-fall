@@ -1,26 +1,26 @@
-// The silver target rewards some active input. Gold takes a faster line.
-// Keep these independent of player records so different runs are comparable.
+// Clean jumps earn bronze. A committed dive reaches silver, while gold
+// asks for lateral steering and several clean boost contacts.
 const targets: Record<string, [silver: number, gold: number]> = {
-  'sunset-bay': [35, 32],
-  snowline: [36, 33],
-  'red-mesa': [40, 37],
-  skyline: [36, 31],
-  bloom: [42, 39],
-  'polar-night': [42, 37],
-  breakwater: [41, 37],
-  avalanche: [43, 38.5],
-  'dry-river': [45, 40],
-  'night-shift': [47, 42],
-  'torii-pass': [47, 41],
-  'ice-shelf': [51, 46],
-  typhoon: [51, 46],
-  'black-diamond': [51, 45],
-  'viper-canyon': [56, 51],
-  overdrive: [57, 51],
-  ronin: [59, 53],
-  eventide: [68, 61],
+  'sunset-bay': [34, 30],
+  snowline: [36, 31],
+  'red-mesa': [40, 35],
+  skyline: [35, 28],
+  bloom: [42, 36],
+  'polar-night': [41, 35],
+  breakwater: [40, 34],
+  avalanche: [42, 35],
+  'dry-river': [44, 36],
+  'night-shift': [46, 38],
+  'torii-pass': [47, 38],
+  'ice-shelf': [50, 41],
+  typhoon: [49, 42],
+  'black-diamond': [51, 43],
+  'viper-canyon': [56, 47],
+  overdrive: [56, 47],
+  ronin: [58, 50],
+  eventide: [66, 56],
   cloudspire: [114, 97],
-  moonveil: [115, 98],
+  moonveil: [115, 97],
 }
 
 export function medal(id: string, elapsed: number) {

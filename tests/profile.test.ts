@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { courses } from '../src/game/courses'
 import { clock, Profile, recordPoint, type RecordTime } from '../src/game/profile'
 import { Ride } from '../src/game/ride'
+import { pilot } from '../src/game/pilot'
 import type { Course } from '../src/game/types'
 
 // Only string values cross this boundary, just as they would in localStorage.
@@ -28,8 +29,8 @@ function run(course: Course, pump = 0) {
   const splits: number[] = []
   const trail: number[] = []
   recordPoint(trail, rider)
-  while (!rider.finished && rider.elapsed < 180) {
-    rider.step({ turn: 0, pump, jump: rider.grounded && rider.toLip<.25 })
+  while (!rider.finished && !rider.falls && rider.elapsed < 180) {
+    rider.step({ turn: 0, pump, jump: pilot(rider).jump })
     if (rider.checkpoint > splits.length) splits.push(rider.elapsed)
     recordPoint(trail, rider)
   }
@@ -90,6 +91,20 @@ test('View cannot score and old automatic records stay separate', () => {
   assert.equal(profile.complete({...rider,mode:'view'},splits,trail),false)
   assert.equal(storage.length,1)
   assert.equal(profile.records.size,0)
+})
+
+test('a ghost recorded over the old short gaps is preserved outside the new competition', () => {
+  const storage = new MemoryStorage()
+  const c = courses.find(course=>course.gaps.some(g=>g.double))!
+  const {rider,splits,trail} = run(c)
+  const key = 'surf-or-fall.v1.play.'+c.id
+  const legacy = JSON.stringify({time:rider.elapsed,splits,trail})
+  storage.setItem(key,legacy)
+  const profile = new Profile(storage,courses,false)
+  assert.equal(profile.records.has(c.id),false)
+  profile.select(c)
+  assert.ok(profile.complete(rider,splits,trail))
+  assert.equal(storage.getItem(key),legacy)
 })
 
 test('settings round-trip and reduced motion overrides saved camera motion', () => {

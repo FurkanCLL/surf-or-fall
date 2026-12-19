@@ -1,5 +1,5 @@
 // Rebuild the map library directly from the playable scenes. Keep Chromium
-// at a fixed size so browsing never requires 18 active WebGL contexts.
+// at a fixed size so browsing never requires one WebGL context per map.
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'

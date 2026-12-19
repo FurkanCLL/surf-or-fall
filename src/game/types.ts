@@ -10,8 +10,9 @@ export interface Frame {
   width: number // horizontal half-width
   bank: number // rise in metres per metre right, signed
 }
-export interface Gap { start: number; end: number }
-export interface Boost { s: number; side: number } // side is a fraction of half-width
+export interface Gap { start: number; end: number; double: boolean }
+// Station is the pad centre, length runs along the route, side is a fraction of half-width.
+export interface Boost { s: number; side: number; length: number }
 export interface Course {
   id: string
   name: string

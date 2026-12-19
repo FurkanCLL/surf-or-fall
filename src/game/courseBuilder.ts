@@ -9,8 +9,9 @@ export interface Layout {
   grade: Grade
   seed: number
   keys: Key[]
-  gaps: [number, number][]
-  pads: [station: number, side: number][]
+  // Long transfers and extended pads are deliberately placed, never random.
+  gaps: [start: number, end: number, double?: boolean][]
+  pads: [station: number, side: number, length?: number][]
   splits: number[]
 }
 
@@ -67,8 +68,8 @@ export function buildCourse(layout: Layout): Course {
   const length = frames.length - 1
   return {
     id, name, theme, grade, seed, length,
-    gaps: layout.gaps.map(([start, end]) => ({ start, end })),
-    boosts: layout.pads.map(([s, side]) => ({ s, side })),
+    gaps: layout.gaps.map(([start, end, double = false]) => ({ start, end, double })),
+    boosts: layout.pads.map(([s, side, length = 8]) => ({ s, side, length })),
     checkpoints: layout.splits,
     frame(s: number) {
       // Extend the entry and runout in a straight line for camera look-ahead.

@@ -4,6 +4,10 @@ export const STEP = 1 / 120
 export type Mode = 'play' | 'view'
 const GRAVITY = 26
 const GRACE = .17
+// The long transfers use a common spatial arc. At the reference speed a
+// single takeoff travels ~53 m. Boosting shortens the time to react, but
+// even launching at the end of the grace period cannot clear a 70 m gap.
+const TRANSFER_SPEED = 44
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
 
 export class Ride implements Rider {
@@ -36,7 +40,8 @@ export class Ride implements Rider {
   private gapIndex = 0
   private padIndex = 0
   private readonly cruise: number
-  private approach = { station: 0, boosts: 0, pad: 0, checkpoint: 0 }
+  private longFlight = false
+  private onPad = false
 
   constructor(course: Course, mode: Mode = 'play') {
     this.course = course
@@ -49,37 +54,34 @@ export class Ride implements Rider {
   get toLip() { return this.gap ? (this.gap.start-this.s)/this.speed : Infinity }
   get canDouble() { return !this.grounded && this.airJump && !this.falling && this.grace <= 0 }
   get canLaunch() { return this.grounded || this.grace > 0 }
-  get jumpWindow() {
-    // Leave room for the longer outside line through a bend. Once past the
-    // lip the grace timer, not a distance estimate, owns the end of the cue.
-    const lead = this.course.grade === 'Easy' ? .48 : this.course.grade === 'Medium' ? .4 : .30
-    return this.canLaunch && this.toLip <= lead
-  }
-  get needsRescue() {
-    if (!this.gap || !this.canDouble || this.toLip > 0) return false
-    const t = (this.gap.end - this.s) / this.speed
-    return this.lift + this.vertical*t - .5*this.gravity*t*t < -.4 && t > .08
-  }
 
   private takeoff() {
-    const near = this.toLip <= .72 && (this.toLip >= 0 || this.grace > 0)
-    if (this.grounded || this.grace > 0) {
+    if (this.canLaunch) {
+      const near = this.toLip <= .72 && (this.toLip >= 0 || this.grace > 0)
       this.airJump = true
       this.lift = Math.max(0, this.lift)
       this.vertical = 12.8
       this.grounded = false
       this.grace = 0
       this.gravity = GRAVITY
+      this.longFlight = near && this.gap.double
       if (near) {
         // A broad timing window clears a normal approach. The last quarter
         // second is faster, but a very early jump still needs a second tap.
         const sweet = this.toLip >= 0 && this.toLip < .27
         if (sweet) this.perfects++
-        this.speed += sweet ? 4.2 : 1.4
-        const window = this.course.grade === 'Easy' ? .64 : this.course.grade === 'Medium' ? .55 : .47
-        const duration = clamp((this.gap.end-this.gap.start)/this.speed + window, .94, 1.93)
-        this.vertical = Math.min(16.5, 12 + duration*2.6)
-        this.gravity = 2*this.vertical/duration
+        this.speed = Math.min(59, this.speed + (sweet ? 4.2 : 1.4))
+        if (this.longFlight) {
+          // Don't stretch the first arc to meet the far ramp. On these
+          // transfers the second impulse must come near or past the apex.
+          this.vertical = 14.8
+          this.gravity = 24.4
+        } else {
+          const window = this.course.grade === 'Easy' ? .64 : this.course.grade === 'Medium' ? .55 : .47
+          const duration = clamp((this.gap.end-this.gap.start)/this.speed + window, .94, 1.93)
+          this.vertical = Math.min(16.5, 12 + duration*2.6)
+          this.gravity = 2*this.vertical/duration
+        }
       }
     } else if (this.canDouble) {
       // Reset downward velocity. A second press remains useful after the apex.
@@ -87,24 +89,19 @@ export class Ride implements Rider {
       this.doubleJumps++
       // Even a quick double tap should carry at least as far as a single
       // takeoff. Retain the gentler gravity used on the longest transfers.
-      this.vertical = Math.max(this.vertical + 1.6, clamp(14 - this.lift*.75, 8, 15))
+      const kick = this.longFlight ? 15.8 - this.lift*.5 : clamp(14 - this.lift*.75, 8, 15)
+      this.vertical = Math.max(this.vertical + 1.6, kick)
       this.gravity = Math.min(this.gravity, GRAVITY)
     } else return
     this.jumps++
   }
 
-  private recover() {
-    const {station, boosts, pad, checkpoint} = this.approach
-    this.s = station
-    this.boosts = boosts
-    this.padIndex = pad
-    this.checkpoint = checkpoint
-    this.speed = this.cruise
-    this.offset = this.lateral = this.lift = this.vertical = this.grace = 0
-    this.height = this.course.frame(station).y
-    this.airJump = false
-    this.grounded = true
-    this.falling = 0
+  private restart() {
+    // Reuse the launch state so a failed run cannot leak speed, elapsed time,
+    // splits or a spent air jump into the next attempt.
+    const falls = this.falls
+    Object.assign(this, new Ride(this.course, this.mode))
+    this.falls = falls
   }
 
   step(input: Controls) {
@@ -113,7 +110,7 @@ export class Ride implements Rider {
       this.elapsed += STEP
       this.falling += STEP
       this.height -= Math.min(19, 9 + 23*this.falling)*STEP
-      if (this.falling > .65) this.recover()
+      if (this.falling > .65) this.restart()
       return
     }
 
@@ -122,13 +119,6 @@ export class Ride implements Rider {
     const turn = clamp(input.turn, -1, 1)
     const pump = clamp(input.pump, -1, 1)
     const gap = this.gap
-    // Save a short run-up on solid ground, never inside the previous gap.
-    if (gap && this.s < gap.start && this.grounded) {
-      const station = Math.max(gap.start-66,(this.course.gaps[this.gapIndex-1]?.end ?? 0)+2)
-      if (this.approach.station < station && this.s >= station) {
-        this.approach = {station:this.s, boosts:this.boosts, pad:this.padIndex, checkpoint:this.checkpoint}
-      }
-    }
     if (input.jump) this.takeoff()
 
     // Cut the inside line to shorten a turn. Steering still matters in flight.
@@ -171,38 +161,44 @@ export class Ride implements Rider {
     }
     if (!this.grounded) {
       this.grace = Math.max(0,this.grace-dt)
-      this.vertical -= this.gravity*dt
-      this.lift += this.vertical*dt
+      const flightStep = this.longFlight ? (nextS - this.s) / TRANSFER_SPEED : dt
+      this.vertical -= this.gravity*flightStep
+      this.lift += this.vertical*flightStep
       // The soft ceiling leaves clearance below checkpoint arches.
       if (this.lift>8) this.vertical = Math.min(this.vertical,(9.45-this.lift)*3)
       if (overGap) {
         if (this.lift < -2.35 || (nextS >= gap.end && this.lift < -.55)) {
           this.falling = STEP
           this.falls++
-        } else if (nextS >= gap.end) {
-          this.gapIndex++
-          // A long double jump can skip a very short landing. Always keep a
-          // valid return point beyond the gap that was just cleared.
-          this.approach = {station:nextS, boosts:this.boosts, pad:this.padIndex, checkpoint:this.checkpoint}
-        }
+        } else if (nextS >= gap.end) this.gapIndex++
       }
       if (!this.falling && (!overGap || nextS >= gap.end) && this.lift <= 0) {
         this.lift = this.vertical = 0
         this.grounded = true
         this.airJump = false
+        this.longFlight = false
       }
     }
     this.height = floor + this.lift
 
-    // Contact anywhere on the painted area counts once, including late landings.
+    // Contact scores once, even on a late landing. Extended strips feed
+    // extra momentum only for the distance actually ridden on the paint.
     const pad = this.course.boosts[this.padIndex]
-    if (pad && nextS >= pad.s - 4) {
-      if (nextS > pad.s + 4) {
+    if (pad && nextS >= pad.s - pad.length/2) {
+      const start = pad.s - pad.length/2
+      const end = start + pad.length
+      if (this.grounded && Math.abs(this.offset - pad.side * next.width) <= 2.2) {
+        if (!this.onPad) {
+          this.boosts++
+          this.onPad = true
+          this.speed += 10.5
+        }
+        const contact = Math.min(end,nextS) - Math.max(start,this.s)
+        this.speed += contact * .48 * (1 - 8/pad.length)
+      }
+      if (nextS >= end) {
         this.padIndex++
-      } else if (this.grounded && Math.abs(this.offset - pad.side * next.width) <= 2.2) {
-        this.boosts++
-        this.padIndex++
-        this.speed += 10.5
+        this.onPad = false
       }
     }
 

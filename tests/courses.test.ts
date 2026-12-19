@@ -62,8 +62,31 @@ test('transfer gaps, pads and timing gates leave room for landing', () => {
         last = s
       }
     }
-    for (const pad of course.boosts) {
+    for (const [index,pad] of course.boosts.entries()) {
       assert.ok((1 - Math.abs(pad.side)) * course.frame(pad.s).width > 2.2, course.name)
+      const start = pad.s - pad.length/2
+      const end = pad.s + pad.length/2
+      assert.ok(start >= 0 && end <= course.length)
+      // Check the whole strip. Its lead-in arrows must not overlap a previous pad.
+      const previous = course.boosts[index-1]
+      if (previous) assert.ok(start - (previous.s+previous.length/2) > 35, course.name)
+      for (const gap of course.gaps) {
+        assert.ok(end <= gap.start-8 || start >= gap.end+8, course.name)
+      }
     }
+  }
+})
+
+test('wide transfers favour Hard courses and preserve single jumps for beginners', () => {
+  for (const course of courses) {
+    for (const gap of course.gaps) {
+      const span = gap.end-gap.start
+      assert.ok(gap.double ? span >= 70 && span <= 76 : span <= 50, course.name)
+    }
+    const doubles = course.gaps.filter(g => g.double).length
+    const extended = course.boosts.filter(b=>b.length>8).length
+    if (course.grade==='Easy') assert.equal(doubles,0)
+    if (course.grade==='Hard') assert.ok(doubles>=4 && doubles<course.gaps.length/2)
+    assert.ok(extended>0 && extended<course.boosts.length/3,course.name)
   }
 })

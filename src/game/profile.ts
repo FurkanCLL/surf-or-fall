@@ -48,7 +48,7 @@ export class Profile {
     this.persistent = storage !== null
     this.settings = {
       volume: bounded(saved?.volume,0,1,.55),
-      music: bounded(saved?.music,0,1,.25),
+      music: bounded(saved?.music,0,1,.42),
       muted: saved?.muted === true,
       motion: !reducedMotion && saved?.motion !== false,
       ghost: saved?.ghost === true,
@@ -58,9 +58,9 @@ export class Profile {
     const selected = read(storage,'selected')
     this.course = courses.find(c => c.id === selected) ?? courses[0]
     for (const course of courses) {
-      // The first prototype had automatic transfers. Preserve those old
-      // records in place, outside the manual timing table.
-      const best = read(storage,'play.'+course.id)
+      // Avoid drawing an old ghost straight through a newly widened gap.
+      // Preserve the earlier records in storage and keep all easy times.
+      const best = read(storage,recordKey(course))
       if (!best || !bounded(best.time,1,3600,0)) continue
       if (!Array.isArray(best.splits) || best.splits.length !== course.checkpoints.length ||
         !best.splits.every((s: number,i: number) => Number.isFinite(s) && s > (best.splits[i-1] ?? 0) && s < best.time)) continue
@@ -92,9 +92,13 @@ export class Profile {
     if (!rider.finished || (old && old.time <= rider.elapsed)) return false
     const best = { time:rider.elapsed, splits:splits.slice(), trail:trail.slice() }
     this.records.set(this.course.id,best)
-    this.write('play.'+this.course.id,best)
+    this.write(recordKey(this.course),best)
     return true
   }
+}
+
+function recordKey(course: Course) {
+  return (course.gaps.some(gap=>gap.double) ? 'wide.' : 'play.')+course.id
 }
 
 export function clock(time: number) {
