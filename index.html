@@ -13,14 +13,13 @@
     <canvas id="world" aria-label="First-person surf course"></canvas>
     <section id="home" hidden>
       <header>
-        <h1 class="brand"><img src="/surf-or-fall.webp" alt="Surf or Fall" fetchpriority="high"></h1>
-        <fieldset id="mode">
-          <legend class="sr-only">Ride mode</legend>
-          <input type="radio" name="mode" id="play" value="play" class="sr-only" checked>
-          <label for="play" data-icon="gamepad">Play</label>
-          <input type="radio" name="mode" id="view" value="view" class="sr-only">
-          <label for="view" data-icon="eye">View</label>
-        </fieldset>
+        <h1 class="brand">
+          <span class="crest">
+            <img src="/surf-or-fall.webp" alt="Surf or Fall" width="1774" height="887" fetchpriority="high">
+            <span class="glaze" aria-hidden="true"></span>
+            <span class="spark" aria-hidden="true"></span>
+          </span>
+        </h1>
         <nav aria-label="Game options">
           <button class="round" data-icon="keyboard" id="help" aria-label="How to play"></button>
           <button class="round" data-icon="sound" id="mute" aria-label="Mute"></button>
@@ -31,8 +30,7 @@
       <div class="selection">
         <div class="details" aria-live="polite">
           <div class="meta">
-            <span id="difficulty"></span><i></i>
-            <span id="length"></span>
+            <span id="difficulty"></span>
             <span id="personal" hidden></span>
           </div>
           <h2 id="title"></h2>
@@ -40,6 +38,13 @@
         <div class="actions">
           <button id="surf" class="button primary" data-icon="play"><span id="launch">Surf</span><kbd>Space</kbd></button>
           <button id="maps" class="button glass" data-icon="grid">Maps</button>
+          <fieldset id="mode">
+            <legend class="sr-only">Ride mode</legend>
+            <input type="radio" name="mode" id="play" value="play" class="sr-only" checked>
+            <label for="play" data-icon="gamepad">Play</label>
+            <input type="radio" name="mode" id="view" value="view" class="sr-only">
+            <label for="view" data-icon="eye">View</label>
+          </fieldset>
         </div>
       </div>
       <nav class="stepper" aria-label="Choose a map">
@@ -49,20 +54,19 @@
       </nav>
     </section>
     <section id="hud" hidden aria-label="Surfing" tabindex="-1">
-      <div id="gap-cue" hidden><span id="cue-text"></span><i></i></div>
-      <div class="run-map"><span id="run-name"></span><span id="run-check"></span></div>
+      <div class="run-map" id="run-name"></div>
       <div class="timing">
         <div id="timer" role="timer">00:00.000</div>
-        <div id="progress"><div id="fill"></div></div>
-        <div id="split"></div>
+        <div id="progress" role="progressbar" aria-label="Course progress" aria-valuenow="0">
+          <div id="fill"></div>
+          <span class="runner" aria-hidden="true"></span>
+          <span class="finish-pin" data-icon="finish" aria-hidden="true"></span>
+        </div>
       </div>
       <button id="pause" class="round" data-icon="pause" aria-label="Pause"></button>
       <div class="reticle" aria-hidden="true"></div>
-      <div class="dial"><div id="hint"></div><strong id="speed">0</strong><small>km/h</small></div>
-      <div id="touch">
-        <div id="pad" aria-label="Drag to steer, dive or lift"><div id="stick"></div></div>
-        <button id="jump" data-icon="jump" class="round" aria-label="Jump"></button>
-      </div>
+      <div class="dial"><strong id="speed">0</strong><small>km/h</small></div>
+      <div id="pad" aria-hidden="true"><div id="stick"></div></div>
     </section>
     <p id="status" role="status"></p>
     <div id="failure" hidden>
@@ -94,24 +98,39 @@
     </label>
     <label class="row" for="motion">Camera tilt &amp; speed effects <input id="motion" type="checkbox" role="switch"></label>
     <label class="row" for="ghost">Show personal best line <input id="ghost" type="checkbox" role="switch"></label>
+    <button id="artist" type="button" data-icon="sound">Music by Nihilore</button>
+  </dialog>
+  <dialog id="credits" aria-labelledby="credits-heading">
+    <div class="dialog-head">
+      <h1 id="credits-heading">Music credits</h1>
+      <button class="round" data-close data-icon="close" aria-label="Close music credits"></button>
+    </div>
+    <div id="tracks"></div>
   </dialog>
   <dialog id="controls" aria-labelledby="controls-heading">
     <div class="dialog-head">
       <h1 id="controls-heading">How to play</h1>
       <button class="round" data-close data-icon="close" aria-label="Close controls"></button>
     </div>
-    <p>In Play, the camera follows the turns. Jump at the striped edge and press again in the air for a second jump. Miss a gap and you’ll get another run-up while the clock keeps ticking.</p>
-    <dl id="keys">
-      <div class="row"><dt>Carve left or right</dt><dd><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd></dd></div>
-      <div class="row"><dt>Dive for speed</dt><dd><kbd>W</kbd> or <kbd>↑</kbd></dd></div>
-      <div class="row"><dt>Lift up the bank</dt><dd><kbd>S</kbd> or <kbd>↓</kbd></dd></div>
-      <div class="row"><dt>Start, jump or double jump</dt><dd><kbd>Space</kbd></dd></div>
-      <div class="row"><dt>Restart</dt><dd><kbd>R</kbd></dd></div>
-      <div class="row"><dt>Pause or resume</dt><dd><kbd>Esc</kbd></dd></div>
+    <div id="keys">
+      <div class="movement" aria-label="Movement">
+        <div class="key-pair"><kbd>W</kbd>Dive</div>
+        <div class="key-pair"><kbd>A</kbd>Left</div>
+        <div class="key-pair"><kbd>S</kbd>Lift</div>
+        <div class="key-pair"><kbd>D</kbd>Right</div>
+      </div>
+      <dl class="bindings">
+        <div><dt><kbd>Space</kbd></dt><dd>Jump</dd></div>
+        <div><dt><kbd>Space</kbd> × 2</dt><dd class="lip-guide"><i aria-hidden="true"></i>Double jump</dd></div>
+        <div><dt><kbd>R</kbd></dt><dd>Restart</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Pause</dd></div>
+      </dl>
+    </div>
+    <dl id="gestures">
+      <div><dt data-icon="drag">Drag</dt><dd>Steer</dd></div>
+      <div><dt data-icon="tap">Tap</dt><dd>Jump</dd></div>
+      <div><dt data-icon="tap">Tap × 2</dt><dd class="lip-guide"><i aria-hidden="true"></i>Double jump</dd></div>
     </dl>
-    <p class="mobile-help">Drag the left pad to steer. Slide up to dive and down to lift. Tap the right button to jump.</p>
-    <p>Drag to steer or click to jump. Hit the triple arrows to boost. A last-second takeoff adds speed.</p>
-    <p>In View, sit back and watch all 20 maps on a loop. These rides don’t count toward records.</p>
   </dialog>
   <dialog id="paused" class="intermission" aria-labelledby="paused-heading">
     <h1 id="paused-heading">Paused</h1>

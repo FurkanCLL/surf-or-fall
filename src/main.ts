@@ -1,9 +1,9 @@
 import './ui/styles.css'
 import { Ride, STEP } from './game/ride'
-import { clock, Profile, recordPoint } from './game/profile'
+import { Profile, recordPoint } from './game/profile'
 import { courses } from './game/courses'
 import { pilot } from './game/pilot'
-import { feedback, revealPlayer, showResult, startHud, updateHud } from './ui/race'
+import { revealPlayer, showResult, startHud, updateHud } from './ui/race'
 import type { Course } from './game/types'
 import { Sound } from './sound'
 import { Input } from './ui/input'
@@ -20,7 +20,6 @@ const sound = new Sound()
 const input = new Input()
 const paused = dialog('paused')
 const results = dialog('results')
-const split = el('split')
 const watching = el('view') as HTMLInputElement
 let view: View
 let state: 'menu' | 'riding' | 'paused' | 'finished' = 'menu'
@@ -29,7 +28,6 @@ let splits: number[] = []
 let trail: number[] = []
 let accumulator = 0
 let lastTime = 0
-let splitUntil = 0
 let frame = 0
 
 function nextCourse(dir: number) {
@@ -71,9 +69,7 @@ function begin(course = profile.course) {
   if (ride.mode==='play') recordPoint(trail,ride)
   splits = []
   accumulator = 0
-  splitUntil = 0
   el('home').hidden = true
-  split.textContent = ''
   startHud(ride)
   el('hud').focus()
   view.draw(0,ride)
@@ -121,45 +117,29 @@ function finish() {
   showResult(ride,nextCourse(1),profile,previous?.time)
 }
 
-function checkpoint() {
-  sound.cue('checkpoint')
-  const time = ride.elapsed
-  const previous = profile.records.get(profile.course.id)?.splits[ride.checkpoint-1]
-  splitUntil = time+2
-  split.textContent = previous ? (time>previous ? '+' : '')+(time-previous).toFixed(3)+'s' :
-    'Checkpoint '+ride.checkpoint
-  splits.push(time)
-}
-
 function tick() {
   const { grounded, boosts, jumps, doubleJumps, perfects, falling } = ride
-  const auto = ride.mode==='view'
+  const auto = ride.mode === 'view'
   ride.step(auto ? pilot(ride) : input.read())
   if (!falling && ride.falling) sound.cue('fall')
   if (falling && !ride.falling) {
-    // Drop the abandoned part of the ghost line and any replayed splits.
-    trail.length = Math.ceil(ride.s/4)*2
-    splits.length = ride.checkpoint
-    split.textContent = ''
+    // The failed attempt has no place in a saved line. Leave music running
+    // through the reset so the opening bars don't repeat on every miss.
+    trail = []
+    splits = []
+    input.clear()
     view.jumpIn()
-    feedback(ride,'Try again',.65)
-  } else if (jumps !== ride.jumps) {
-    if (doubleJumps !== ride.doubleJumps) {
-      feedback(ride,'Double jump')
-      sound.cue('double')
-    } else if (perfects !== ride.perfects) {
-      feedback(ride,'Perfect jump')
-      sound.cue('perfect')
-    } else sound.cue('jump')
+  } else if (ride.jumps > jumps) {
+    // A second jump is silent, including when a player taps twice quickly.
+    if (ride.doubleJumps === doubleJumps) sound.cue(ride.perfects>perfects ? 'perfect' : 'jump')
   } else if (!grounded && ride.grounded) sound.cue('land')
-  if (ride.boosts>boosts) {
+  if (ride.boosts > boosts) {
     sound.cue('boost')
     view.kick()
-    feedback(ride,'Boost')
   }
-  if (!auto) {
-    if (ride.checkpoint > splits.length) checkpoint()
-    if (!ride.falling) recordPoint(trail,ride)
+  if (!auto && !ride.falling) {
+    if (ride.checkpoint > splits.length) splits.push(ride.elapsed)
+    recordPoint(trail,ride)
   }
 }
 
@@ -173,10 +153,6 @@ function loop(now: number) {
     accumulator -= STEP
   }
   sound.tick(ride)
-  if (splitUntil && ride.elapsed>splitUntil) {
-    splitUntil = 0
-    split.textContent = ''
-  }
   updateHud(ride)
   view.draw(ride.elapsed,ride,dt)
   if (ride.finished) finish()

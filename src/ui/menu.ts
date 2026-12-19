@@ -4,11 +4,11 @@ import { medal } from '../game/medals'
 import { clock, type Profile, type Quality } from '../game/profile'
 import type { Sound } from '../sound'
 import { icon, paintIcons } from './icons'
+import { paletteFor } from '../world/palette'
 
 export const el = (id: string) => document.getElementById(id)!
 export const dialog = (id: string) => el(id) as HTMLDialogElement
 const field = (id: string) => el(id) as HTMLInputElement
-const distance = (course: Course) => (course.length/1000).toFixed(2) + ' km'
 // The double-click edition embeds its thumbnails. Hosted copies load normal URLs.
 const embedded = document.getElementById('embedded-maps')
 const previews: Record<string,string> = embedded ? JSON.parse(embedded.textContent!) : {}
@@ -41,7 +41,7 @@ function openLibrary(profile: Profile, select: (course: Course) => void) {
       // All strings here come from authored courses or formatted numbers.
       const cover = coverFor(course)
       button.innerHTML = `<img src="${cover}" alt="" width="512" height="288">
-        <b>${course.name}</b><span>${grade(course)} · ${distance(course)}</span>
+        <b>${course.name}</b><span>${grade(course)}</span>
         ${best ? '<span class="record" data-rank="'+medal(course.id,best.time).rank+'">'+icon('trophy')+clock(best.time)+'</span>' : ''}`
       if (best) button.setAttribute('aria-label',course.name+', '+medal(course.id,best.time).rank+', '+clock(best.time))
       button.onclick = () => {
@@ -67,9 +67,11 @@ function openLibrary(profile: Profile, select: (course: Course) => void) {
 
 export function paintSelection(profile: Profile) {
   const {course,records} = profile
+  // Carry the current sky's light onto the edges of the title lettering.
+  const {light} = paletteFor(course)
+  el('home').style.setProperty('--glow','#'+light.toString(16).padStart(6,'0'))
   el('title').textContent = course.name
   el('difficulty').innerHTML = grade(course)
-  el('length').innerHTML = icon('route') + distance(course)
   el('index').textContent = String(courses.indexOf(course)+1).padStart(2,'0')
   el('count').textContent = String(courses.length)
   const best = records.get(course.id)
@@ -85,6 +87,33 @@ export function paintSelection(profile: Profile) {
 export function bindMenu(profile: Profile, sound: Sound, select: (course: Course) => void, qualityChanged: () => void) {
   const settings = profile.settings
   paintIcons()
+  const home = el('home')
+  const brand = home.querySelector<HTMLImageElement>('.brand img')!
+  brand.parentElement!.style.setProperty('--art','url("'+brand.src+'")')
+  home.classList.toggle('animated',settings.motion)
+  home.onpointermove = event => {
+    if (!settings.motion || event.pointerType !== 'mouse') return
+    const x = event.clientX/innerWidth-.5
+    const y = event.clientY/innerHeight-.5
+    brand.parentElement!.style.setProperty('--tilt',x*11+'deg')
+    brand.parentElement!.style.setProperty('--lift',-y*9+'deg')
+    brand.parentElement!.style.setProperty('--light',50+x*84+'%')
+  }
+  // Let people try the actual keys in the guide without starting a run.
+  const keys = Array.from(el('keys').querySelectorAll('kbd'))
+  const controls = dialog('controls')
+  const aliases: Record<string,string> = { ArrowRight:'D',ArrowLeft:'A',ArrowDown:'S',ArrowUp:'W',Space:'Space' }
+  const lightKey = (event: KeyboardEvent) => {
+    const code = aliases[event.code] ?? event.code.replace('Key','')
+    if (!keys.some(key=>key.textContent===code)) return
+    if (event.code==='Space' && event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible')) return
+    event.preventDefault()
+    for (const key of keys) {
+      if (key.textContent===code) key.classList.toggle('pressed',event.type==='keydown')
+    }
+  }
+  controls.onkeydown = controls.onkeyup = lightKey
+  controls.onclose = () => keys.forEach(key=>key.classList.remove('pressed'))
   document.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(button => {
     button.onclick = () => button.closest('dialog')?.close()
   })
@@ -94,8 +123,19 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course: Course
     sound.cue('click')
   }, true)
   el('maps').onclick = () => openLibrary(profile,select)
-  el('help').onclick = () => dialog('controls').showModal()
+  el('help').onclick = () => controls.showModal()
   el('options').onclick = el('pause-settings').onclick = () => dialog('settings').showModal()
+  el('artist').onclick = async () => {
+    dialog('credits').showModal()
+    const credits = el('tracks')
+    if (credits.textContent) return
+    const local = document.getElementById('embedded-credits')
+    try {
+      credits.textContent = local ? JSON.parse(local.textContent!) : await fetch('./music/CREDITS.txt').then(r=>r.text())
+    } catch {
+      credits.textContent = 'Music by Nihilore · https://www.nihilore.com · CC BY 4.0'
+    }
+  }
 
   function mix() {
     const {muted,volume,music} = settings
@@ -134,6 +174,12 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course: Course
     input.checked = settings[key]
     input.onchange = () => {
       settings[key] = input.checked
+      if (key==='motion') {
+        home.classList.toggle('animated',settings.motion)
+        if (!settings.motion) {
+          for (const prop of ['--tilt','--lift','--light']) brand.parentElement!.style.removeProperty(prop)
+        }
+      }
       profile.saveSettings()
     }
   }

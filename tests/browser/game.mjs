@@ -42,7 +42,13 @@ try {
     const [minutes, seconds] = (await text('timer')).split(':')
     return Number(minutes) * 60 + Number(seconds)
   }
-  const progress = () => page.locator('#fill').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a)
+  // Read only the rendered progress bar. No simulation hooks or accelerated clock.
+  const bar = page.getByRole('progressbar')
+  const progress = () => bar.evaluate(el => Number(getComputedStyle(el).getPropertyValue('--fraction')))
+  const atStation = meters => page.waitForFunction(fraction => {
+    const style = getComputedStyle(document.querySelector('#progress'))
+    return Number(style.getPropertyValue('--fraction')) >= fraction
+  }, meters / 1120, { timeout: 22_000 })
   const record = () => page.evaluate(() => JSON.parse(localStorage.getItem('surf-or-fall.v1.play.sunset-bay')))
 
   await page.goto(url, { waitUntil: 'networkidle' })
@@ -50,17 +56,18 @@ try {
   assert.ok(await page.locator('#failure').isHidden(), 'WebGL 2 unavailable')
   assert.ok(await page.locator('#world').isVisible())
   assert.ok(await page.locator('#surf').isVisible())
-  assert.equal(await text('title'), 'Sunset Bay')
+  assert.equal(await text('title'), 'Lighthouse Bay')
   assert.equal(await record(), null)
 
-  // Dive while steering right to hit the first pad. Neither key alone reaches it.
+  // Dive while steering right. The first pad at 83 m gives a clear speed step.
   await press('Space')
   await page.keyboard.down('d')
   await page.keyboard.down('w')
   await page.locator('#hud').waitFor()
-  assert.equal(await text('run-name'), 'Sunset Bay')
-  assert.equal(await text('run-check'), 'Checkpoint 0 / 3')
-  await page.locator('#hint.boost').waitFor({ timeout: 15_000 })
+  assert.equal(await text('run-name'), 'Lighthouse Bay')
+  assert.ok(await bar.isVisible())
+  assert.equal(await page.locator('#hud :is(#gap-cue,#hint,#run-check,#split,#jump)').count(),0)
+  await atStation(87)
   await page.screenshot({path:'test-results/boost.png'})
   await page.keyboard.up('w')
   await page.keyboard.up('d')
@@ -87,31 +94,35 @@ try {
   assert.ok(await page.locator('#paused').isHidden())
   assert.equal(await page.evaluate(()=>document.activeElement.id),'hud')
 
-  // Deliberately miss the first transfer. The retry keeps the clock running.
+  // Jump one gap, pass the first gate, then miss a later transfer. Both
+  // the clock and the position must rewind to zero without setting a record.
   await press('r')
   assert.ok(await elapsed() < frozen)
   assert.ok(await progress() < distance)
-  await page.locator('#hint').filter({ hasText: 'Missed gap' }).waitFor({timeout:15000})
-  const missTime = await elapsed()
-  await page.waitForFunction(()=>document.querySelector('#hint').textContent==='Try again')
-  assert.ok(await elapsed()>missTime)
-  assert.ok(await progress()<.10)
+  await atStation(146)
+  await press('Space')
+  await atStation(382)
+  assert.doesNotMatch(await page.locator('#hud').innerText(),/gap|jump|checkpoint|missed|try again/i)
+  await page.waitForFunction(() => {
+    const style = getComputedStyle(document.querySelector('#progress'))
+    return Number(style.getPropertyValue('--fraction')) < .03
+  }, null, {timeout: 6000})
+  assert.ok(await elapsed() < 1)
+  assert.ok(await progress() < .03)
   assert.equal(await record(),null)
   console.log('Steering, boost, pause, recovery and restart passed')
 
-  // Jump from the live cue, just as a player would. Check the first cue and
-  // wait for it to clear before pressing Space at the next ramp.
+  // Approach each takeoff using the course's actual lip positions. Test
+  // one midair tap as well, without depending on text overlays.
   await press('r')
   const start = performance.now()
-  const cue = page.locator('#gap-cue.now')
-  for (let gap=0;gap<4;gap++) {
-    await cue.waitFor({timeout:22000})
+  const takeoffs = [155,382,643,956]
+  for (const [gap,edge] of takeoffs.entries()) {
+    await atStation(edge - 9)
     await press('Space')
-    await cue.waitFor({state:'hidden',timeout:2000})
     if(gap===0) {
       await wait(340)
       await press('Space')
-      await page.locator('#hint').filter({hasText:'Double jump'}).waitFor({timeout:2500})
     }
   }
   await page.locator('#results').waitFor({timeout:17000})
@@ -122,12 +133,12 @@ try {
   assert.equal(best.splits.length, 3)
   assert.ok(best.splits.every((s, i) => s > (best.splits[i - 1] ?? 0) && s < best.time))
   assert.equal(best.trail.length, 562, 'Expected 281 ghost samples for the 1,120 m course')
-  assert.equal(await text('result-name'), 'Sunset Bay')
+  assert.equal(await text('result-name'), 'Lighthouse Bay')
   assert.equal(await text('record'), 'First personal best')
   assert.equal(await text('boosts'), '0 / 8')
   assert.equal(await text('falls'),'0')
   assert.equal(await page.evaluate(()=>document.activeElement.id),'advance')
-  assert.equal(await text('next-name'),'Snowline')
+  assert.equal(await text('next-name'),'First Snow')
   const total = await text('total')
   await page.screenshot({path:'test-results/finish.png',animations:'disabled'})
   assert.equal(total, '00:' + best.time.toFixed(3))
@@ -136,20 +147,20 @@ try {
   await page.setViewportSize({width:390,height:844})
   await page.screenshot({path:'test-results/finish-mobile.png',animations:'disabled'})
   await page.setViewportSize({width:720,height:405})
-  console.log('Play Sunset Bay', total, 'in', wallTime.toFixed(1), 'seconds of wall time')
+  console.log('Play Lighthouse Bay', total, 'in', wallTime.toFixed(1), 'seconds of wall time')
 
   // Advance from results, quit the second ride, then reopen the first saved best.
   await page.locator('#advance').click()
   await page.locator('#hud').waitFor()
-  assert.equal(await text('run-name'), 'Snowline')
+  assert.equal(await text('run-name'), 'First Snow')
   await press('p')
   await page.locator('#quit').click()
-  assert.equal(await text('title'), 'Snowline')
+  assert.equal(await text('title'), 'First Snow')
   assert.ok(await page.locator('#personal').isHidden())
   await page.locator('#prev').click()
   assert.equal(await text('personal'), total)
   await page.reload({ waitUntil: 'networkidle' })
-  assert.equal(await text('title'), 'Sunset Bay')
+  assert.equal(await text('title'), 'Lighthouse Bay')
   assert.ok(await page.locator('#personal').isVisible())
   assert.equal(await text('personal'), total)
   assert.deepEqual(await record(), best)
@@ -173,13 +184,13 @@ try {
   await page.locator('#hud.watching').waitFor()
   await wait(4100)
   await page.screenshot({path:'test-results/watch.png'})
-  await page.locator('#run-name').filter({hasText:'Snowline'}).waitFor({state:'attached',timeout:60000})
+  await page.locator('#run-name').filter({hasText:'First Snow'}).waitFor({state:'attached',timeout:60000})
   assert.ok(await page.locator('#results').isHidden())
   assert.deepEqual(await record(),best)
   assert.equal(await page.title(),'Surf or Fall')
   await press('Escape')
   await page.locator('#skip').click()
-  assert.equal(await text('run-name'),'Red Mesa')
+  assert.equal(await text('run-name'),'Red Rock')
   await press('p')
   await page.locator('#quit').click()
   assert.deepEqual(errors, [])

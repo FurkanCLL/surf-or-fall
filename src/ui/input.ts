@@ -9,55 +9,63 @@ export class Input {
   private turn = 0
   private pump = 0
   private pointer: number | null = null
+  private pad = el('pad')
+  private stick = el('stick')
 
   constructor() {
-    const pad = el('pad')
     const hud = el('hud')
-    const stick = el('stick')
-    let x = 0, y = 0, range = 1
-
-    // Pointer capture keeps a swipe alive beyond the small on-screen pad.
-    const move = (event: PointerEvent) => {
-      if (event.pointerId !== this.pointer) return
-      this.turn = clamp((event.clientX-x)/range)
-      this.pump = clamp((y-event.clientY)/range)
-      const reach = 31/Math.max(1,Math.hypot(this.turn,this.pump))
-      stick.style.transform = `translate(${reach*this.turn}px,${-reach*this.pump}px)`
-    }
+    let x = 0, y = 0, start = 0, dragging = false
+    // A gesture belongs to the first pointer. The whole surface acts as a
+    // floating thumbstick, so a tap works wherever the thumb last steered.
     hud.onpointerdown = event => {
-      if (hud.classList.contains('watching')) return
-      if (event.button !== 0 || this.pointer !== null) return
-      const target = event.target as Element
-      if (target.closest('button')) return
-      const touch = event.pointerType !== 'mouse'
-      const rect = pad.getBoundingClientRect()
-      if (touch && rect.width && !pad.contains(target)) return
-      x = touch && rect.width ? rect.left + rect.width/2 : event.clientX
-      y = touch && rect.width ? rect.top + rect.height/2 : event.clientY
-      range = touch ? 35 : 100
+      if (hud.classList.contains('watching') || event.button !== 0 || this.pointer !== null) return
+      if ((event.target as Element).closest('button')) return
+      x = event.clientX
+      y = event.clientY
+      start = event.timeStamp
+      dragging = false
       this.pointer = event.pointerId
       hud.setPointerCapture(event.pointerId)
-      move(event)
     }
-    hud.onpointermove = move
-    // A click without a drag is a jump. Let the player keep steering by
-    // holding the mouse down without triggering a jump on release.
+
+    hud.onpointermove = event => {
+      if (this.pointer !== event.pointerId) return
+      const dx = event.clientX-x, dy = event.clientY-y
+      const touch = event.pointerType !== 'mouse'
+      if (!dragging && Math.hypot(dx,dy) < (touch ? 9 : 5)) return
+      if (touch && !dragging) {
+        this.pad.style.left = x+'px'
+        this.pad.style.top = y+'px'
+        this.pad.classList.add('engaged')
+      }
+      dragging = true
+      const range = touch ? 40 : 100
+      this.turn = clamp(dx/range)
+      this.pump = clamp(-dy/range)
+      const reach = 27/Math.max(1,Math.hypot(this.turn,this.pump))
+      this.stick.style.transform = 'translate('+reach*this.turn+'px,'+(-reach*this.pump)+'px)'
+    }
+
     hud.onpointerup = event => {
-      if (event.pointerId === this.pointer && event.pointerType === 'mouse' &&
-          Math.hypot(event.clientX-x,event.clientY-y) < 6) this.jump = true
+      if (event.pointerId !== this.pointer) return
+      // Only a short stationary press jumps. Dragging back to the origin
+      // or cancelling a gesture should never consume a jump.
+      if (!dragging && event.timeStamp-start < 320 && Math.hypot(event.clientX-x,event.clientY-y)<10) {
+        this.jump = true
+      }
+      this.resetPointer()
     }
-    hud.onlostpointercapture = event => {
+    hud.onpointercancel = hud.onlostpointercapture = event => {
       if (this.pointer === event.pointerId) this.resetPointer()
     }
-    el('jump').onpointerdown = () => { this.jump = true }
-    el('jump').onclick = event => { if (!event.detail) this.jump = true }
     window.addEventListener('keyup',event => this.keys.delete(event.code))
   }
 
   private resetPointer() {
     this.pointer = null
     this.turn = this.pump = 0
-    el('stick').style.transform = ''
+    this.pad.classList.remove('engaged')
+    this.stick.style.transform = ''
   }
 
   clear() {

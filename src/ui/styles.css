@@ -61,35 +61,76 @@ main { overflow: clip; isolation: isolate }
 }
 header, nav, .brand, .actions, .meta, .meta span, .stepper > span { display: flex; align-items: center }
 header { position: absolute; top: var(--y); left: var(--x); right: var(--x); justify-content: space-between }
-header { align-items:flex-start }
-.brand { width:min(34vw,59vh,590px); margin:-1.6vh 0 0 -.9vw; filter:drop-shadow(0 6px 12px #081c3a36) }
-.brand img { display:block; width:100%; height:auto }
+header { align-items:flex-start; perspective:1100px }
+/* Let the silhouette pick up its surroundings. The mask is the same local
+   artwork as the title, so highlights stay inside the painted edges. */
+.brand {
+  width:min(32vw,56vh,555px); margin:-1.6vh 0 0 -.7vw;
+  position:relative; isolation:isolate; pointer-events:none; transform-style:preserve-3d;
+}
+.brand::before {
+  content:""; position:absolute; inset:-20% -17% -29%; z-index:-1;
+  background:radial-gradient(closest-side,var(--glow,#ffd8a9) 0%, transparent 98%);
+  opacity:.46; mix-blend-mode:screen;
+}
+.crest { display:block; position:relative; width:100%; transform-style:preserve-3d; transform:rotateY(var(--tilt,0deg)) rotateX(var(--lift,0deg)) }
+.brand img { display:block; width:100%; height:auto; filter:drop-shadow(0 3px 1px #02183dbd) drop-shadow(0 10px 8px #071d433b) }
+.crest::before, .glaze {
+  position:absolute; inset:0; mask:var(--art) center / contain no-repeat;
+  pointer-events:none;
+}
+.crest::before { content:""; background:linear-gradient(15deg,#021633 0%,#006181 54%,#fff5b4 98%); transform:translate3d(-.35%,2%,-5px) }
+.crest:not([style])::before,.crest:not([style]) .glaze { display:none }
+.glaze {
+  background:linear-gradient(115deg,transparent 28%,#fffff8a6 42%,#ecffff28 45%,transparent 53%) 120% 0 / 280% 100%,
+             radial-gradient(ellipse at var(--light,85%) 20%,var(--glow,#ffd8a9),transparent 52%);
+  opacity:.34; mix-blend-mode:screen;
+}
+.spark, .spark::before, .spark::after {
+  display:block; content:""; position:absolute; background:radial-gradient(circle,#fff 8%,#fff0ab 20%,#ffc84273 43%,transparent 68%);
+  border-radius:50%; width:12%; aspect-ratio:1; top:0; left:84%; mix-blend-mode:screen;
+}
+.spark::before { width:128%; height:3%; left:-14%; top:48% }
+.spark::after { width:3%; height:113%; left:48%; top:-7% }
+@media (prefers-reduced-motion:no-preference) {
+  .animated .crest { transition:transform .65s ease-out }
+  .animated .glaze { animation:glint 4.7s ease-out both }
+  .animated .spark { animation:twinkle 2.4s ease-in-out 2 alternate }
+  @keyframes glint { 0%,25% {background-position:120% 0,0 0} 70%,100% {background-position:-25% 0,0 0} }
+  @keyframes twinkle { 0%,100% {opacity:.55;scale:.74} 55% {opacity:1;scale:1.28} }
+}
 header nav { gap:10px; margin-left:auto }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; margin:-1px; padding:0; border:0 }
-/* Keep both options visible and let the browser handle radio navigation. */
+/* A short angled rail sits alongside Maps. Radio inputs preserve native
+   arrow-key selection without duplicating keyboard handlers. */
+.actions { --action-h:clamp(58px,7.7vh,82px); gap:14px }
 #mode {
-  position:absolute; left:50%; translate:-50% 0; display:flex;
-  border-radius:40px; margin:0; padding:4px; background:#0b1c35a1;
-  backdrop-filter:blur(16px); border:1px solid #ffffff59;
+  position:relative; display:grid; grid-template-columns:1fr 1fr; isolation:isolate;
+  border-radius:12px; margin:0; padding:5px; background:#0b1c33a1;
+  backdrop-filter:blur(16px); border:1px solid #ffffff70; height:var(--action-h);
+  min-inline-size:0; font-size:clamp(15px,1.18vw,21px); overflow:visible;
 }
+#mode::before {
+  content:''; position:absolute; inset:5px auto 5px 5px; z-index:-1; width:calc(50% - 5px);
+  border-radius:8px; background:linear-gradient(155deg,#f3ffff,#78f3eb);
+  box-shadow:inset 0 1px white,inset 0 -3px #058caa55,0 0 22px #00e9ff24;
+  clip-path:polygon(0 0,100% 0,91% 100%,0 100%);
+}
+.view-selected #mode::before { transform:translateX(100%); clip-path:polygon(9% 0,100% 0,100% 100%,0 100%) }
 #mode label {
-  display:flex; align-items:center; justify-content:center; gap:9px;
-  min-height:38px; min-width:106px; border-radius:24px;
-  padding:0 16px; font-size:15px; font-weight:750; cursor:pointer;
+  display:flex; align-items:center; justify-content:center; gap:.48em;
+  min-width:5.95em; border-radius:8px; padding:0 .9em; cursor:pointer;
+  font-weight:750; user-select:none; touch-action:manipulation; color:#e4ecfc;
 }
-#mode svg { width:20px; height:20px }
-#mode :checked + label { background:#fffaf0; color:#0a1e36; box-shadow:0 2px 6px #0002 }
+#mode svg { width:1.28em; height:1.28em; flex:none }
+#mode :checked + label { color:#08243a }
 #mode :focus-visible + label { outline:3px solid #ffbd2f; outline-offset:3px }
-#mode :not(:checked) + label:hover { background:#ffffff19 }
+#mode :not(:checked) + label:hover { color:white }
 .view-selected #personal { display:none }
-@media (pointer:coarse) {
-  #mode label { min-height:48px }
+@media (prefers-reduced-motion:no-preference) {
+  #mode::before { transition:transform .22s cubic-bezier(.22,.7,.2,1),clip-path .22s }
 }
-@media (max-width:980px) {
-  #mode { left:auto; right:0; top:60px; translate:none }
-  #mode label { min-width:92px }
-  .brand { width:min(45vw,55vh) }
-}
+@media (max-width:980px) { .brand { width:min(43vw,53vh) } }
 .round {
   width: 46px; height: 46px; border-radius: 50%; backdrop-filter: blur(14px);
   background: #0e223c70; border: 1px solid #ffffff3d;
@@ -99,7 +140,7 @@ header nav { gap:10px; margin-left:auto }
 .selection { position: absolute; left: var(--x); bottom: var(--bottom) }
 .meta { gap: 18px; font-size: clamp(14px,1.18vw,21px); font-weight: 650; text-shadow: 0 2px 6px #091c30a6 }
 .meta span { gap: 9px }
-.meta > i, #personal::before { width: 1px; height: 1em; background: #ffffff87 }
+#personal::before { width: 1px; height: 1em; background: #ffffff87 }
 #personal::before { content: ''; margin-right: 9px }
 .grade { display: inline-flex; gap: 3px; align-items: flex-end; height: 1em; transform: skew(-12deg) }
 .grade b { width: .32em; height: .55em; background: var(--teal); border-radius: 1px }
@@ -112,12 +153,12 @@ header nav { gap:10px; margin-left:auto }
   line-height: 1; letter-spacing: -.039em; font-weight: 900; font-style: italic;
   text-transform: uppercase; text-shadow: 0 4px 24px #071b3126;
 }
-.actions { gap: 14px }
+
 .button {
   gap: .7em; min-height: 54px; padding: 0 26px; border-radius: 12px;
   background: #ffffff10; font-size: 16px; font-weight: 750;
 }
-.actions .button { min-height: clamp(58px,7.7vh,82px); font-size: clamp(18px,1.46vw,25px); padding: 0 1.55em }
+.actions .button { min-height: var(--action-h); font-size: clamp(18px,1.46vw,25px); padding: 0 1.55em }
 .button.primary { background: var(--orange); box-shadow: 0 4px 21px #ce370e30, inset 0 1px 0 #ffffff35 }
 .button.primary svg { width: 1.06em; height: 1.06em }
 #surf { gap: .62em; min-width: 10.6em; padding: 0 1.41em; font-weight: 800 }
@@ -167,12 +208,51 @@ input[type=checkbox] {
 }
 input[type=checkbox]::before { content:''; width:18px; height:18px; background:white; border-radius:50% }
 input[type=checkbox]:checked { background:var(--orange); justify-content:flex-end }
-#controls { width:min(475px,94vw) }
-#keys { margin-top:16px }
-#keys .row { min-height:48px }
-#keys dd { display:flex; gap:6px; align-items:center; font-size:12px; color:#c2cde0 }
-#keys kbd { min-width:28px; color:white }
-.mobile-help { display:none }
+/* The movement keys sit in the same inverted T as a real keyboard. */
+#controls { width:min(606px,94vw); background:linear-gradient(155deg,#172e47,#0a1729 75%); padding:clamp(18px,3vw,32px) }
+#controls .dialog-head { margin:0 0 28px }
+#keys { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:30px }
+.movement { display:grid; grid-template-columns:repeat(3,1fr); gap:19px 9px }
+.key-pair {
+  display:grid; justify-items:center; gap:10px; color:#cbdbeb;
+  font:600 14px 'Space Grotesk',sans-serif;
+}
+.key-pair:first-child { grid-column:2 }
+.key-pair:nth-child(2) { grid-column:1 }
+#keys kbd {
+  width:62px; height:53px; padding:0; border-radius:10px; font-size:22px; color:#10243a;
+  background:linear-gradient(#fffefa,#dee8f2); border:1px solid #f6fdff;
+  box-shadow:0 5px #8ba1b7,0 7px 0 #07182e,0 9px 12px #0816289e;
+}
+#keys .pressed { transform:translateY(4px); box-shadow:0 1px #569ab1; background:var(--teal) }
+.bindings { display:grid; gap:17px }
+.bindings > div { display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:14px }
+.bindings dt { display:flex; align-items:center; gap:6px; font:700 14px 'Space Grotesk',sans-serif }
+#keys .bindings kbd { font-size:14px; height:32px; width:48px; border-radius:7px; border-color:#cfeefc }
+#keys .bindings div:nth-child(-n+2) kbd { width:80px; background:#97f4ef; border-color:#bafff8; box-shadow:0 4px #399da6,0 6px #07182e }
+#keys .bindings kbd.pressed { box-shadow:0 1px #467790; background:#ffbe61 }
+#gestures { display:none }
+.lip-guide { display:flex; gap:9px; align-items:center }
+.lip-guide i { width:29px; height:13px; background:repeating-linear-gradient(120deg,#ffcc47 0 5px,#263448 5px 9px); border-block:1px solid #ffd364; transform:skewX(-11deg); clip-path:polygon(0 0,100% 0,100% 42%,0 42%,0 58%,100% 58%,100% 100%,0 100%) }
+#artist { padding:18px 0 0; gap:9px; font-size:13px; color:#9fece9 }
+#credits { width:min(580px,94vw) }
+#tracks { white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; font:500 14px/1.6 'Space Grotesk',sans-serif; color:#deecff }
+@media (max-width:590px) {
+  #controls { width:min(344px,94vw) }
+  #controls h1 { font-size:26px }
+  #keys { grid-template-columns:1fr; gap:23px }
+  .movement { justify-self:center; gap:12px 8px }
+  #keys .movement kbd { height:39px; width:53px; font-size:18px }
+  .bindings { gap:12px }
+}
+@media (pointer:coarse) {
+  #keys { display:none }
+  #controls { width:min(370px,94vw) }
+  #gestures { display:grid; gap:16px }
+  #gestures > div { display:flex; align-items:center; justify-content:space-between; font-size:15px }
+  #gestures dt { display:flex; align-items:center; gap:12px; font-weight:750 }
+  #gestures svg { color:var(--teal); width:28px; height:28px }
+}
 #library { width:min(980px,94vw); padding-bottom:22px; overflow:clip }
 #library[open] { display:flex; flex-direction:column }
 #library .dialog-head { margin-bottom:14px }
@@ -201,27 +281,34 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
 #hud:focus-visible { outline:2px solid #ffffff66; outline-offset:-2px }
 .run-map, #pause, .timing { position:absolute; top:var(--y) }
 .run-map { left:var(--x); display:grid; gap:4px; font-size:19px; font-weight:850; font-style:italic; letter-spacing:-.03em; text-transform:uppercase }
-#run-check { font:600 12px 'Space Grotesk',sans-serif; letter-spacing:.05em }
 #pause { right:var(--x) }
 .timing, .dial { position:absolute; text-align:center; left:50%; transform:translateX(-50%); pointer-events:none }
 .timing { width:clamp(180px,23vw,370px); font:700 clamp(25px,2.4vw,36px) 'Space Grotesk',sans-serif; font-variant-numeric:tabular-nums }
-#progress { margin:8px 0; height:4px; background:#16223566; border-radius:4px; position:relative }
-#progress i { position:absolute; top:-2px; height:8px; width:3px; background:white; border-radius:2px }
-#fill { width:100%; height:100%; background:var(--orange); transform-origin:left }
-#split { font-size:16px; font-weight:700 }
+#progress {
+  --fraction:0; margin:11px 15px 0 0; height:6px; border-radius:10px;
+  position:relative; background:#07142775; box-shadow:0 1px 0 #ffffff57;
+}
+#fill {
+  position:absolute; inset:0; border-radius:inherit; transform:scaleX(var(--fraction)); transform-origin:left;
+  background:linear-gradient(90deg,#04cde2 0%,#72ffed 70%,#fff8df 100%);
+  box-shadow:0 0 9px #26deff66;
+}
+.runner { position:absolute; top:50%; left:calc(var(--fraction)*100%); translate:-50% -50%; width:15px; height:15px; filter:drop-shadow(0 1px 3px #09244080) }
+.runner::before { content:""; display:block; width:100%; height:100%; background:#fff6ce; clip-path:polygon(50% 0,63% 36%,100% 50%,63% 64%,50% 100%,37% 64%,0 50%,37% 36%) }
+.finish-pin { display:flex; color:white; position:absolute; left:calc(100% + 6px); top:50%; translate:0 -50%; filter:drop-shadow(0 1px 3px #09244080) }
+.finish-pin svg { width:17px; height:17px }
 .reticle { position:absolute; left:50%; top:50%; width:6px; height:6px; border-radius:100%; translate:-50% -50%; border:1px solid #112438aa; background:white; box-shadow:0 0 7px #12254144 }
 .dial { bottom:7vh; line-height:1 }
 #speed { font-weight:900; font-size:clamp(46px,6.6vh,82px); font-style:italic; letter-spacing:-.06em }
 .dial small { margin-left:.55em; font:700 15px 'Space Grotesk',sans-serif; text-transform:uppercase; letter-spacing:.05em }
-#hint { display:flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; margin:0 auto 15px; font-size:14px; width:max-content }
-#hint:not(:empty) { padding:8px 14px; background:#0d1b2ac7; border-radius:9px }
-#hint.boost { background:var(--orange); font-weight:800; letter-spacing:.05em; text-transform:uppercase }
-#touch { display:none }
-#touch > * { position:absolute; bottom:max(6vh,env(safe-area-inset-bottom)); background:#0a1c324f; border:2px solid #ffffff8a; border-radius:50%; touch-action:none; display:grid; place-items:center }
-#pad { width:112px; height:112px; left:var(--x) }
-#stick { width:45px; height:45px; border-radius:50%; background:#ffffffbf; box-shadow:0 3px 8px #0002 }
-#jump { right:var(--x); width:78px; height:78px }
-#jump svg { width:32px; height:32px }
+/* Only draw the stick during a drag. A stationary tap can jump on either side. */
+#pad {
+  display:none; position:absolute; pointer-events:none; width:92px; height:92px; border-radius:50%;
+  translate:-50% -50%; border:1px solid #ffffffb0; background:#0c243951; box-shadow:inset 0 0 14px #001c3d26;
+}
+#pad.engaged { display:grid; place-items:center }
+#stick { width:35px; height:35px; border-radius:50%; background:#ffffffe0; box-shadow:0 3px 8px #0003 }
+#hud.falling { background:radial-gradient(ellipse at center,transparent 35%,#051020ad) }
 .intermission { width:min(395px,92vw); text-align:center }
 .intermission h1 { margin-bottom:18px }
 .intermission .button { margin-top:9px; width:100% }
@@ -261,16 +348,8 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
 .secondary button { flex:1; padding-inline:8px; font-size:14px; min-height:48px }
 .secondary button:hover { background:#ffffff24 }
 
-#gap-cue {
-  background:#102036cf; color:white; position:absolute; left:50%; top:66%; translate:-50% -50%;
-  font-size:14px; font-weight:750; padding:10px 18px; border-radius:12px; white-space:nowrap; text-align:center;
-  min-width:155px; pointer-events:none; text-shadow:none;
-}
-#gap-cue i { display:block; margin-top:6px; height:3px; border-radius:3px; background:#fff; transform:scaleX(var(--remaining)) }
-#gap-cue.now { color:#0c1a30; background:var(--teal) }
-#gap-cue.now i { background:#0c1a30 }
 #hud.watching { background:none }
-.watching :is(.timing,.dial,.reticle,#touch,#run-check,#gap-cue) { display:none }
+.watching :is(.timing,.dial,.reticle,#pad) { display:none }
 .watching .run-map { display:flex; align-items:center; min-height:44px }
 .watching #pause, .watching .run-map { transition:opacity .32s }
 .cinema { cursor:none }
@@ -299,10 +378,18 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   .card:hover { outline:2px solid #fff; outline-offset:2px }
 }
 @media (pointer:coarse) {
-  #touch, .mobile-help { display:block }
   #surf kbd { display:none }
-  #surf { min-width:8em }
+  #surf { min-width:7em }
   .round { min-width:44px; min-height:44px }
+}
+@media (max-width:940px) {
+  .actions { --action-h:54px; gap:9px }
+  .actions .button { font-size:16px; padding:0 1em }
+  #surf { min-width:0; padding:0 1.2em }
+  #surf kbd { display:none }
+  #mode { padding:4px; font-size:14px }
+  #mode label { min-width:5.6em; padding-inline:8px }
+  #mode::before { inset:4px auto 4px 4px; width:calc(50% - 4px) }
 }
 @media (max-width:800px) {
   :root { --x:max(22px,env(safe-area-inset-left)); --y:max(22px,env(safe-area-inset-top)); --bottom:max(32px,env(safe-area-inset-bottom)) }
@@ -311,16 +398,12 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   .stepper > span { gap:6px; font-size:15px }
   #index { font-size:21px }
   #map-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  #keys .row { font-size:13px }
   .actions .button { font-size:16px }
-  #mode label { min-width:84px; font-size:14px; padding-inline:12px }
   .run-map { font-size:16px }
 }
 @media (max-width:620px) {
   header nav { gap:6px }
   .brand { width:53vw; margin-top:0 }
-  #mode { top:calc(100dvh - var(--y) - var(--bottom) - 207px - 12vw); right:auto; left:0 }
-  #mode label { min-height:38px }
   header { bottom:auto }
   .round, .stepper .round { width:40px; height:40px; min-width:40px; min-height:40px }
   .round svg, #help svg { width:18px; height:18px }
@@ -328,11 +411,15 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   #title { font-size:7vw; margin:.25em 0 .46em -.05em }
   .meta { gap:12px; font-size:13px }
   #personal::before { margin-right:3px }
-  .actions { gap:10px }
+  .actions { --action-h:51px; gap:8px }
+  #mode { flex:none; height:var(--action-h); padding:3px }
+  #mode::before { inset:3px auto 3px 3px; width:calc(50% - 3px) }
+  #mode label { min-width:54px; flex-direction:column; gap:1px; padding:0 6px; font-size:11px }
+  #mode svg { width:19px; height:19px }
   #surf kbd { display:none }
-  #surf { min-width:0; flex:1.25 }
-  #maps { flex:1 }
-  .actions .button { min-height:54px; padding:0; font-size:17px }
+  #surf { min-width:0; padding:0; flex:1.15 }
+  #maps { flex:1; padding-inline:4px }
+  .actions .button { min-height:var(--action-h); padding:0; font-size:16px; gap:.42em }
   .selection { right:var(--x); bottom:calc(var(--bottom) + 60px) }
   .stepper { left:var(--x); right:var(--x); justify-content:space-between; min-height:40px }
   #home { background:linear-gradient(#081d3982,transparent 22%,transparent 42%,#041120db 95%) }
@@ -344,17 +431,19 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   .dial { bottom:8vh }
   #speed { font-size:40px; display:block }
   .dial small { font-size:12px; margin:0 }
-  #hint { font-size:12px; margin-bottom:42px }
-  #pad { width:94px; height:94px }
-  #jump { width:68px; height:68px }
+}
+@media (max-width:380px) {
+  :root { --x:max(14px,env(safe-area-inset-left)) }
+  .brand { width:49vw }
+  #mode label { min-width:45px }
+  .actions .button { font-size:14px }
 }
 @media (max-height:520px) and (min-width:621px) {
   :root { --bottom:22px; --y:max(14px,env(safe-area-inset-top)) }
   #title { font-size:min(7vw,12vh) }
-  .actions .button { font-size:16px; min-height:46px }
+  .actions { --action-h:48px }
   .stepper { min-height:46px }
   .dial { bottom:5vh }
-  #hint { margin-bottom:8px; font-size:12px }
   #speed { font-size:36px }
   .meta { font-size:12px }
   #library .dialog-head { margin:0 }
@@ -374,9 +463,6 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   #total { font-size:38px }
   .stats dd { font-size:16px }
   .stats { border-top:0 }
-  #gap-cue { top:60%; font-size:12px; padding:6px 16px }
-  #mode { top:0; right:auto; left:50%; translate:-50% 0 }
-  #mode label { min-width:70px; padding:0 10px; min-height:34px }
   .brand { width:min(28vw,52vh) }
   #fullscreen { display:none }
 }
