@@ -25,16 +25,22 @@ for (const name of readdirSync('dist/maps').filter(f=>f.endsWith('.jpg'))) {
   maps[name.slice(0,-4)] = embed('maps/'+name,'image/jpeg')
 }
 
+// Keep recordings embedded but separate so opening the portable game
+// doesn't parse a huge JavaScript string or decode all nine tracks.
+const tracks = ['title','coast','alpine','city','desert','sakura','aurora','cloud','grove']
+const songs = tracks.map(id=>'<script type="application/octet-stream" id="music-'+id+'">'+
+  readFileSync('dist/music/'+id+'.mp3','base64')+'</script>').join('\n')
+const credits = text('music/CREDITS.txt')
 const licenses = ['three','@fontsource-variable/montserrat','@fontsource-variable/space-grotesk']
   .map(pkg=>pkg+'\n'+readFileSync('node_modules/'+pkg+'/LICENSE','utf8')).join('\n\n')
-writeFileSync('dist/THIRD_PARTY.txt',licenses)
+writeFileSync('dist/THIRD_PARTY.txt',credits+'\n\n'+licenses)
 
 const html = page.replace(/<link rel="modulepreload"[^>]*>/g,'')
   .replace('./surf-or-fall.webp',embed('surf-or-fall.webp','image/webp'))
   .replace('./wave.svg',embed('wave.svg','image/svg+xml'))
   .replace(/<script type="module"[^>]+><\/script>/,()=>'<script type="module">'+moduleText+'</script>')
   .replace(/<link rel="stylesheet"[^>]+>/,()=>'<style>'+css+'</style>')
-  .replace('</body>',()=>'<script type="application/json" id="embedded-maps">'+JSON.stringify(maps)
+  .replace('</body>',()=>songs+'\n<script type="application/json" id="embedded-credits">'+JSON.stringify(credits).replaceAll('<','\\u003c')+'</script>\n<script type="application/json" id="embedded-maps">'+JSON.stringify(maps)
     +'</script>\n<!--\n'+licenses+'\n-->\n</body>')
 assert.ok(!html.includes('src="./assets/') && !html.includes('href="./assets/'))
 writeFileSync('Surf-or-Fall.html',html)

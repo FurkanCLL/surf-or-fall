@@ -4,7 +4,9 @@
 
 I wanted the feeling of surfing in Counter-Strike without spending hours learning how to stay on a ramp.
 
-In **Play**, the camera takes the turns. You handle the jumps. Press **Space** at the striped edge, then once more in the air if you need it. Steer with **A** and **D**, dive with **W** and climb with **S**. Miss a gap and you get another shot at it.
+In **Play**, the camera takes the turns. Steer with **A** and **D**, dive with **W** and climb with **S**. Press **Space** at the striped edge. If you see two gold stripes, jump again near the top of your arc. A fall sends you back to the start.
+
+On a phone, drag anywhere to steer and tap to jump.
 
 In **View**, the game rides all 20 maps on a loop. Sit back and enjoy the scenery. Only Play saves times.
 
@@ -18,3 +20,5 @@ npm run dev
 ```
 
 Open the link printed in the terminal. For an offline copy, run `npm run build` and open `Surf-or-Fall.html`.
+
+Music by [Nihilore](https://www.nihilore.com/), adapted into loops under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Track credits](public/music/CREDITS.txt)

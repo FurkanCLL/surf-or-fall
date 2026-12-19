@@ -11,7 +11,6 @@ function playWithoutAudio() {
   sound.menu('grove')
   sound.start('sakura')
   sound.cue('jump')
-  sound.cue('double')
   sound.cue('perfect')
   sound.cue('fall')
   sound.tick({
