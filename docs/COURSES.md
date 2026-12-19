@@ -2,7 +2,7 @@
 
 ## Shape
 
-Plan for at least 90 seconds on a typical first clear. Vary the rhythm of gaps and give each stretch a distinctive landmark. Use Cloudspire and Moonveil as length references.
+Plan for at least 90 seconds on a typical first clear. Vary the rhythm of gaps and give each stretch a distinctive landmark. Use Sky Kingdom and Firefly Forest as length references.
 
 Add a layout to `src/game/courses.ts`. A course ID identifies its local record and JPEG preview. Use an unused ID and seed. If a route changes in a way that invalidates records, give it a new ID or migrate the saved data.
 
@@ -18,7 +18,7 @@ Each row in `keys` contains these values in order.
 
 Start at station zero, facing forward. The final station determines length. The builder smooths each channel independently and integrates heading at one-metre intervals. A positive bank puts the high edge on the right. To switch sides, roll the bank through zero. Spread sharp turns over enough metres to prevent the inside edge doubling back.
 
-Use `gaps` for missing station ranges, `pads` for pairs of station and signed width fraction, and `splits` for timing gates. Keep pad centres at least 45 m apart so the painted approach arrows have room. Allow a full landing before another feature. Gate centres and pads need at least 10 m of solid runway before and after the closest gap.
+Use `gaps` for missing station ranges. Add a third value of `true` for a 70–76 m double jump on a Medium or Hard route. Leave enough distance for the rider to land before the next pad. A `pads` entry holds station, signed width fraction and optional length in metres. The default is 8 m. Use 14, 18 or 22 m for a longer boost. Internal timing gates use `splits`.
 
 ## Scenery
 
@@ -28,7 +28,7 @@ The standard scenery budget is 170,000 triangles and 32 batches. Detailed city b
 
 ## Tuning and review
 
-1. Set silver and gold times in `src/game/medals.ts`. Compare the jump-only run with the pilot in `tests/ride.test.ts`. Check first-cue jumps while holding each direction and verify that the pilot can clear every gap without retries.
+1. Set silver and gold times in `src/game/medals.ts`. Compare the jump-only run with the pilot in `tests/ride.test.ts`. Check takeoff timing while holding each direction and verify that the pilot can clear every gap without retries.
 2. Run `npm test`. Geometry tests cover continuous centre-line movement, clearance over sea level, forward travel, gap spacing, finish timing, collision assistance and repeatability.
 3. Inspect the preview and transfers with `node tests/browser/capture.mjs 1280 800 0 0-154`. Replace zero with the course index and 154 with a station near a transfer.
 4. Regenerate covers with `npm run thumbnails`. Run `npm run build` and `npm run test:browser`. If the total changes, update the inventory assertions, tests and public description.

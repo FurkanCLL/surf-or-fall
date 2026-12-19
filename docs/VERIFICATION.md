@@ -1,35 +1,37 @@
-# Surf or Fall · prototype checks
+# Surf or Fall · 0.3.0 checks
 
-The repeatable checks use Node.js 24 and Chrome on Windows. The GitHub Actions workflow runs the Node tests and builds the site on Linux.
+## Course tests
 
-## Simulation
+Run `npm test` with Node.js 24. Across the 20 routes there are 40,580 metres of track, 203 transfers and 362 pads.
 
-`npm test` exercises all 20 maps. The full set has 40,580 metres of centre line, 203 gaps, 362 boost pads and 99 intermediate gates.
+- The six Easy routes use single jumps. Ten transfers on Medium and 33 on Hard require a timed second jump. A single tap still fails on these at maximum speed, including a late launch within the grace period.
+- A jump-only policy finished every map. All 540 combinations of route, steering, dive or lift input and three takeoff times passed. On long transfers the reference rider jumps again 26 m beyond the lip. Pressing twice immediately fails.
+- On 81 longer boosts, speed gain depends on the distance ridden on the paint. Crossing the same pad twice on one pass cannot double the reward.
+- Missing the last gap restores the starting physics state. Only the fall counter survives. Play records on widened courses have a separate key so old lines cannot mislead players.
+- The View pilot collected all 362 pads and cleared all 43 double jumps. It uses ordinary inputs and never writes a record.
+- Scenery tests check reproducibility and clip triangles against each bank’s clearance corridor, including different phases of the sky whales’ movement.
 
-- No jump input in Play leads to a fall. The player gets a fresh approach and the clock keeps running. A retry cannot collect the same boost twice.
-- Jumping on the first green cue completed all 180 combinations of map, held steering and dive or lift input. Separate checks cover a late takeoff, a second jump, two quick taps, repeated misses and a clean takeoff.
-- The pilot uses ordinary control inputs. It picked up all 362 pads with no falls on the tested layouts. View cannot write a personal best. Earlier automatic results remain separate.
-- Collision tests clip scenery triangles against the corridor over each bank and check several phases of the sky whales’ movement. Repeat runs reconstruct the same scenery.
-
-| Course | Play with jumps only | View | Boosts in View |
+| Course | Jumps only | View | Boosts in View |
 | --- | ---: | ---: | ---: |
-| Sunset Bay | 35.699 s | 27.528 s | 8/8 |
-| Skyline | 37.762 s | 26.915 s | 10/10 |
-| Night Shift | 48.700 s | 33.523 s | 16/16 |
-| Overdrive | 60.008 s | 43.074 s | 23/23 |
-| Cloudspire | 120.983 s | 85.178 s | 38/38 |
-| Moonveil | 121.533 s | 89.549 s | 40/40 |
+| Lighthouse Bay | 34.804 s | 26.676 s | 8/8 |
+| Neon Pier | 36.447 s | 25.746 s | 10/10 |
+| Midnight Market | 46.741 s | 33.180 s | 16/16 |
+| Rush Hour | 57.906 s | 42.757 s | 23/23 |
+| Sky Kingdom | 116.832 s | 83.667 s | 38/38 |
+| Firefly Forest | 118.344 s | 88.363 s | 40/40 |
 
-The Play reference jumps at 0.38 seconds to each edge. These are simulation times, not predictions of player skill.
+The jump-only reference launches 0.25 seconds before the edge. These are simulation times. Real player results will vary.
 
 ## Browser and audio
 
-Run `npm run build` then `npm run test:browser` with Chrome installed. The suite checks the portable file with networking disabled, loads all map covers, exercises the touch layout, drives a timed Sunset Bay run, and verifies the automatic transition to Snowline. It checks that a faster spectator run leaves the player’s saved time alone.
+Run `npm run build` then `npm run test:browser` with Chrome installed. The tests open the portable file with networking disabled, load the 20 covers and check the help, settings and credits panels. The mobile test uses one contact to steer, jump and clear the 72 m transfer on Storm Surge. It also checks orientation changes and skipping from the final map back to the first in View.
 
-The Web Audio checks use a stereo OfflineAudioContext. They exercise the title music, all eight regional scores, jump effects, boost, fall, wind, pause, mute and stop. A Node test simulates unavailable audio buffers.
+The production test on Lighthouse Bay checks a boost, a full reset after the first gate, a complete timed run, the results screen, stored records, and View progressing to First Snow. Timing is based on the displayed progress bar.
 
-The [deployment history](https://github.com/FurkanCLL/surf-or-fall/actions/workflows/pages.yml) records each published build. For a live smoke test, check the page title and logo, the map library, a jump and a View run under the project URL.
+Chrome decodes the nine MP3s from the built site. A stereo OfflineAudioContext checks playback, looping configuration, pause, resume offset, speed-sensitive wind and silence after stop. See [music credits](../public/music/CREDITS.txt).
+
+The [deployment history](https://github.com/FurkanCLL/surf-or-fall/actions/workflows/pages.yml) records each published build. For a live smoke test, check the page title, logo, map library and media paths at [surforfall.surf](https://surforfall.surf/).
 
 ## Limits
 
-Sunset Bay is the full real-time browser test. The complete playlist is exercised in simulation. Chrome touch emulation is useful for layout and input checks. Physical phones, Safari, Firefox, speaker latency and sustained frame rates on other hardware remain unverified.
+Lighthouse Bay is the full real-time browser run. Other routes were checked in simulation with selected rendered views and touch sequences. Physical phone performance, Safari, Firefox, speaker latency and sustained frame rates on other hardware remain unverified.

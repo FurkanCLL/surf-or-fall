@@ -42,12 +42,24 @@ The [Surf or Fall workflow](.github/workflows/pages.yml) installs the locked dep
 
 GitHub Pages serves the game at `surforfall.surf`. The repository Pages setting owns the custom domain. The Actions build needs no CNAME file. Keep Vite’s relative base for both the site root and portable builds. Browser records remain tied to their original origin.
 
-## 010 · Split the ride into Play and View
+## 010 · Split the ride into Play and View (recovery superseded by 012)
 
 Keep the assisted camera and lateral carving in both modes. Play leaves the jump to the rider. Allow a short grace period over a lip and one extra jump in the air. A miss returns the rider to the approach with the clock still running. Rewind samples, boosts and checkpoint progress along with the rider.
 
 View drives the same simulation with steering and timed jumps. Loop the playlist without a result screen, medal or record. A visible spectator window can keep playing beside another app. Suspend playback when the tab is hidden. The new storage prefix leaves the earlier prototype data untouched. Start Play records and preferences fresh on the renamed site.
 
-## 011 · Music and responsiveness
+## 011 · Music and responsiveness (score generation superseded by 013)
 
 Prepare the instrument samples in short batches before the first gesture. Start the audio context on that gesture. The menu has its own score clock so browsing a map never requires a continuous 3D render loop. Give each region its own tempo and arrangement. An unavailable audio device should leave all game controls usable.
+
+## 012 · Race from the start
+
+After a fall, rebuild the launch state. Clear the clock, position, splits, ghost samples, boost count and peak speed. Only the session fall count survives. Keep the timing gates as scenery and internal timing references. The visible bar shows continuous progress with no marks or text prompts.
+
+Long gaps use a distance-based flight arc so a fast approach still needs a second jump. Match the two yellow stripes and fins to the same layout flag used by physics and the View pilot. Read pad length from the same layout for contact and rendering. Keep the old internal course IDs. Store scores for widened courses separately so a pre-update ghost cannot cross a gap that has since changed.
+
+## 013 · Regional music and one-finger input
+
+Use locally hosted CC BY recordings with credits in Settings. Decode only the selected track, loop it on the Web Audio clock and remember its position on pause. Keep movement effects on a separate gain bus and leave the second jump silent. The portable build embeds the same audio and credits.
+
+Use the whole play surface for a single pointer. Dragging shows a stick under the thumb. Tapping jumps. A cancelled gesture or a drag that ends near its start never spends a jump.
