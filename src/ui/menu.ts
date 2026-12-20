@@ -22,7 +22,7 @@ export function notify(message: string) {
   setTimeout(() => { if (box.textContent === message) box.textContent = '' },4000)
 }
 
-function openLibrary(profile: Profile, select: (course: Course) => void) {
+function openLibrary(profile: Profile, select: (course?: Course) => void) {
   const grid = el('map-grid')
   const filters = el('filters')
   filters.replaceChildren()
@@ -31,6 +31,23 @@ function openLibrary(profile: Profile, select: (course: Course) => void) {
       button.setAttribute('aria-pressed',String(level===button.textContent))
     }
     grid.replaceChildren()
+    if (level==='All') {
+      // The shuffled choice has its own artwork and is never a scored course.
+      const random = document.createElement('button')
+      random.id = 'shuffle'
+      random.setAttribute('aria-pressed',String(!el('shuffle-off').hidden))
+      const slices = [courses[0], courses[3], courses[courses.length-1]]
+      random.innerHTML = slices.map(c=>'<img alt="" src="'+coverFor(c)+'">').join('') +
+        '<span>'+icon('shuffle')+'Random</span>'
+      random.onclick = () => {
+        dialog('library').close()
+        select(el('shuffle-off').hidden ? undefined : profile.course)
+        el('surf').focus()
+      }
+      const item = document.createElement('li')
+      item.append(random)
+      grid.append(item)
+    }
     for (const course of courses) {
       if (level !== 'All' && level !== course.grade) continue
       const item = document.createElement('li')
@@ -62,16 +79,17 @@ function openLibrary(profile: Profile, select: (course: Course) => void) {
   }
   filter('All')
   dialog('library').showModal()
-  grid.querySelector('button[aria-current]')?.scrollIntoView({block:'nearest'})
+  grid.scrollTop = 0
 }
 
-export function paintSelection(profile: Profile) {
+export function paintSelection(profile: Profile, random: boolean) {
   const {course,records} = profile
   // Carry the current sky's light onto the edges of the title lettering.
   const {light} = paletteFor(course)
   el('home').style.setProperty('--glow','#'+light.toString(16).padStart(6,'0'))
   el('title').textContent = course.name
   el('difficulty').innerHTML = grade(course)
+  el('shuffle-off').hidden = !random
   el('index').textContent = String(courses.indexOf(course)+1).padStart(2,'0')
   el('count').textContent = String(courses.length)
   const best = records.get(course.id)
@@ -84,7 +102,7 @@ export function paintSelection(profile: Profile) {
   details.classList.add('reveal')
 }
 
-export function bindMenu(profile: Profile, sound: Sound, select: (course: Course) => void, qualityChanged: () => void) {
+export function bindMenu(profile: Profile, sound: Sound, select: (course?: Course) => void, qualityChanged: () => void) {
   const settings = profile.settings
   paintIcons()
   const home = el('home')
@@ -123,6 +141,7 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course: Course
     sound.cue('click')
   }, true)
   el('maps').onclick = () => openLibrary(profile,select)
+  el('shuffle-off').onclick = () => { select(profile.course); el('maps').focus() }
   el('help').onclick = () => controls.showModal()
   el('options').onclick = el('pause-settings').onclick = () => dialog('settings').showModal()
   el('artist').onclick = async () => {
@@ -176,6 +195,7 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course: Course
       settings[key] = input.checked
       if (key==='motion') {
         home.classList.toggle('animated',settings.motion)
+        qualityChanged()
         if (!settings.motion) {
           for (const prop of ['--tilt','--lift','--light']) brand.parentElement!.style.removeProperty(prop)
         }

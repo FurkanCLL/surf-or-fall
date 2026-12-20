@@ -6,10 +6,10 @@ import { Sound } from '../src/sound'
 function playWithoutAudio() {
   const sound = new Sound()
   sound.setVolume(0.5, 0)
-  sound.menu('cloud')
+  sound.menu()
   sound.unlock()
-  sound.menu('grove')
-  sound.start('sakura')
+  sound.menu()
+  sound.start()
   sound.cue('jump')
   sound.cue('perfect')
   sound.cue('fall')
@@ -46,6 +46,9 @@ test('a failed sample allocation cannot hang or repeatedly open audio devices', 
   class LimitedDevice {
     constructor() { opened++ }
     createGain() { return { gain: {value:0}, connect() {} } }
+    createBiquadFilter() {
+      return { frequency:{value:0}, Q:{value:0}, gain:{value:0}, connect:(target:unknown)=>target }
+    }
     async close() { closed++ }
   }
   class BlockedBuffer {
@@ -55,11 +58,11 @@ test('a failed sample allocation cannot hang or repeatedly open audio devices', 
     Object.defineProperty(globalThis,'AudioContext',{ configurable:true, value:LimitedDevice })
     Object.defineProperty(globalThis,'AudioBuffer',{ configurable:true, value:BlockedBuffer })
     const sound = new Sound()
-    sound.menu('cloud')
+    sound.menu()
     await new Promise(resolve => setTimeout(resolve,20))
     sound.unlock()
     sound.unlock()
-    sound.start('grove')
+    sound.start()
     assert.deepEqual([opened,closed],[1,1])
   } finally {
     for (const [key,descriptor] of [['AudioContext',context],['AudioBuffer',buffer]] as const) {

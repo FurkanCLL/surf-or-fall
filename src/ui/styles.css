@@ -94,10 +94,17 @@ header { align-items:flex-start; perspective:1100px }
 .spark::after { width:3%; height:113%; left:48%; top:-7% }
 @media (prefers-reduced-motion:no-preference) {
   .animated .crest { transition:transform .65s ease-out }
-  .animated .glaze { animation:glint 4.7s ease-out both }
-  .animated .spark { animation:twinkle 2.4s ease-in-out 2 alternate }
-  @keyframes glint { 0%,25% {background-position:120% 0,0 0} 70%,100% {background-position:-25% 0,0 0} }
-  @keyframes twinkle { 0%,100% {opacity:.55;scale:.74} 55% {opacity:1;scale:1.28} }
+  .animated .glaze { animation:glint 15s ease-in-out infinite }
+  .animated .spark { animation:twinkle 8.5s ease-in-out infinite }
+  .animated .brand { animation:float-mark 9s ease-in-out infinite }
+  @keyframes float-mark { 50% { transform:translateY(-4px) rotate(-.45deg) } }
+  @keyframes glint { 0%,65% {background-position:120% 0,0 0} 89%,100% {background-position:-25% 0,0 0} }
+  @keyframes twinkle {
+    0%,60%,94%,100% {opacity:.33;transform:scale(.6) rotate(-12deg)}
+    76% {opacity:1;transform:scale(1.44) rotate(25deg)}
+    84% {opacity:.58;transform:scale(.74) rotate(60deg)}
+    88% {opacity:.92;transform:scale(1.05) rotate(82deg)}
+  }
 }
 header nav { gap:10px; margin-left:auto }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; margin:-1px; padding:0; border:0 }
@@ -259,6 +266,21 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
 #filters { display:flex; gap:4px; margin-bottom:12px }
 #filters button { font-size:14px; font-weight:650; border-radius:8px; padding:9px 16px; color:#c3cede }
 #filters button[aria-pressed=true] { background:white; color:var(--ink) }
+#shuffle {
+  isolation:isolate; overflow:hidden; position:relative; background:#0b2241; width:100%; aspect-ratio:1.75;
+  border-radius:12px; font-size:clamp(16px,1.8vw,22px); font-style:italic; font-weight:850; letter-spacing:-.04em;
+}
+#shuffle img { width:100%; height:100%; position:absolute; inset:0; z-index:-2; object-fit:cover }
+#shuffle img:first-child { clip-path:polygon(0 0,40% 0,30% 100%,0 100%); object-position:20% center }
+#shuffle img:nth-child(2) { clip-path:polygon(41% 0,72% 0,62% 100%,31% 100%) }
+#shuffle img:nth-child(3) { clip-path:polygon(73% 0,100% 0,100% 100%,63% 100%) }
+#shuffle::before { content:''; position:absolute; inset:0; background:linear-gradient(150deg,#08244855,#051a36b8); z-index:-1 }
+#shuffle span { display:grid; justify-items:center; gap:6px; filter:drop-shadow(0 2px 6px #0517299c) }
+#shuffle svg { width:1.9em; height:1.9em; color:#98ffef; stroke-width:2.4 }
+#shuffle[aria-pressed=true] { outline:3px solid var(--teal); outline-offset:1px }
+#shuffle:hover { outline:2px solid white; outline-offset:2px }
+#shuffle-off { font-size:.88em; gap:7px; color:#bafff8; text-shadow:0 1px 5px #051022 }
+#shuffle-off::after { content:'×'; font-size:1.15em }
 #map-grid {
   display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; list-style:none;
   margin:0 -8px; overflow-y:auto; overscroll-behavior:contain; padding:8px; scrollbar-width:thin;
@@ -267,7 +289,7 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
 .card img, .card::after { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:inherit; z-index:-1 }
 .card::after { content:''; background:linear-gradient(transparent 15%,#08172cdb 96%) }
 .card[aria-current] { outline:3px solid var(--orange); outline-offset:1px }
-.card > b { font-style:italic; font-size:clamp(16px,1.8vw,22px); font-weight:850; letter-spacing:-.04em }
+.card > b { font-style:italic; font-size:clamp(16px,1.8vw,22px); font-weight:850; letter-spacing:-.04em; text-align:left }
 .card span { margin-top:4px; font-size:12px; display:flex; align-items:center; gap:7px }
 .card .grade { font-size:11px }
 .card .record { position:absolute; top:7px; right:10px; padding:4px 8px; background:#0b192be6; border-radius:6px; font:600 12px 'Space Grotesk',sans-serif }
@@ -308,7 +330,19 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
 }
 #pad.engaged { display:grid; place-items:center }
 #stick { width:35px; height:35px; border-radius:50%; background:#ffffffe0; box-shadow:0 3px 8px #0003 }
-#hud.falling { background:radial-gradient(ellipse at center,transparent 35%,#051020ad) }
+#wipe {
+  position:absolute; inset:0; display:grid; align-content:center; justify-items:center; gap:6px;
+  background:radial-gradient(ellipse,#06132894,#05122dcf); pointer-events:none; backdrop-filter:blur(4px)
+}
+#wipe strong { font:italic 900 clamp(34px,6.6vw,88px)/1 Montserrat,sans-serif; text-transform:uppercase; letter-spacing:-.055em }
+#attempt { font:700 clamp(17px,2vw,28px) 'Space Grotesk',sans-serif; color:var(--teal) }
+#hud.falling :is(.dial,.timing,.run-map,.reticle,#pad) { opacity:0 }
+#pause { z-index:1 }
+@media (prefers-reduced-motion:no-preference) {
+  #wipe { animation:splash 1.2s ease-out both }
+  #wipe strong { animation:enter .21s ease-out both }
+  @keyframes splash { 0%,100% { opacity:0 } 18%,82% { opacity:1 } }
+}
 .intermission { width:min(395px,92vw); text-align:center }
 .intermission h1 { margin-bottom:18px }
 .intermission .button { margin-top:9px; width:100% }
@@ -424,6 +458,7 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   .stepper { left:var(--x); right:var(--x); justify-content:space-between; min-height:40px }
   #home { background:linear-gradient(#081d3982,transparent 22%,transparent 42%,#041120db 95%) }
   #filters button { padding:8px 12px; font-size:13px }
+  #shuffle { aspect-ratio:1.2 }
   .card { padding:10px; aspect-ratio:1.2 }
   .card span { font-size:10px }
   #map-grid { gap:10px }
@@ -447,6 +482,7 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   #speed { font-size:36px }
   .meta { font-size:12px }
   #library .dialog-head { margin:0 }
+  #shuffle { aspect-ratio:1.9 }
   #filters { margin-bottom:0 }
   .card { aspect-ratio:1.9 }
   .intermission { width:480px; padding:16px 22px }

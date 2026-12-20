@@ -3,6 +3,7 @@ import { Ride, STEP } from './game/ride'
 import { Profile, recordPoint } from './game/profile'
 import { courses } from './game/courses'
 import { pilot } from './game/pilot'
+import { CourseOrder } from './game/order'
 import { revealPlayer, showResult, startHud, updateHud } from './ui/race'
 import type { Course } from './game/types'
 import { Sound } from './sound'
@@ -15,8 +16,10 @@ function storage() {
 }
 
 const canvas = el('world') as HTMLCanvasElement
-const profile = new Profile(storage(),courses,matchMedia('(prefers-reduced-motion: reduce)').matches)
+const profile = new Profile(storage(),courses,matchMedia('(prefers-reduced-motion: reduce)').matches,
+  matchMedia('(pointer:coarse)').matches)
 const sound = new Sound()
+const order = new CourseOrder(courses)
 const input = new Input()
 const paused = dialog('paused')
 const results = dialog('results')
@@ -29,9 +32,27 @@ let trail: number[] = []
 let accumulator = 0
 let lastTime = 0
 let frame = 0
+let previewTimer = 0
+let previewTime = 0
+
+// The idle scene has a much lower frame budget than a run. Skip hidden
+// windows and dialogs. No unattended render loop in reduced-motion mode.
+function preview() {
+  clearTimeout(previewTimer)
+  if (state !== 'menu' || document.hidden || document.querySelector('dialog[open]')) return
+  const moving = profile.settings.motion && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  view.draw(moving ? previewTime : 0)
+  if (moving) {
+    const interval = profile.settings.quality==='Low' ? 100 : 66
+    previewTimer = window.setTimeout(() => {
+      previewTime += interval/1000
+      preview()
+    },interval)
+  }
+}
 
 function nextCourse(dir: number) {
-  return courses[(courses.indexOf(profile.course)+dir+courses.length)%courses.length]
+  return order.move(profile.course,dir)
 }
 
 function load(course: Course) {
@@ -48,13 +69,14 @@ function home(course = profile.course) {
   if (course !== profile.course) load(course)
   el('home').hidden = false
   el('hud').hidden = true
-  paintSelection(profile)
-  if (!document.hidden) sound.menu(course.theme)
-  view.draw(0)
+  paintSelection(profile,order.shuffled)
+  if (!document.hidden) sound.menu()
+  preview()
 }
 
 function begin(course = profile.course) {
   cancelAnimationFrame(frame)
+  clearTimeout(previewTimer)
   state = 'riding'
   paused.close()
   results.close()
@@ -63,7 +85,7 @@ function begin(course = profile.course) {
   ride = new Ride(course, watching.checked ? 'view' : 'play')
   input.clear()
   view.jumpIn()
-  sound.start(course.theme)
+  sound.start()
   sound.cue('jump')
   trail = []
   if (ride.mode==='play') recordPoint(trail,ride)
@@ -114,7 +136,7 @@ function finish() {
   const previous = profile.records.get(ride.course.id)
   if (profile.complete(ride,splits,trail)) view.setTrail(trail)
   el('hud').hidden = true
-  showResult(ride,nextCourse(1),profile,previous?.time)
+  showResult(ride,order.peek(ride.course),profile,previous?.time)
 }
 
 function tick() {
@@ -160,12 +182,13 @@ function loop(now: number) {
 }
 
 function controls() {
-  bindMenu(profile,sound,home,() => {
+  bindMenu(profile,sound,choice => home(order.choose(profile.course,choice)),() => {
     view.refreshQuality()
     redraw()
   })
   // A mode change only sets up the next launch. Native radio buttons keep
   // the arrow-key behaviour predictable for keyboard users.
+  document.querySelectorAll('dialog').forEach(box=>box.addEventListener('close',preview))
   const mode = el('mode')
   const syncMode = () => {
     el('launch').textContent = watching.checked ? 'Watch' : 'Surf'
@@ -216,6 +239,7 @@ function controls() {
   // background tabs without asking a spectator to resume on every return.
   window.addEventListener('blur',() => { if (ride?.mode==='play') pause() })
   document.addEventListener('visibilitychange',() => {
+    sound.visibility(document.hidden)
     if (state==='riding' && ride.mode==='view') {
       if (document.hidden) {
         cancelAnimationFrame(frame)
@@ -228,7 +252,8 @@ function controls() {
     } else if (document.hidden) pause()
     if (state==='menu') {
       if (document.hidden) sound.stop()
-      else sound.menu(profile.course.theme)
+      else sound.menu()
+      preview()
     }
   })
   // Browsers may keep the audio context suspended until the first gesture.
@@ -239,7 +264,7 @@ function controls() {
 }
 
 function redraw() {
-  if (state==='menu') view.draw(0)
+  if (state==='menu') preview()
   else view.draw(ride.elapsed,ride)
 }
 

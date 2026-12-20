@@ -1,5 +1,6 @@
 // Share the same strokes between touch controls, dialogs and the HUD.
 const paths = {
+  shuffle:'<path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2q2.6 0 5-4m4-5q2-3 4-3h3m-3-3 3 3-3 3"/>',
   gamepad:'<path d="M8 5h8c3 0 4 2 5 7l1 5c.3 2-1.6 3.3-3.1 2L15.5 16h-7l-3.4 3C3.6 20.3 1.7 19 2 17l1-5c1-5 2-7 5-7Z"/><path d="M6 10.7h4m-2-2v4m7.1-.7h.15m2.35-2.6h.15"/>',
   eye:'<path d="M1.5 12q10.5-16 21 0-10.5 16-21 0Z"/><circle cx="12" cy="12" r="3.25"/>',
   finish:'<path d="M4 21V4h16v12H4"/><path fill="currentColor" stroke="none" d="M4 4h4v4H4zm8 0h4v4h-4zM8 8h4v4H8zm8 0h4v4h-4zM4 12h4v4H4zm8 0h4v4h-4z"/>',

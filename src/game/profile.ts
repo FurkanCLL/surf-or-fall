@@ -43,8 +43,11 @@ export class Profile {
   course: Course
   persistent = true
 
-  constructor(private storage: Storage | null, courses: Course[], reducedMotion: boolean) {
+  constructor(private storage: Storage | null, courses: Course[], reducedMotion: boolean, mobile = false) {
     const saved = read(storage,'settings')
+    // Older builds saved the desktop default when ANY slider changed.
+    // Upgrade that inherited value, but keep a player's explicit choice.
+    const savedFov = mobile && !saved?.fovSet && saved?.fov === 78 ? undefined : saved?.fov
     this.persistent = storage !== null
     this.settings = {
       volume: bounded(saved?.volume,0,1,.55),
@@ -53,7 +56,7 @@ export class Profile {
       motion: !reducedMotion && saved?.motion !== false,
       ghost: saved?.ghost === true,
       quality: ['High','Low'].includes(saved?.quality) ? saved.quality : 'Auto',
-      fov: bounded(saved?.fov,60,95,78),
+      fov: bounded(savedFov,60,95,mobile ? 88 : 78),
     }
     const selected = read(storage,'selected')
     this.course = courses.find(c => c.id === selected) ?? courses[0]
@@ -79,7 +82,7 @@ export class Profile {
     }
   }
 
-  saveSettings() { this.write('settings',this.settings) }
+  saveSettings() { this.write('settings',{...this.settings,fovSet:true}) }
 
   select(course: Course) {
     this.course = course

@@ -19,6 +19,8 @@ export function revealPlayer() {
 
 export function startHud(ride: Ride) {
   hud.hidden = false
+  hud.classList.remove('falling')
+  el('wipe').hidden = true
   hud.classList.toggle('watching',ride.mode==='view')
   el('skip').hidden = ride.mode!=='view'
   revealPlayer()
@@ -37,8 +39,12 @@ export function updateHud(ride: Ride) {
   progress.style.setProperty('--fraction',String(fraction))
   const percent = String(Math.floor(fraction*100))
   if (progress.getAttribute('aria-valuenow') !== percent) progress.setAttribute('aria-valuenow',percent)
-  // Keep the transition quiet and let the new start position tell the story.
-  hud.classList.toggle('falling', !!ride.falling)
+  // Freeze the attempt time on impact. View never enters this state.
+  if (!!ride.falling !== hud.classList.contains('falling')) {
+    hud.classList.toggle('falling', !!ride.falling)
+    el('wipe').hidden = !ride.falling
+    if (ride.falling) el('attempt').textContent = clock(ride.elapsed-ride.falling)
+  }
 }
 
 export function showResult(ride: Ride, next: Course, profile: Profile, previous?: number) {

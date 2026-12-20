@@ -1,4 +1,4 @@
-import type { Rider, Theme } from './game/types'
+import type { Rider } from './game/types'
 
 type Cue = 'click' | 'jump' | 'perfect' | 'boost' | 'land' | 'fall' | 'finish'
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
@@ -193,15 +193,50 @@ function sweep(bus: Bus, air: AudioBuffer, time: number, from: number, to: numbe
 function makeMixer(ctx: AudioContext, fx: number, music: number) {
   const effects = bus(ctx.destination)
   effects.level.gain.value = fx
-  const soundtrack = gain(ctx.destination, music)
+  // Process both decks together so a menu transition never interferes with
+  // a song transition. The effects bus bypasses this treatment entirely.
+  const room = gain(ctx.destination, .64)
+  const depth = ctx.createBiquadFilter()
+  depth.type = 'lowshelf'
+  depth.frequency.value = 185
+  depth.gain.value = 3.2
+  const air = ctx.createBiquadFilter()
+  air.type = 'lowpass'
+  air.frequency.value = 1450
+  air.Q.value = -3
+  depth.connect(air).connect(room)
+  const soundtrack = gain(depth, music)
   prepare(Infinity)
   const bank = samples!
-  return { ctx, effects, soundtrack, bank }
+  return { ctx, effects, soundtrack, bank, air, depth, room }
 }
 
 type Mixer = ReturnType<typeof makeMixer>
 
-type Track = Theme | 'title'
+// These tempos and beat offsets refer to the edited local files. Count
+// the fastest recording in half time so it can mix with the slower group.
+const grid = {
+  title:[92,.224], coast:[120,.410], alpine:[83,.263],
+  desert:[125,.180], city:[130,.379], sakura:[85,.210],
+  aurora:[140,.275], cloud:[138,.132], grove:[85,.518],
+} as const
+type Track = keyof typeof grid
+
+// Pick a fresh opener and favour nearby tempos, without repeating a
+// recording until the entire catalogue has played.
+export function setList(previous?: Track, rng = Math.random): Track[] {
+  const pool = Object.keys(grid) as Track[]
+  const list: Track[] = []
+  while (pool.length) {
+    const last = list.at(-1) ?? previous
+    const choices = last ? pool.filter(t=>t!==last)
+      .sort((a,b)=>Math.abs(grid[a][0]-grid[last][0])-Math.abs(grid[b][0]-grid[last][0])) : pool
+    const pick = choices[Math.floor(rng()*Math.min(last ? 3 : pool.length,choices.length))]
+    list.push(pick)
+    pool.splice(pool.indexOf(pick),1)
+  }
+  return list
+}
 
 // Read just the selected track. The offline edition holds base64 blocks
 // outside the JS module, so it can play without a server or file requests.
@@ -218,80 +253,128 @@ async function readTrack(track: Track, signal: AbortSignal) {
   return response.arrayBuffer()
 }
 
-// One source per active piece. Decode from the original stereo recording
-// and use the audio clock to retain position through pause and mute.
-class Music {
-  private name?: Track
-  private audio?: AudioBuffer
-  private request?: AbortController
-  private playing?: { source: AudioBufferSourceNode; fade: GainNode; start: number }
-  private offset = 0
-  private active = false
+type Deck = {
+  track: Track
+  end: number
+  source: AudioBufferSourceNode
+  level: GainNode
+  bass: BiquadFilterNode
+  tone: BiquadFilterNode
+}
 
+function curve(rising: boolean) {
+  return Float32Array.from({length:65},(_,i)=>Math.sin(Math.PI/2*(rising ? i : 64-i)/64))
+}
+const fadeIn = curve(true), fadeOut = curve(false)
+
+// Plan against the audio clock. Similar tempi overlap for four bars.
+// Larger changes give the outgoing beat a short, filtered two-bar exit.
+export function mixPlan(from: Track, to: Track, end: number, now: number) {
+  const [bpm,phase] = grid[from], [next,offset] = grid[to]
+  const matched = Math.abs(bpm/next-1) < .055
+  const beat = 60/bpm
+  const rate = matched ? bpm/next : 1
+  const duration = (matched ? 16 : 8)*beat
+  let start = end - duration
+  // Align the transients without skipping either recording's intro.
+  start += phase-offset/rate
+  if (start+duration>end) start -= beat
+  if (start<now+.05) start += Math.ceil((now+.05-start)/beat)*beat
+  return {start,duration,rate,beat,matched}
+}
+
+class Music {
   private readonly mixer: Mixer
+  private bag = setList()
+  private current?: Deck
+  private running = false
+
   constructor(mixer: Mixer) { this.mixer = mixer }
 
-  private fadeOut(duration: number) {
-    if (!this.playing) return
-    const {source,fade,start} = this.playing
-    const now = this.mixer.ctx.currentTime
-    this.offset = Math.max(0, now-start) % source.buffer!.duration
-    fade.gain.cancelScheduledValues(now)
-    fade.gain.setTargetAtTime(0,now,duration/6)
-    source.stop(now+duration)
-    this.playing = undefined
+  start() {
+    if (this.running) return
+    this.running = true
+    void this.prepareNext()
   }
 
-  select(track: Track | undefined, active: boolean) {
-    if (this.name!==track) {
-      this.request?.abort()
-      this.request = undefined
-      this.fadeOut(.48)
-      this.audio = undefined
-      this.offset = 0
-      this.name = track
-    }
-    this.active = active
-    if (!track || !active) {
-      this.fadeOut(.07)
-      return
-    }
-    if (this.playing || this.request) return
-    if (this.audio) this.play(this.audio)
-    else {
-      const request = new AbortController()
-      this.request = request
-      // A click can unlock the title and launch a course in the same frame.
-      // Let the final choice settle before starting an audio request.
-      setTimeout(() => {
-        if (request.signal.aborted) return
-        readTrack(track,request.signal)
-          .then(data => this.mixer.ctx.decodeAudioData(data))
-          .then(buffer => {
-            if (request.signal.aborted) return
-            this.audio = buffer
-            if (this.active) this.play(buffer)
-          })
-          .catch(() => {
-            // A missing song must never stop steering, effects or the clock.
-          })
-          .finally(() => { if (this.request===request) this.request = undefined })
-      }, 50)
-    }
+  private schedule() {
+    // Preload only near the handoff. A hidden tab suspends currentTime,
+    // so check the clock again before fetching the next recording.
+    const left = this.current!.end - this.mixer.ctx.currentTime
+    setTimeout(()=> {
+      if (this.mixer.ctx.state==='suspended' || this.current!.end-this.mixer.ctx.currentTime>21) {
+        this.schedule()
+      } else void this.prepareNext()
+    },Math.max(1,left-20)*1000)
   }
 
-  private play(buffer: AudioBuffer) {
+  private async prepareNext() {
+    if (!this.bag.length) this.bag = setList(this.current?.track)
+    const track = this.bag.shift()!
+    const controller = new AbortController()
+    const timeout = setTimeout(()=>controller.abort(),15000)
+    try {
+      const data = await readTrack(track,controller.signal)
+      const buffer = await this.mixer.ctx.decodeAudioData(data)
+      this.transition(track,buffer)
+      this.schedule()
+    } catch {
+      // Let the current loop cover a network stall. Back off when offline.
+      setTimeout(()=>void this.prepareNext(),this.bag.length ? 2000 : 30000)
+    } finally { clearTimeout(timeout) }
+  }
+
+  private transition(track: Track, buffer: AudioBuffer) {
     const {ctx,soundtrack} = this.mixer
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.loop = true
-    const fade = gain(soundtrack,0)
-    source.connect(fade)
-    const now = ctx.currentTime
-    fade.gain.setTargetAtTime(.9, now, this.offset ? .035 : .16)
-    source.onended = () => { source.disconnect(); fade.disconnect() }
-    source.start(now,this.offset)
-    this.playing = {source,fade,start:now-this.offset}
+    const level = gain(soundtrack,0)
+    const bass = ctx.createBiquadFilter()
+    bass.type = 'lowshelf'
+    bass.frequency.value = 185
+    const tone = ctx.createBiquadFilter()
+    tone.type = 'lowpass'
+    tone.frequency.value = Math.min(20500,ctx.sampleRate*.48)
+    tone.Q.value = -3
+    source.connect(bass).connect(tone).connect(level)
+    source.onended = () => {
+      source.disconnect()
+      bass.disconnect()
+      tone.disconnect()
+      level.disconnect()
+    }
+
+    const old = this.current
+    let start = ctx.currentTime+.04
+    let length = buffer.duration
+    if (old) {
+      const plan = mixPlan(old.track,track,old.end,ctx.currentTime)
+      start = plan.start
+      const {duration,beat,rate,matched} = plan
+      const finish = start+duration
+      // Exchange low frequencies just before the midpoint to avoid double
+      // kicks. The gain curves preserve perceived level through the blend.
+      const exchange = start+duration*.5
+      old.bass.gain.setValueAtTime(0,exchange-beat*2)
+      old.bass.gain.linearRampToValueAtTime(-21,exchange)
+      bass.gain.setValueAtTime(-21,start)
+      bass.gain.setValueAtTime(-21,exchange-beat*.5)
+      bass.gain.linearRampToValueAtTime(0,exchange+beat)
+      old.tone.frequency.setValueAtTime(old.tone.frequency.value,start)
+      old.tone.frequency.exponentialRampToValueAtTime(matched ? 1400 : 520,finish)
+      level.gain.setValueCurveAtTime(fadeIn,start,duration)
+      old.level.gain.setValueCurveAtTime(fadeOut,start,duration)
+      old.source.stop(finish+.02)
+      // Ease back to the original tempo over two bars. Account for the
+      // extra samples consumed so the following transition stays on beat.
+      source.playbackRate.setValueAtTime(rate,start)
+      source.playbackRate.setValueAtTime(rate,finish)
+      source.playbackRate.linearRampToValueAtTime(1,finish+beat*8)
+      length -= (rate-1)*(duration+4*beat)
+    } else level.gain.setTargetAtTime(1,start,.18)
+    source.start(start)
+    this.current = { track,source,level,bass,tone,end:start+length }
   }
 }
 
@@ -351,14 +434,14 @@ export class Sound {
   private score?: Music
   private motion?: Motion
   private result?: Bus
-  private theme?: Theme
-  private title = false
+  private riding = false
   private paused = false
+  private fullRange = false
   private effects = 0.55
   private music = 0.42
 
-  // Only a gesture creates a context. menu() or start() can arrive earlier,
-  // in which case the requested song is ready to start on the first tap.
+  // Only a gesture can open the audio device. The playlist lives for
+  // the entire session, independently of race and menu state.
   unlock() {
     if (this.unavailable || !globalThis.AudioContext || !globalThis.AudioBuffer) return
     let opening: AudioContext | undefined
@@ -388,33 +471,34 @@ export class Sound {
   }
 
   private sync() {
-    if (!this.mixer || !this.theme) return
-    this.score?.select(this.title ? 'title' : this.theme,!this.paused && this.music > 0)
-    if (this.paused || !this.effects || this.title) {
+    if (!this.mixer) return
+    if (this.music > 0) this.score?.start()
+    const live = this.riding && !this.paused
+    if (this.fullRange !== live) {
+      const {ctx, depth, air, room} = this.mixer
+      // Give the bass some space behind the menus. On launch the upper
+      // frequencies open first, followed by a gentle rise to full level.
+      const time = ctx.currentTime
+      depth.gain.setTargetAtTime(live ? 0 : 3.2, time, .15)
+      air.frequency.setTargetAtTime(live ? ctx.sampleRate/2 : 1450, time, live ? .16 : .10)
+      room.gain.setTargetAtTime(live ? .94 : .64, time, .22)
+      this.fullRange = live
+    }
+    if (this.paused || !this.effects || !this.riding) {
       if (this.motion) release(this.motion.bus)
       this.motion = undefined
     } else this.motion ??= new Motion(this.mixer)
   }
 
-  menu(theme: Theme) {
+  menu() {
     warmup()
-    if (!this.title) this.stop()
-    this.theme = theme
-    this.title = true
-    this.resume()
+    this.stop()
   }
 
-  start(theme: Theme) {
-    // Restarting the run should not restart the music or fetch it twice.
-    if (this.theme===theme && !this.title) {
-      this.resume()
-      return
-    }
-    this.stop()
-    // A very quick retry can arrive during the previous finish fanfare.
+  start() {
     if (this.result) release(this.result)
     this.result = undefined
-    this.theme = theme
+    this.riding = true
     this.resume()
   }
 
@@ -429,10 +513,17 @@ export class Sound {
   }
 
   stop() {
-    this.pause()
-    this.theme = undefined
-    this.title = false
-    this.score?.select(undefined,false)
+    this.riding = false
+    this.sync()
+  }
+
+  // Suspending the audio clock preserves the exact place in a two-track
+  // transition when the browser hides the page.
+  visibility(hidden: boolean) {
+    if (!this.mixer) return
+    const ctx = this.mixer.ctx
+    if (hidden) void ctx.suspend().catch(()=>{})
+    else void ctx.resume().catch(()=>{})
   }
 
   tick(rider: Rider) {

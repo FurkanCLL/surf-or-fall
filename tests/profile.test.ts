@@ -107,6 +107,20 @@ test('a ghost recorded over the old short gaps is preserved outside the new comp
   assert.equal(storage.getItem(key),legacy)
 })
 
+test('touch devices get a wider default without losing customised FOV', () => {
+  const storage = new MemoryStorage()
+  assert.equal(new Profile(storage,courses,false).settings.fov,78)
+  assert.equal(new Profile(storage,courses,false,true).settings.fov,88)
+  for (const [old,expected] of [[78,88],[84,84],[97,88]]) {
+    storage.setItem('surf-or-fall.v1.settings',JSON.stringify({fov:old}))
+    const profile = new Profile(storage,courses,false,true)
+    assert.equal(profile.settings.fov,expected)
+    profile.settings.fov = 78
+    profile.saveSettings()
+    assert.equal(new Profile(storage,courses,false,true).settings.fov,78)
+  }
+})
+
 test('settings round-trip and reduced motion overrides saved camera motion', () => {
   const storage = new MemoryStorage()
   const profile = new Profile(storage, courses, false)
