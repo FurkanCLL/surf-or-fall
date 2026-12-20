@@ -8,7 +8,9 @@ In **Play**, the camera takes the turns. Steer with **A** and **D**, dive with *
 
 On a phone, drag anywhere to steer and tap to jump.
 
-In **View**, the game rides all 20 maps on a loop. Sit back and enjoy the scenery. Only Play saves times.
+In **View**, the game rides all 21 maps on a loop, from Islands to Venice. Only Play saves times.
+
+Pick **Random** in Maps to shuffle the routes. The music keeps playing between rides.
 
 ## Run locally
 

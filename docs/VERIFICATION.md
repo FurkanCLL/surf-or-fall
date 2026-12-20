@@ -1,37 +1,38 @@
-# Surf or Fall · 0.3.0 checks
+# Surf or Fall · 0.4.0 checks
 
 ## Course tests
 
-Run `npm test` with Node.js 24. Across the 20 routes there are 40,580 metres of track, 203 transfers and 362 pads.
+Run `npm test` with Node.js 24. All 30 tests passed. Across the 21 routes there are 43,600 metres of track, 219 transfers and 387 boost pads.
 
-- The six Easy routes use single jumps. Ten transfers on Medium and 33 on Hard require a timed second jump. A single tap still fails on these at maximum speed, including a late launch within the grace period.
-- A jump-only policy finished every map. All 540 combinations of route, steering, dive or lift input and three takeoff times passed. On long transfers the reference rider jumps again 26 m beyond the lip. Pressing twice immediately fails.
-- On 81 longer boosts, speed gain depends on the distance ridden on the paint. Crossing the same pad twice on one pass cannot double the reward.
-- Missing the last gap restores the starting physics state. Only the fall counter survives. Play records on widened courses have a separate key so old lines cannot mislead players.
-- The View pilot collected all 362 pads and cleared all 43 double jumps. It uses ordinary inputs and never writes a record.
-- Scenery tests check reproducibility and clip triangles against each bank’s clearance corridor, including different phases of the sky whales’ movement.
+- The six Easy routes use single jumps. Ten transfers on Medium and 38 on Hard require a timed second jump. A single tap still fails on these at 63 m/s, including a late launch within the grace period.
+- All 567 combinations of course, steering, dive or lift and three takeoff times passed. On long transfers the reference rider jumps again 26 m beyond the lip. Pressing twice immediately fails.
+- On 88 longer boosts, speed gain depends on the distance ridden on the paint. Crossing the same pad twice on one pass cannot double the reward.
+- Missing the last gap restores the starting physics state. Only the fall counter survives.
+- The View pilot collected all 387 pads and cleared all 48 double jumps. It uses ordinary inputs and never writes a record.
+- Scenery tests check reproducibility and clip triangles against each bank’s clearance corridor. Each Venetian channel also has a test for opposite slopes on its two walls.
+- Random covers four full rotations, checking previews, backtracking and cycle boundaries.
 
 | Course | Jumps only | View | Boosts in View |
 | --- | ---: | ---: | ---: |
-| Lighthouse Bay | 34.804 s | 26.676 s | 8/8 |
-| Neon Pier | 36.447 s | 25.746 s | 10/10 |
-| Midnight Market | 46.741 s | 33.180 s | 16/16 |
-| Rush Hour | 57.906 s | 42.757 s | 23/23 |
-| Sky Kingdom | 116.832 s | 83.667 s | 38/38 |
-| Firefly Forest | 118.344 s | 88.363 s | 40/40 |
+| Islands | 34.804 s | 26.676 s | 8/8 |
+| Mountains | 37.086 s | 27.797 s | 9/9 |
+| Downtown | 36.447 s | 25.746 s | 10/10 |
+| Sky Castle | 116.832 s | 80.854 s | 38/38 |
+| Forest | 118.344 s | 84.847 s | 40/40 |
+| Venice | 73.832 s | 53.862 s | 25/25 |
 
 The jump-only reference launches 0.25 seconds before the edge. These are simulation times. Real player results will vary.
 
 ## Browser and audio
 
-Run `npm run build` then `npm run test:browser` with Chrome installed. The tests open the portable file with networking disabled, load the 20 covers and check the help, settings and credits panels. The mobile test uses one contact to steer, jump and clear the 72 m transfer on Storm Surge. It also checks orientation changes and skipping from the final map back to the first in View.
+Run `npm run build` then `npm run test:browser` with Chrome installed. The tests open the portable file with networking disabled and check all 21 covers, difficulty order, Random, motion preferences, settings and credits. Mobile emulation checks the 88° default, one-finger steering, a single jump and the 72 m double jump on Wind Farm. It also checks orientation changes and skipping from Venice to Islands.
 
-The production test on Lighthouse Bay checks a boost, a full reset after the first gate, a complete timed run, the results screen, stored records, and View progressing to First Snow. Timing is based on the displayed progress bar.
+The production build test on Islands checks a boost, Game Over, a fresh attempt, a full timed keyboard run, results, record persistence and View progressing to Mountains. View also rides all of Venice and wraps to Islands without saving a time.
 
-Chrome decodes the nine MP3s from the built site. A stereo OfflineAudioContext checks playback, looping configuration, pause, resume offset, speed-sensitive wind and silence after stop. See [music credits](../public/music/CREDITS.txt).
+Chrome decodes each of the nine local MP3s as an opening track. A stereo OfflineAudioContext renders one transition per opener and samples the music filters through launch, pause, resume, results and menu changes. The overlaps ranged from 3.53 to 12.24 seconds. No sampled quarter-second window in the left channel was silent and the highest measured absolute peak was 0.681. Separate timing tests exercise all track pairings and late downloads. See [music credits](../public/music/CREDITS.txt).
 
-The [deployment history](https://github.com/FurkanCLL/surf-or-fall/actions/workflows/pages.yml) records each published build. For a live smoke test, check the page title, logo, map library and media paths at [surforfall.surf](https://surforfall.surf/).
+The [deployment history](https://github.com/FurkanCLL/surf-or-fall/actions/workflows/pages.yml) records each published build. Check the deployed asset names against the local build and fetch the new course cover and music over HTTPS.
 
 ## Limits
 
-Lighthouse Bay is the full real-time browser run. Other routes were checked in simulation with selected rendered views and touch sequences. Physical phone performance, Safari, Firefox, speaker latency and sustained frame rates on other hardware remain unverified.
+Islands and Venice are the full real-time browser runs. The other courses use simulation, preview captures and selected touch sequences. Physical phone performance, Safari, Firefox, perceived mix quality on different speakers and sustained frame rates on other hardware remain unverified.

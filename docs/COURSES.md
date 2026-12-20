@@ -2,7 +2,7 @@
 
 ## Shape
 
-Plan for at least 90 seconds on a typical first clear. Vary the rhythm of gaps and give each stretch a distinctive landmark. Use Sky Kingdom and Firefly Forest as length references.
+Use Venice as a length reference for new routes. Aim for roughly 2.6–3.3 km, between the original short runs and the two long courses. Give each stretch its own landmark and vary how the player moves through it. Choose a simple name that describes the place.
 
 Add a layout to `src/game/courses.ts`. A course ID identifies its local record and JPEG preview. Use an unused ID and seed. If a route changes in a way that invalidates records, give it a new ID or migrate the saved data.
 
@@ -20,11 +20,13 @@ Start at station zero, facing forward. The final station determines length. The 
 
 Use `gaps` for missing station ranges. Add a third value of `true` for a 70–76 m double jump on a Medium or Hard route. Leave enough distance for the rider to land before the next pad. A `pads` entry holds station, signed width fraction and optional length in metres. The default is 8 m. Use 14, 18 or 22 m for a longer boost. Internal timing gates use `splits`.
 
+Optional `channels` rows contain a start station, end station and rim height in metres. The builder blends a parabolic cross section into the existing bank. Use `elevation` and `incline` at the rider's lateral position for placement and slope. Keep bridge stations in the layout so the spans and their shadows stay aligned.
+
 ## Scenery
 
 Pick a family in `src/world/scenery.ts`. Place landmarks with `Landscape.shore` using a side, distance down the world Z axis and footprint radius. World Z distance differs from course station on a turn. Use seeded random values for variation and flush groups in sections so the camera can cull distant scenery. Use `b.glow` sparingly for windows, lanterns and other self-lit details.
 
-The standard scenery budget is 170,000 triangles and 32 batches. Detailed city buildings use up to 245,000 triangles and 44 batches. Courses of 3,500 m or more can use 320,000 and 55. The scenery test clips triangles against overlapping boxes around the sloped ramp to catch stray branches, bridges or cables. Check the actual view before merging. Small trees can still obscure an important landmark in the camera shot.
+The standard scenery budget is 170,000 triangles and 32 batches. Detailed city buildings use up to 245,000 triangles and 44 batches. Venice and courses of 3,500 m or more can use 320,000 and 55. The scenery test clips triangles against overlapping boxes around the sloped ramp to catch stray branches, bridges or cables. Check the actual view before merging. Small trees can still obscure an important landmark in the camera shot.
 
 ## Tuning and review
 

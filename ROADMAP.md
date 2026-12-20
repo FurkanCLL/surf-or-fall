@@ -1,23 +1,23 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.3.0
+## Playable prototype · 0.4.0
 
-This update keeps the assisted camera and separates the timing challenge from the hands-free ride.
-
-- **Play.** A fall starts a fresh timed run. All six Easy routes use single jumps. Medium and Hard introduce 43 wide gaps marked by paired gold stripes. Staying on the longer boost pads adds momentum.
-- **View.** The pilot steers, double jumps and targets boosts using normal controls. The playlist advances without recording a score and wraps from Firefly Forest to Lighthouse Bay.
-- **Worlds.** Neon Pier, Midnight Market and Rush Hour have distinct waterfronts and skylines. Sky Kingdom and Firefly Forest bring the total to 20 courses across eight environments.
-- **Presentation.** Play and View sit next to Maps. Keep hints and checkpoint markers off the HUD. A key diagram and a one-finger gesture guide replace the old help text. The soundtrack uses nine edited recordings.
+- **Music.** One shuffle of nine Nihilore tracks lasts across rides, retries, map changes and results. The mix softens behind panels and opens up when the rider launches.
+- **Courses.** The 21 maps run from six Easy through seven Medium to eight Hard. Random shuffles the whole set. Explicitly choosing a map restores the normal order.
+- **Venice.** Four curved canal sections take the rider beneath eight bridges. Rooftop transfers break up the low runs. The 3,020 m course has 16 jumps, including five doubles.
+- **Play.** A brief Game Over gives a miss a clear ending before a fresh attempt. The speed cap is now 63 m/s. All Easy routes still use single jumps.
+- **View.** The pilot steers, double jumps and targets boosts using normal controls. It follows the selected order without recording a score.
+- **Presentation.** A glint on the original logo and gentle movement in the preview keep the menu alive. Respect reduced motion. Touch devices start at 88° field of view.
 
 ## Next playtest
 
-1. Watch new players try Lighthouse Bay and returning players try Northern Lights. Check that the takeoff stripes are visible early enough, especially when steering with a thumb.
-2. Collect feedback on speed, the second jump, keyboard and touch response, camera comfort and the balance between wind and music.
-3. Measure frame pacing and battery use on physical phones, including both long courses and repeated View transitions. Keep reduced-motion support.
+1. Ask players to ride Islands, Mountains and Venice. Check how early the gold stripes become visible from the bottom of a channel and how the quick restart feels.
+2. Listen through several track changes on headphones and phone speakers. Compare menu, launch, pause and results at the same volume setting.
+3. Measure frame pacing and battery use on physical phones, including idle previews and repeated View transitions. Check portrait steering with the wider view.
 
 ## Future courses
 
-Give future routes more room to develop than the first 18. Aim for at least 90 seconds of normal play, with distinct landmarks along the whole ride. The newest routes take roughly two minutes with well-timed jumps and no steering. Keep their themes and rhythm distinct from earlier maps. See [course authoring](docs/COURSES.md).
+Use Venice as a starting point for length. Give the player a new way to ride each setting. Keep the glossy ramp material and make the scenery recognizable from the first bend. See [course authoring](docs/COURSES.md).
 
 ## Publishing
 

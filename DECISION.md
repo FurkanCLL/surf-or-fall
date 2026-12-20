@@ -26,7 +26,7 @@ Use 120 fixed steps per simulated second, plus a fractional step on the finish l
 
 Sample the best line in decimetres at four-metre intervals. Rebuild the line in course space on the next run. Compare checkpoint splits with the best run. Award a bronze medal on completion and tune two faster targets against reproducible dive and pad-seeking inputs.
 
-## 007 · Rendering and sound
+## 007 · Rendering and sound (menu rendering updated in 016)
 
 Render only the active scene. Batch scenery by region along the route, reuse shared materials and dispose of previous geometry, textures, materials and render targets when changing maps. Use a static preview to avoid running a render loop in the menu. Cache the nearby daylight shadow. High quality uses a small planar reflection pass over water. Low skips reflections and shadows. Auto also lowers pixel count after repeated slow frames.
 
@@ -58,8 +58,26 @@ After a fall, rebuild the launch state. Clear the clock, position, splits, ghost
 
 Long gaps use a distance-based flight arc so a fast approach still needs a second jump. Match the two yellow stripes and fins to the same layout flag used by physics and the View pilot. Read pad length from the same layout for contact and rendering. Keep the old internal course IDs. Store scores for widened courses separately so a pre-update ghost cannot cross a gap that has since changed.
 
-## 013 · Regional music and one-finger input
+## 013 · Regional music and one-finger input (music superseded by 014)
 
 Use locally hosted CC BY recordings with credits in Settings. Decode only the selected track, loop it on the Web Audio clock and remember its position on pause. Keep movement effects on a separate gain bus and leave the second jump silent. The portable build embeds the same audio and credits.
 
 Use the whole play surface for a single pointer. Dragging shows a stick under the thumb. Tapping jumps. A cancelled gesture or a drag that ends near its start never spends a jump.
+
+## 014 · A soundtrack for the whole session
+
+Keep the nine recordings in one shuffled queue, with a preference for nearby tempos. The first gesture unlocks audio. Map changes, retries, pause and results never select a new track. Suspend the audio clock while the tab is hidden.
+
+Prepare the incoming track about 20 seconds before the end. Use four bars of equal-power crossfade for close tempos, two for bigger changes. Hand off the bass near the midpoint and filter the outgoing tail. Let a late download use the old loop as cover.
+
+Behind menus, pause and results, lift the bass by 3.2 dB at 185 Hz, roll off the highs at 1,450 Hz and lower the music gain to 0.64. Smoothly reopen the filter, flatten the bass and raise gain to 0.94 on launch. Apply these changes after the two tracks mix. Keep wind, impact and UI sounds independent.
+
+## 015 · Rotation and retries
+
+Keep course IDs stable through display changes. Sort the default list by difficulty. Random visits each course once per cycle and avoids repeating the last course at a boundary. Play and View share the same order. Looking at the next course on the results screen never consumes it. A retry stays on the current course. A fall briefly shows Game Over before the automatic restart.
+
+## 016 · Canals and camera
+
+Venice uses a curved cross section with a low centre and two rising walls. The same surface profile drives the mesh, camera, rider and pilot. Keep the route deterministic, including the bridge spans and shade. Raising the speed limit from 59 to 63 m/s leaves the distance-based double jumps intact.
+
+Use 88° for coarse pointers and 78° elsewhere. Migrate the former default on touch devices and keep distinct saved angles. Animate the menu preview at about 15 fps at most, or 10 on Low. Stop it behind dialogs and hidden tabs. Respect the player's motion setting and the system preference.
