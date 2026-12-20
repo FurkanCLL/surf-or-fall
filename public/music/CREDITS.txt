@@ -9,31 +9,32 @@ https://www.nihilore.com/license
 
 For Surf or Fall, we selected sections of each recording, crossfaded
 the loop points, adjusted loudness and encoded the results as stereo
-MP3s. The track titles and original recordings are listed below.
+MP3s. The player shuffles these edits and mixes neighbouring tracks
+with crossfades, filtering and gentle tempo changes.
 
-Menu — Panthalassa
+Panthalassa
 https://www.nihilore.com/s/Panthalassa.mp3
 
-Coast — The Bright Lights of Summer
+The Bright Lights of Summer
 https://www.nihilore.com/s/The-Bright-Lights-of-Summer.mp3
 
-Alpine — Coming Home
+Coming Home
 https://www.nihilore.com/s/Coming-Home.mp3
 
-Desert — The Woods Shall Wave on Mountains
+The Woods Shall Wave on Mountains
 https://www.nihilore.com/s/The-Woods-Shall-Wave-on-Mountains.mp3
 
-City — Motion Blur
+Motion Blur
 https://www.nihilore.com/s/Motion-Blur.mp3
 
-Cherry blossoms — Dream Sunlight
+Dream Sunlight
 https://www.nihilore.com/s/Dream-Sunlight.mp3
 
-Aurora — Magenta
+Magenta
 https://www.nihilore.com/s/Magenta.mp3
 
-Clouds — Push Clouds
+Push Clouds
 https://www.nihilore.com/s/Push-Clouds.mp3
 
-Forest — Satellites and Waterfalls
+Satellites and Waterfalls
 https://www.nihilore.com/s/Satellites-and-Waterfalls.mp3

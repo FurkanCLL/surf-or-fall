@@ -31,17 +31,21 @@ const tracks = ['title','coast','alpine','city','desert','sakura','aurora','clou
 const songs = tracks.map(id=>'<script type="application/octet-stream" id="music-'+id+'">'+
   readFileSync('dist/music/'+id+'.mp3','base64')+'</script>').join('\n')
 const credits = text('music/CREDITS.txt')
+const community = readFileSync('LICENSE','utf8')
+writeFileSync('dist/LICENSE.txt',community)
 const licenses = ['three','@fontsource-variable/montserrat','@fontsource-variable/space-grotesk']
   .map(pkg=>pkg+'\n'+readFileSync('node_modules/'+pkg+'/LICENSE','utf8')).join('\n\n')
 writeFileSync('dist/THIRD_PARTY.txt',credits+'\n\n'+licenses)
 
 const html = page.replace(/<link rel="modulepreload"[^>]*>/g,'')
+  // A file:// copy has neither a manifest server nor install-time icon URLs.
+  .replace(/<link rel="(?:apple-touch-icon|manifest)"[^>]*>|<link rel="icon"[^>]+\.ico"[^>]*>/g,'')
   .replace('./surf-or-fall.webp',embed('surf-or-fall.webp','image/webp'))
   .replace('./wave.svg',embed('wave.svg','image/svg+xml'))
   .replace(/<script type="module"[^>]+><\/script>/,()=>'<script type="module">'+moduleText+'</script>')
   .replace(/<link rel="stylesheet"[^>]+>/,()=>'<style>'+css+'</style>')
   .replace('</body>',()=>songs+'\n<script type="application/json" id="embedded-credits">'+JSON.stringify(credits).replaceAll('<','\\u003c')+'</script>\n<script type="application/json" id="embedded-maps">'+JSON.stringify(maps)
-    +'</script>\n<!--\n'+licenses+'\n-->\n</body>')
+    +'</script>\n<!--\n'+community+'\n'+licenses+'\n-->\n</body>')
 assert.ok(!html.includes('src="./assets/') && !html.includes('href="./assets/'))
 writeFileSync('Surf-or-Fall.html',html)
 console.log('Portable Surf-or-Fall.html built with',Object.keys(maps).length,'map previews.')

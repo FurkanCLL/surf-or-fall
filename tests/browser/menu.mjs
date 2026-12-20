@@ -19,6 +19,18 @@ async function open(width,height,touch=false) {
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', e => { if (e.type()==='error') errors.push(e.text()) })
   page.on('request',r=>{if(r.url().startsWith('http')) errors.push(r.url())})
+  // Identify the two stereo WAVs by duration on the real playback path.
+  await page.addInitScript(()=>{
+    window.clips=[]
+    const start=AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start=function(...args) {
+      if(this.buffer?.numberOfChannels===2) {
+        const ms=Math.round(this.buffer.duration*1000)
+        if(ms===480 || ms===680)window.clips.push(ms)
+      }
+      return start.apply(this,args)
+    }
+  })
   await page.goto(url,{waitUntil:'networkidle'})
   assert.deepEqual(errors,[])
   await page.locator('#surf').waitFor()
@@ -35,6 +47,7 @@ try {
   assert.ok(await page.locator('.brand img').evaluate(img=>img.complete && img.naturalWidth>0))
   assert.doesNotMatch(await page.locator('#home').innerText(),/\bkm\b/i)
   // The switch belongs in the action row and must be usable from the keyboard.
+  assert.equal(await page.locator('#surf kbd').count(),0)
   const maps = await page.locator('#maps').boundingBox()
   const mode = await page.locator('#mode').boundingBox()
   assert.ok(mode.x >= maps.x + maps.width - 1 && Math.abs(mode.y - maps.y) < 14)
@@ -52,6 +65,8 @@ try {
   assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll('.card img')).every(i=>i.naturalWidth===512)))
   await shot(page,'library')
   assert.equal(await page.locator('#map-grid li:first-child button').innerText(),'Random')
+  await page.waitForFunction(()=>window.clips.includes(480),null,{timeout:3500})
+  assert.equal(await page.evaluate(()=>window.clips.includes(680)),false)
   await click('shuffle')
   const picked = await page.locator('#title').textContent()
   assert.notEqual(picked,names[0])
@@ -64,6 +79,7 @@ try {
   await click('surf')
   await click('pause')
   await click('skip')
+  assert.deepEqual(await page.evaluate(()=>window.clips.slice(-3)),[680,480,480])
   assert.notEqual(await page.locator('#run-name').textContent(),picked)
   await click('pause')
   await click('quit')
@@ -91,7 +107,19 @@ try {
   await click('options')
   await click('artist')
   await page.locator('#tracks').filter({hasText:'Nihilore'}).waitFor()
+  const titles=await page.locator('#tracks ol a').allTextContents()
+  assert.equal(titles.length,9)
+  assert.ok(titles.includes('Motion Blur') && titles.includes('Panthalassa'))
+  assert.ok(titles.every(t=>!t.includes(' — ')))
+  await shot(page,'soundtrack')
   await page.locator('#credits [data-close]').click()
+  for (const id of ['privacy','terms']) {
+    await click(id)
+    assert.equal(await page.locator('#policy-heading').innerText().then(s=>s.toLowerCase()),id==='privacy'?'privacy policy':'terms of use')
+    assert.ok(await page.locator('#article a[href="https://github.com/FurkanCLL"]').count())
+    await page.locator('#policy [data-close]').click()
+    assert.ok(await page.locator('#settings').isVisible())
+  }
   await page.locator('#quality').selectOption('Low')
   await page.locator('#motion').uncheck()
   await page.locator('#ghost').check()
@@ -114,10 +142,18 @@ try {
   assert.equal(await mobile.locator('#fov').inputValue(),'88')
   const tap = id => mobile.locator('#'+id).tap()
   await shot(mobile,'mobile')
-  await tap('help')
+  assert.equal(await mobile.locator('header button:visible').count(),1)
+  assert.ok((await mobile.locator('.brand').boundingBox()).width>270)
+  await tap('options')
+  await shot(mobile,'mobile-settings')
+  await tap('silence')
+  assert.equal(await mobile.locator('#mute').getAttribute('aria-label'),'Unmute')
+  await tap('silence')
+  await tap('touch-help')
   assert.ok(await mobile.locator('#gestures').isVisible())
   await shot(mobile,'mobile-help')
   await mobile.locator('#controls [data-close]').tap()
+  await mobile.locator('#settings [data-close]').tap()
   await tap('maps')
   await shot(mobile,'mobile-maps')
   await mobile.locator('.card').filter({hasText:'Wind Farm'}).tap()
@@ -125,6 +161,7 @@ try {
   await tap('surf')
   await mobile.locator('#hud').waitFor()
   assert.equal(await mobile.locator('#jump').count(),0)
+  assert.equal(await mobile.evaluate(()=>window.clips.at(-1)),680)
   // Use one contact in the middle of the scene, away from the old joystick.
   const touch = await mobile.context().newCDPSession(mobile)
   const x = 170, y = 520
@@ -167,6 +204,9 @@ try {
   await tap('maps')
   await mobile.locator('.card').filter({hasText:'Venice'}).tap()
   await shot(mobile,'venice-menu')
+  await mobile.setViewportSize({width:390,height:844})
+  await shot(mobile,'venice-portrait')
+  await mobile.setViewportSize({width:844,height:390})
   assert.equal(await mobile.locator('#title').textContent(),'Venice')
   await tap('surf')
   assert.ok(await pad.isHidden())

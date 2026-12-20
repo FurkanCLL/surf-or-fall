@@ -5,7 +5,41 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#111b2b">
   <meta name="description" content="Surf 21 maps in first person. Time each jump, catch the boost pads or sit back and watch a continuous ride in View mode.">
+  <link rel="canonical" href="https://surforfall.surf/">
+  <meta name="author" content="Furkan Çiloğlu">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Surf or Fall">
+  <meta property="og:title" content="Surf or Fall">
+  <meta property="og:description" content="Ride 21 first-person surf maps, from tropical islands to the canals of Venice. Play for free in your browser.">
+  <meta property="og:url" content="https://surforfall.surf/">
+  <meta property="og:image" content="https://surforfall.surf/share.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Surf or Fall over a winding ramp in the Islands course">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Surf or Fall">
+  <meta name="twitter:description" content="Jump, carve and chase your best time on 21 surf maps. Free to play in your browser.">
+  <meta name="twitter:image" content="https://surforfall.surf/share.jpg">
+  <meta name="twitter:image:alt" content="Surf or Fall over the tropical Islands course">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/wave.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Surf or Fall">
+  <meta name="mobile-web-app-capable" content="yes">
+  <script type="application/ld+json">
+    {
+      "@context":"https://schema.org", "@type":"VideoGame",
+      "name":"Surf or Fall", "url":"https://surforfall.surf/",
+      "image":"https://surforfall.surf/share.jpg",
+      "description":"A free first-person surf game with 21 maps, timed jumps, personal records and a hands-free View mode.",
+      "author":{"@type":"Person","name":"Furkan Çiloğlu","url":"https://github.com/FurkanCLL"},
+      "gamePlatform":"Web browser", "inLanguage":"en", "isAccessibleForFree":true,
+      "playMode":"https://schema.org/SinglePlayer", "genre":"Arcade"
+    }
+  </script>
   <title>Surf or Fall</title>
 </head>
 <body>
@@ -37,7 +71,7 @@
           <h2 id="title"></h2>
         </div>
         <div class="actions">
-          <button id="surf" class="button primary" data-icon="play"><span id="launch">Surf</span><kbd>Space</kbd></button>
+          <button id="surf" class="button primary" data-icon="play"><span id="launch">Surf</span></button>
           <button id="maps" class="button glass" data-icon="grid">Maps</button>
           <fieldset id="mode">
             <legend class="sr-only">Ride mode</legend>
@@ -76,7 +110,7 @@
       <p>Enable hardware acceleration in your browser and reload to play.</p>
       <button class="button primary" id="reload">Reload</button>
     </div>
-    <noscript>Enable JavaScript to play Surf or Fall.</noscript>
+    <noscript>Surf or Fall is a free first-person surf game with 21 maps. Enable JavaScript to play, or read the <a href="https://surforfall.surf/privacy-policy/">Privacy Policy</a> and <a href="https://surforfall.surf/terms-of-use/">Terms of Use</a>.</noscript>
   </main>
 
   <dialog id="library" aria-labelledby="maps-heading">
@@ -92,6 +126,10 @@
       <h1 id="settings-heading">Settings</h1>
       <button class="round" data-close data-icon="close" aria-label="Close settings"></button>
     </div>
+    <div class="touch-tools">
+      <button id="touch-help" data-icon="tap">How to play</button>
+      <label>Mute <input type="checkbox" role="switch" id="silence"></label>
+    </div>
     <label class="row" for="volume">Effects <input id="volume" type="range" min="0" max="100"><output for="volume"></output></label>
     <label class="row" for="music">Music <input id="music" type="range" min="0" max="100"><output for="music"></output></label>
     <label class="row" for="fov">Field of view <input id="fov" type="range" min="60" max="95"><output for="fov"></output></label>
@@ -101,6 +139,14 @@
     <label class="row" for="motion">Menu motion &amp; speed effects <input id="motion" type="checkbox" role="switch"></label>
     <label class="row" for="ghost">Show personal best line <input id="ghost" type="checkbox" role="switch"></label>
     <button id="artist" type="button" data-icon="sound">Music by Nihilore</button>
+    <footer><button id="privacy">Privacy Policy</button><button id="terms">Terms of Use</button></footer>
+  </dialog>
+  <dialog id="policy" aria-labelledby="policy-heading">
+    <div class="dialog-head">
+      <h1 id="policy-heading"></h1>
+      <button class="round" data-close data-icon="close" aria-label="Close document"></button>
+    </div>
+    <article id="article"></article>
   </dialog>
   <dialog id="credits" aria-labelledby="credits-heading">
     <div class="dialog-head">

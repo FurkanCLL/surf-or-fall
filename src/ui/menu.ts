@@ -1,3 +1,5 @@
+import privacy from '../content/privacy-policy.html?raw'
+import terms from '../content/terms-of-use.html?raw'
 import type { Course } from '../game/types'
 import { courses } from '../game/courses'
 import { medal } from '../game/medals'
@@ -136,21 +138,55 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
     button.onclick = () => button.closest('dialog')?.close()
   })
   document.addEventListener('click',event => {
-    if (!(event.target instanceof Element) || !event.target.closest('button')) return
+    // A label also dispatches a click on its input. Count that input once.
+    if (!(event.target instanceof Element)) return
+    const control = event.target.closest('button, a, input[type=radio], input[type=checkbox], select')
+    // External credits and policies shouldn't replace an active game.
+    if (control instanceof HTMLAnchorElement) {
+      control.target = '_blank'
+      control.rel = 'noopener noreferrer'
+    }
+    if (!control || control.id==='mute' || control.id==='silence') return
     sound.unlock()
-    sound.cue('click')
+    void sound.button(control.id==='surf' ? 'launch' : 'click')
   }, true)
   el('maps').onclick = () => openLibrary(profile,select)
   el('shuffle-off').onclick = () => { select(profile.course); el('maps').focus() }
-  el('help').onclick = () => controls.showModal()
+  el('help').onclick = el('touch-help').onclick = () => controls.showModal()
   el('options').onclick = el('pause-settings').onclick = () => dialog('settings').showModal()
+  // The portable copy uses the very same articles as the public pages.
+  for(const [id,body] of [['privacy',privacy],['terms',terms]]) {
+    el(id).onclick = () => {
+      el('policy-heading').textContent = el(id).textContent
+      el('article').innerHTML = body
+      dialog('policy').showModal()
+      el('policy').scrollTop = 0
+    }
+  }
   el('artist').onclick = async () => {
     dialog('credits').showModal()
     const credits = el('tracks')
     if (credits.textContent) return
     const local = document.getElementById('embedded-credits')
     try {
-      credits.textContent = local ? JSON.parse(local.textContent!) : await fetch('./music/CREDITS.txt').then(r=>r.text())
+      const source:string = local ? JSON.parse(local.textContent!) : await fetch('./music/CREDITS.txt').then(r=>r.text())
+      const songs = Array.from(source.matchAll(/^([^\r\n]+)\r?\n(https:\/\/www\.nihilore\.com\/s\/[^\s]+\.mp3)$/gm))
+      if(!songs.length) throw Error('Missing credits')
+      const list = document.createElement('ol')
+      for (const [,title,url] of songs.sort((a,b)=>a[1].localeCompare(b[1],'en'))) {
+        const item = document.createElement('li')
+        const link = document.createElement('a')
+        link.href = url
+        link.textContent = title
+        item.append(link)
+        list.append(item)
+      }
+      credits.innerHTML = '<p>Music by <a href="https://www.nihilore.com/">Nihilore</a> (James Opie) · ' +
+        '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>'
+      credits.append(list)
+      const note = document.createElement('p')
+      note.textContent = 'Edited for length, volume and looping. Each session shuffles the tracks and blends them with filters, fades and tempo changes.'
+      credits.append(note)
     } catch {
       credits.textContent = 'Music by Nihilore · https://www.nihilore.com · CC BY 4.0'
     }
@@ -159,6 +195,7 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
   function mix() {
     const {muted,volume,music} = settings
     sound.setVolume(muted ? 0 : volume, muted ? 0 : music)
+    field('silence').checked = muted
     el('mute').innerHTML = icon(muted ? 'muted' : 'sound')
     el('mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
   }
@@ -167,7 +204,10 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
     settings.muted = !settings.muted
     profile.saveSettings()
     mix()
+    if (!settings.muted) void sound.button('click')
   }
+
+  field('silence').onchange = () => el('mute').click()
 
   for (const key of ['volume','music','fov'] as const) {
     const input = field(key)

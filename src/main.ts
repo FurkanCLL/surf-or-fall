@@ -1,3 +1,5 @@
+import click from './assets/sound_effects/click-sound.wav?inline'
+import launch from './assets/sound_effects/start-run.wav?inline'
 import './ui/styles.css'
 import { Ride, STEP } from './game/ride'
 import { Profile, recordPoint } from './game/profile'
@@ -18,7 +20,7 @@ function storage() {
 const canvas = el('world') as HTMLCanvasElement
 const profile = new Profile(storage(),courses,matchMedia('(prefers-reduced-motion: reduce)').matches,
   matchMedia('(pointer:coarse)').matches)
-const sound = new Sound()
+const sound = new Sound({click,launch})
 const order = new CourseOrder(courses)
 const input = new Input()
 const paused = dialog('paused')
@@ -86,7 +88,6 @@ function begin(course = profile.course) {
   input.clear()
   view.jumpIn()
   sound.start()
-  sound.cue('jump')
   trail = []
   if (ride.mode==='play') recordPoint(trail,ride)
   splits = []
@@ -216,11 +217,11 @@ function controls() {
     if (state==='menu') {
       if (event.repeat) return
       if (mode.contains(event.target as Node) && key.startsWith('Arrow')) return
-      if (key==='Enter' && mode.contains(event.target as Node)) begin()
+      if (key==='Enter' && mode.contains(event.target as Node)) el('surf').click()
       if (key==='ArrowLeft' || key==='ArrowRight') home(nextCourse(key==='ArrowRight'?1:-1))
       if (key==='Space' && !(event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible'))) {
         event.preventDefault()
-        begin()
+        el('surf').click()
       }
     } else if (state==='riding') {
       if (key==='Escape' || key==='KeyP') {

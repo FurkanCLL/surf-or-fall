@@ -1,10 +1,11 @@
 import type { Rider } from './game/types'
 
-type Cue = 'click' | 'jump' | 'perfect' | 'boost' | 'land' | 'fall' | 'finish'
+type ButtonSound = 'click' | 'launch'
+type Cue = 'jump' | 'perfect' | 'boost' | 'land' | 'fall' | 'finish'
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 const unit = (value: number) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
 
-// Prepare a small instrument bank once during the static preview. No device or
+// Prepare a small instrument bank once during the menu preview. No device or
 // playback context is involved. Each note then costs one buffer voice.
 function* instruments() {
   const tau = 2 * Math.PI
@@ -44,14 +45,6 @@ function* instruments() {
     return Math.tanh(1.05 * sin(p) + 0.36 * sin(2 * p) + 0.14 * sin(3 * p))
   })
 
-  // Synthetic hammer, wire and glass have different partials and decay rates.
-  // The hammer starts bright and leaves a pair of quietly beating strings.
-  const felt = yield* sample(3.2, t => {
-    const p = tau * 220 * t
-    return (0.32 * sin(p) + 0.27 * sin(p * 1.0024)) * exp(-1.6 * t) +
-      0.25 * sin(p * 2.001) * exp(-2.2 * t) + 0.13 * sin(p * 3.005) * exp(-3.9 * t) +
-      0.07 * sin(p * 4.01) * exp(-5.4 * t) + 0.038 * noise() * exp(-53 * t)
-  })
   const prism = yield* sample(3, t => {
     const p = tau * 220 * t
     return 0.48 * sin(p + 0.82 * sin(p * 2.01) * exp(-5 * t)) * exp(-1.4 * t) +
@@ -67,9 +60,8 @@ function* instruments() {
     const phase = tau * (53 * t + 2.45 * (1 - exp(-64 * t)))
     return Math.tanh(1.4 * sin(phase) + 0.36 * sin(phase * 2)) * exp(-10 * t) + noise() * 0.12 * exp(-260 * t)
   }, 24000)
-  const rim = yield* sample(0.15, t => sin(3450 * t) * exp(-42 * t) * 0.36 + noise() * exp(-95 * t) * 0.62, 24000)
   const air = yield* sample(4, noise, 24000)
-  return { pad, bass, felt, prism, reed, kick, rim, air }
+  return { pad, bass, prism, reed, kick, air }
 }
 
 type Bank = ReturnType<typeof instruments> extends Generator<void, infer T> ? T : never
@@ -440,6 +432,38 @@ export class Sound {
   private effects = 0.55
   private music = 0.42
 
+  private buttons = new Map<ButtonSound, Promise<AudioBuffer | null>>()
+
+  private readonly clips?: Record<ButtonSound,string>
+
+  constructor(clips?: Record<ButtonSound,string>) {
+    this.clips = clips
+  }
+
+  // Vite embeds both short WAVs, including in the portable game. Decode
+  // once on unlock and let the very first click wait for its own buffer.
+  private loadButtons(ctx: AudioContext) {
+    if (!this.clips) return
+    for (const name of ['click','launch'] as const) {
+      const raw = atob(this.clips[name].split(',')[1])
+      const bytes = Uint8Array.from(raw, c=>c.charCodeAt(0))
+      this.buttons.set(name,ctx.decodeAudioData(bytes.buffer).catch(()=>null))
+    }
+  }
+
+  async button(name: ButtonSound) {
+    if (!this.mixer || !this.effects) return
+    const {ctx,effects} = this.mixer
+    const buffer = await this.buttons.get(name)
+    if (!buffer || !this.effects) return
+    const voice = ctx.createBufferSource()
+    voice.buffer = buffer
+    // The short click peaks at -14 dBFS, the start cue at -2.5 dBFS.
+    // Rein in the longer tail so it leaves space for the opening beat.
+    voice.connect(gain(effects.level, name==='click' ? 1.65 : .41))
+    play(effects,voice,ctx.currentTime)
+  }
+
   // Only a gesture can open the audio device. The playlist lives for
   // the entire session, independently of race and menu state.
   unlock() {
@@ -450,6 +474,7 @@ export class Sound {
         opening = new AudioContext()
         this.mixer = makeMixer(opening, this.effects, this.music)
         this.score = new Music(this.mixer)
+        this.loadButtons(opening)
       }
       if (this.mixer.ctx.state !== 'running') void this.mixer.ctx.resume().catch(() => {})
       this.sync()
@@ -536,12 +561,9 @@ export class Sound {
     const time = ctx.currentTime
     // UI and result tones can ring over a scene cut. Other cues fade on pause.
     if (name === 'finish') this.result ??= bus(this.mixer.effects.level)
-    const effects = name === 'click' ? this.mixer.effects : name === 'finish' ? this.result : this.motion?.bus
+    const effects = name === 'finish' ? this.result : this.motion?.bus
     if (!effects) return
-    if (name === 'click') {
-      strike(effects, bank.rim, time, 0.115, 1.22, 0.09)
-      strike(effects, bank.felt, time, 0.086, 2.2, 0.1)
-    } else if (name === 'land') {
+    if (name === 'land') {
       strike(effects, bank.kick, time, 0.12, 1.26, 0.19)
       sweep(effects, bank.air, time, 1270, 340, 0.14, 0.27, 0.012)
     } else if (name === 'jump') {
