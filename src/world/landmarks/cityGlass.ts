@@ -69,6 +69,13 @@ function curtainWall() {
         vec3 lamp=mix(vTint,vec3(1.,.52,.25),.65*step(.91,room));
         float power=mix(.11,.84,floorLight)*(.66+.34*bank)*(1.-blind*.63);
         vec3 glass=paneTint+lamp*lit*power;
+        // Adjacent panes reflect the same skyline at slightly different angles.
+        float skyline=fract((vPosition.x+vPosition.z)*.037+.014*room);
+        float roof=.23+.51*randomCell(vec2(floor(skyline*9.),vPane.z));
+        float reflected=smoothstep(roof-.018,roof+.018,vUV.y);
+        glass+=mix(vec3(.009,.011,.042),vTint*.15,reflected)*(1.-lit)*(.32+.68*ref);
+        float transom=1.-smoothstep(.012,.025+aa.y,abs(fract(st.y)-.68));
+        glass*=1.-transom*.37*(1.-blur);
         vec3 built=mix(wall,glass,windowMask)+lit*lamp*.024;
         built*=1.-foot*.41;
         built+=fin*(wall*.5+vec3(.006));

@@ -159,6 +159,11 @@ function spire(b: Landscape,p: P,r: number,h: number,roof: number, ornate = fals
     b.tri(win(-1,top),win(1,top),win(0,top+r*.28),night)
     b.glow.quad(win(-.38,base,.012),win(.38,base,.012),win(.38,top,.012),win(-.38,top,.012),glass)
     if (ornate) {
+      // Gilt tracery surrounds each lancet on the larger palace towers.
+      for(const dir of [-1,1]) {
+        b.pole(win(dir,top,.02),win(0,top+r*.28,.02),r*.025,gold)
+        b.pole(win(dir,base,.02),win(dir,top,.02),r*.022,marble)
+      }
       const q = radial(p,r*1.07,0,a-Math.PI/sides)
       b.cone(q,r*.103,h,r*.07,marble,5,0,0,false)
       b.cone(up(q,h),r*.115,r*.61,0,gold,5)

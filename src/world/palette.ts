@@ -17,8 +17,8 @@ export type Palette = {
 // Each region has its own atmospheric and material colours. These are sRGB swatches.
 const palettes: Record<Theme, Palette> = {
   venice: {
-    zenith: 0x318acc, horizon: 0xffd69f, haze: 0xffdec0, light: 0xffdfad,
-    deep: 0x006780, shoal: 0x48dfc3, accent: 0x0d6083, pad: 0xff6026,
+    zenith: 0x318acc, horizon: 0xffd69f, haze: 0xffddbe, light: 0xffebcc,
+    deep: 0x006780, shoal: 0x48dfc3, accent: 0x079d97, pad: 0xff592c,
     dark:false, elevation:.25, azimuth:-.13,
   },
   cloud: {

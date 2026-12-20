@@ -17,6 +17,11 @@ function cherry(b: Landscape, p: P, k: number) {
     b.pole(branch, tip, k * 0.39, umber, 0.32)
     b.rock(tip, k * 3.3, k * 2.38, k * 3.33, b.pick(petals))
     b.rock(radial(tip, k * 1.84, k * 0.95, a), k * 2.54, k * 1.92, k * 2.55, b.pick(petals))
+    // Small sunlit sprays break up the crown of the cherry tree.
+    for(let j=0;j<2;j++) {
+      const spray=radial(tip,2.32*k,(1.05+.43*Math.cos(i+j))*k,a+j*1.95)
+      b.rock(spray,k*.96,k*.62,k*.91,petals[(i+j)%3])
+    }
     if (k > 1.46) {
       for (let j = 0; j < 5; j++) {
         const bud = radial(tip, 2.95 * k, k * b.rand(-0.2, 1.26), a + j)

@@ -77,6 +77,13 @@ function lighthouse(b: Landscape, p: P, k: number) {
   b.box(pos(0, 1.4, 5.2), 3.8 * k, 4.5 * k, 2.15 * k, white)
   b.box(pos(0, 1.4, 6.31), 2 * k, 3.55 * k, 0.16 * k, iron)
   b.box(pos(0, 5.9, 5.4), 4.2 * k, 0.48 * k, 2.55 * k, red)
+  // Brace the lantern gallery with cast-iron brackets above the masonry.
+  for(let i=0;i<12;i++) {
+    const a=TAU*i/12
+    b.pole(radial(p,3.65*k,25.25*k,a),radial(p,4.78*k,28.5*k,a),.19*k,iron)
+    b.pole(radial(p,4.69*k,29.67*k,a),radial(p,4.69*k,29.67*k,a+TAU/12),.076*k,iron)
+  }
+  for(const x of [-1,1]) b.glow.box(pos(x*1.43,4.14,6.47),.38*k,.69*k,.29*k,0xffcb70)
   drum(27, 1.4, 3.5, 4.8, white)
   drum(28.4, 0.56, 4.9, 4.9, iron)
   drum(28.96, 1.8, 3.12, 3.12, red)
@@ -94,6 +101,7 @@ function lighthouse(b: Landscape, p: P, k: number) {
   }
   drum(34.85, 0.5, 3.49, 3.49, iron)
   drum(35.35, 2.55, 3.55, 0.55, red)
+  b.tri(pos(0,40.31,0),pos(-4,39.82,.38),pos(0,38.44,0),red)
   drum(37.9, 2.6, 0.18, 0.12, iron)
   b.rock(pos(0, 40.5, 0), 0.37 * k, 0.43 * k, 0.37 * k, 0xffc742)
 }

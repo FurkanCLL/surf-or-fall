@@ -11,7 +11,7 @@ import { bridges } from '../game/venice'
 // so a seam remains thin instead of shimmering as it recedes into the distance.
 const deckFragment = `
   uniform vec3 accent, boost, fogColor, sunlight;
-  uniform float fogDensity, night, finish;
+  uniform float fogDensity, night, finish, canal;
   varying vec2 lane;
   varying vec4 lip;
   varying vec4 pad;
@@ -40,6 +40,11 @@ const deckFragment = `
     float shine=pow(max(0.,dot(reflect(normalize(ray),normal),light)),28.);
     vec3 shade=mix(vec3(.42,.56,.71),vec3(.97,.95,.90),brightness)*.93;
     shade=mix(shade,shade*vec3(.17,.22,.46)+accent*.034,night);
+    // Venice picks up warm Istrian stone and reflected lagoon light.
+    if(canal>0.) {
+      shade=mix(vec3(.64,.83,.83),vec3(1.,.884,.68),.38+.54*brightness);
+      shade+=vec3(.025,.081,.072)*cos(u*5.+s*.047);
+    }
     float tileS=tiles(s,7.);
     float tileU=tiles(u,.333333)*12.;
     float fleck=grain(floor(vec2(u*800.,s*64.)));
@@ -63,6 +68,13 @@ const deckFragment = `
     float dash=mod(s+abs(edge-.106)*19.+5.,20.)-5.;
     float arrows=max(band(dash-1.,.32),max(band(dash-2.45,.32),band(dash-3.9,.32)));
     paint=mix(paint,vec3(1.),arrows*band(edge-.106,.03)*.96);
+    if(canal>0.) {
+      // A brass fillet and small inset lozenges frame the glazed green rail.
+      vec3 brass=vec3(1.,.57,.14);
+      float diamond=abs(edge-.168)*19.+tiles(s,3.8)*.72;
+      paint=mix(paint,brass,max(band(edge-.026,.017),band(diamond-.26,.065)));
+      paint+=vec3(.09,.19,.15)*shine;
+    }
     paint+=night*.20*accent*exp(-abs(edge-.13)*18.);
     // Launch lips are marked with crosswise hazard stripes.
     // Two broad golden stripes identify transfers that need a second jump.
@@ -109,7 +121,7 @@ function deckMaterial(palette: Palette, fog: FogExp2, course: Course) {
       accent: { value: new Color(palette.accent) }, boost: { value: new Color(palette.pad) },
       fogColor: { value: fog.color }, fogDensity: { value: fog.density },
       night: { value: +palette.dark }, sunlight: { value: new Color(palette.light) },
-      finish: { value: course.length },
+      finish: { value: course.length }, canal: { value: +(course.theme==='venice') },
     },
     vertexShader: `
       attribute vec4 ends;
@@ -132,8 +144,8 @@ function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, 
   const pos: number[] = [], uv: number[] = [], pads: number[] = [], ends: number[] = [], faces: number[] = []
   const hull: number[] = [], colors: number[] = [], triangles: number[] = []
   const stripe = new Color(style.accent)
-  const rail = new Color(0x263954)
-  const rib = new Color(0x546176)
+  const rail = new Color(course.theme==='venice' ? 0x16645d : 0x263954)
+  const rib = new Color(course.theme==='venice' ? 0xb77a43 : 0x546176)
   const white = new Color(0xfffaf1)
   const steps = Math.ceil((end-start)/1.4)
   const divisions = course.theme==='venice' ? 20 : 10
@@ -242,7 +254,7 @@ function takeoffSigns(course: Course) {
 }
 
 // A broad arch clears the highest jump even on the uphill side.
-function gate(f: Frame, label: string, style: Palette, last: boolean) {
+function gate(course: Course, f: Frame, label: string, style: Palette, last: boolean) {
   const group = new Group()
   group.position.set(f.x,f.y,f.z)
   group.rotation.y = -f.heading
@@ -255,7 +267,7 @@ function gate(f: Frame, label: string, style: Palette, last: boolean) {
     new Vector3(spread-4,top-1,0), new Vector3(spread,top-6,0),
     new Vector3(spread,f.width*f.bank-1,0),
   ])
-  const dark = new MeshLambertMaterial({ color:0x233349 })
+  const dark = new MeshLambertMaterial({ color:course.theme==='venice' ? 0x925332 : 0x233349 })
   const colour = new MeshBasicMaterial({ color:last ? 0xfafff7 : style.accent })
   const pipe = new Mesh(new TubeGeometry(arch,48,.65,8),dark)
   const rim = new Mesh(new TubeGeometry(arch,48,.26,6),colour)
@@ -299,7 +311,7 @@ export function makeTrack(course: Course, style: Palette, fog: FogExp2) {
   }
   track.add(ramp(course,start,course.length+55,deck,trim,style))
   if (course.gaps.some(gap=>gap.double)) track.add(takeoffSigns(course))
-  course.checkpoints.forEach(s => track.add(gate(course.frame(s),'',style,false)))
-  track.add(gate(course.frame(course.length),'FINISH',style,true))
+  course.checkpoints.forEach(s => track.add(gate(course,course.frame(s),'',style,false)))
+  track.add(gate(course,course.frame(course.length),'FINISH',style,true))
   return track
 }

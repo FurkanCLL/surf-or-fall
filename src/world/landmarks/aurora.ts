@@ -42,6 +42,17 @@ function lab(b: Landscape, p: P, k: number) {
   for (let j = -2; j <= 2; j++) {
     b.glow.box(pos(j * 2.68, 4.83, 0), k * 1.9, k * 1.79, k * 7.53, 0xffd473)
   }
+  // A steel catwalk wraps both lit sides of the polar station.
+  for(const dir of [-1,1]) {
+    const z=dir*4.6
+    b.box(pos(0,3.62,z),16*k,.33*k,2.3*k,steel)
+    b.pole(pos(-8,5,z*1.19),pos(8,5,z*1.19),k*.095,white)
+    for(let x=-8;x<=8;x+=2) {
+      b.pole(pos(x,3.72,z*1.19),pos(x,5,z*1.19),k*.105,steel)
+      b.pole(pos(x,3.67,z),pos(x*.75,.7,z*.54),k*.13,steel)
+    }
+    for(let j=-2;j<=2;j++) b.box(pos(j*2.68,4.8,dir*3.79),k*.14,1.9*k,.12*k,steel)
+  }
   const mast = pos(-5, 8, 0)
   b.pole(mast, pos(-5, 19, 0), 0.34 * k, steel)
   b.glow.box(pos(-5, 19, 0), k * 0.85, k, k * 0.85, 0xff3f60)

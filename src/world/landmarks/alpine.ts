@@ -7,9 +7,14 @@ function pine(b: Landscape, p: P, h: number, heavy: boolean) {
   for (let i = 0; i < 3; i++) {
     const base = add(p, 0, (0.17 + i * 0.21) * h, 0)
     const radius = h * (0.21 - 0.04 * i), height = h * (0.48 - 0.03 * i)
-    b.cone(base, radius, height, 0, shade, 7)
+    // Each whorl has drooping boughs, offset from the ones below.
+    const tip = add(base, .04*radius, height, 0)
+    const bough = (n:number) => radial(base,radius*(n%2 ? .69 : 1),
+      (n%2 ? .14 : -.055)*height, i*.7+n*TAU/14)
+    for(let n=0;n<14;n++) b.tri(bough(n),bough(n+1),tip,shade,n%2 ? .54 : .8,.73,1.26)
     if (heavy || i === 2) {
-      b.cone(add(base, 0, height * 0.24, 0), radius * 0.82, height * 0.84, 0, 0xf3faff, 7)
+      const drift=(n:number)=>add(bough(n),0,height*(.20+.065*Math.sin(n*4+i)),0)
+      for(let n=0;n<14;n++) b.tri(drift(n),drift(n+1),add(tip,0,.08*height,0),0xe6f4ff,.75,.91,1.28)
     }
   }
 }
@@ -25,6 +30,18 @@ function chalet(b: Landscape, p: P, size: number) {
       b.glow.box(at(x, 1.65, z), size * 1.65, size * 1.47, size * 0.15, 0xffc763)
       b.box(at(x, 1.65, z), size * 0.11, size * 1.5, size * 0.23, 0x543529)
     }
+    // Crossed timbers, shutters and a sheltered porch.
+    for(const dir of [-1,1]) {
+      b.pole(at(0,6.96,z*1.04),at(dir*4.9,4,z*1.04),.2*size,0x522722)
+      b.box(at(dir*4.81,.5,z),.34*size,3.8*size,.44*size,0x542a27)
+    }
+    for(const x of [-3,0,3]) {
+      b.box(at(x,2.4,z),1.74*size,.12*size,.33*size,0x542a27)
+      for(const dir of [-1,1]) b.box(at(x+dir*1.07,1.54,z),.37*size,1.64*size,.32*size,0x226262)
+    }
+    b.box(at(0,1.25,z*1.1),9*size,.32*size,1.46*size,0x5c3025)
+    b.pole(at(-4.4,2.46,z*1.29),at(4.4,2.46,z*1.29),size*.11,0xf5faff)
+    for(let x=-4;x<=4;x++) b.pole(at(x,1.35,z*1.29),at(x,2.44,z*1.29),size*.085,0x613629)
     const x = sign * 6
     b.quad(at(x, 4, 4.7), at(x, 4, -4.7), at(0, 7.35, -4.7), at(0, 7.35, 4.7), 0xffffff)
     b.quad(at(x, 4, 4.7), at(x, 4, -4.7), at(x, 3.45, -4.7), at(x, 3.45, 4.7), 0x66332a)

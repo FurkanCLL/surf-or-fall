@@ -32,6 +32,9 @@ function mesa(b: Landscape, p: P, r: number, h: number) {
     [1, -3, 0, 0.64], [0.86, 2, 0xf0ac60, 1],
     [0.83, h * 0.21, 0xe69252, 0.78], [ledge + 0.1, h * 0.42, 0xb54a30, 0.9],
     [ledge, h * 0.53, 0xb95b36, 0.94], [ledge, h * 0.61, 0xec9356, 0.93],
+    // Thin seams and deeper overhangs break up the vertical sandstone.
+    [ledge - 0.02,h*.72,0xc55833,.74], [ledge+.01,h*.735,0xffac5d,1.07],
+    [ledge - 0.04,h*.815,0xab482a,.72], [ledge-.038,h*.83,0x823329,.87],
     [ledge - 0.02, h * 0.91, 0xbc502c, 0.57], [ledge + 0.01, h * 0.95, 0x9c3d30, 0.81],
     [ledge, h, 0xf99850, 1.13],
   ], 13)

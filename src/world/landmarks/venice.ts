@@ -1,10 +1,10 @@
 import { add, radial, TAU, type P, type Landscape } from './kit'
+import { Palazzi } from './palazzi'
 import { flock } from './island'
 import { bridges } from '../../game/venice'
 
 const stone = 0xffe6be, alabaster = 0xfff3d9, brick = 0xb54d35, slate = 0x304352
 const copper = 0x418c87, gold = 0xffbb39, oak = 0x6a392c, shade = 0x3e3139
-const plaster = [0xffaf79,0xdb7863,0xffd18c,0xe68c67,0xffe7be,0xc45a43,0xf6b6a2,0xf9cd70]
 const tiles = [0xda5e36,0xc34223,0xaa432d,0xc46249]
 const fabric = [0xc72d30,0x08767a,0xe6732f,0x26718a,0x9b344e]
 
@@ -56,72 +56,47 @@ function balcony(b:Landscape,at:At,x:number,y:number,w:number,flowers:boolean) {
   block(b,at,x,y-.3,.68,w,.38,1.52,stone)
   const a=at(x-w/2,y+1.23,1.38), c=at(x+w/2,y+1.23,1.38)
   b.pole(a,c,.105,slate)
-  for(let i=0;i<=w;i+=.62) b.pole(at(x-w/2+i,y,1.38),at(x-w/2+i,y+1.19,1.38),.068,slate)
+  // Flat ironwork reads cleanly against plaster, even on distant balconies.
+  for(let i=0;i<=w;i+=.62) panel(b,at,x-w/2+i,y,1.38,.13,1.2,slate)
   if (flowers) {
     block(b,at,x,y+.8,1.59,w*.68,.48,.54,brick)
     const petal=b.pick([0xee3563,0xf13b21,0xf6e6f4])
     for(let i=-1;i<=1;i++) {
-      const p=at(x+i*.71,y+1.35,1.6)
+      const p=at(x+i*w*.21,y+1.35,1.6)
       b.rock(p,.68,.39,.39,0x4c8638)
       for(let j=0;j<3;j++) b.glow.rock(add(p,b.rand(-.43,.43),.12,.34),.18,.19,.15,petal)
     }
   }
 }
 
-function house(b:Landscape,at:At,w:number,floors:number,style:number,tint:number,detail:boolean) {
-  const h=5+floors*5.2, depth=14
-  const roof=b.pick(tiles), shutters=b.pick([0x18594e,0x23666a,0x644338,0x385d54])
-  block(b,at,0,0,-depth/2,w,h,depth,tint)
-  block(b,at,0,0,-6.8,w+.15,2.1,14.4,0x877566)
-  for(const y of [5,h-.72,h]) block(b,at,0,y,-6.9,w+.46,.43,14.74,stone)
-  // Hipped tiled roofs with a ridge, occasional dormers, chimneys and aerials.
-  const eave=(i:number,j:number)=>at(i*(w/2+.63),h+.45,j*7.7-7)
-  const peak=(i:number)=>at(i*w*.29,h+3.46,-7)
-  for (const dir of [-1,1]) {
-    b.quad(eave(-1,dir),eave(1,dir),peak(1),peak(-1),roof, .8,1.2)
-    b.tri(eave(dir,-1),eave(dir,1),peak(dir),roof)
-    const stack=at(b.rand(.08,.38)*w*dir,h+1,b.rand(-10,-4))
-    b.cone(stack,.67,3.8,.51,brick,5)
-    b.cone(add(stack,0,3.8,0),.55,.93,.91,stone,6)
-    b.cone(add(stack,0,4.7,0),.92,.17,.92,roof,6)
-  }
-  b.pole(peak(-1),peak(1),.23,roof)
-  if(style===3) {
-    block(b,at,0,h+1,-6,5.6,3.4,4,tint)
-    block(b,at,0,h+4.4,-6,6,.47,4.4,roof)
-    panel(b,at,0,h+2,-3.96,2,1.97,shade)
-  }
-  const bays=Math.max(2,Math.floor(w/4.15))
-  const step=w/bays
-  for(let i=0;i<bays;i++) {
-    const x=(i+.5)*step-w/2
-    if(detail) windowArch(b,at,x,1.35,.13,1.39,3.4,false,shade)
-    else panel(b,at,x,1.15,.2,2.8,3.5,shade)
-    for (let level=0;level<floors;level++) {
-      const y=6+level*5.2
-      const glass=b.pick([0x243b45,0x2a4d5e,0x83594b,0x253444,0x483a42])
-      if (detail && (style===0 || style===2 && level===0)) {
-        windowArch(b,at,x,y,.08,1.02,3.55,style===0,glass)
-      } else {
-        panel(b,at,x,y-.15,.08,2.34,3.39,stone)
-        panel(b,at,x,y,.15,1.92,2.96,glass)
-        panel(b,at,x,y,.19,.13,3,stone)
-        if (style!==1 || level%2===0) {
-          for (const sign of [-1,1]) panel(b,at,x+sign*1.52,y,.21,.94,3.12,shutters)
-        }
-      }
-      panel(b,at,x,y-.22,.26,2.68,.22,alabaster)
-    }
-    if (detail && i===1 && style!==1) balcony(b,at,x,6,4,style===2)
-  }
-  // Side elevations stay visible on the outside of tight bends.
+function house(b:Landscape,city:Palazzi,at:At,w:number,floors:number,style:number,tint:number,detail:boolean) {
+  const h=5+floors*5.2
+  const roof=b.pick(tiles)
+  city.building(at,w,14,h+.45,tint,3.01)
+  block(b,at,0,0,-7,w+.18,1.35,14.4,0x897460)
+  // Projecting cornices, flues and balconies cast real shadows onto the plaster.
+  for(const y of [h*.21,h-.64,h]) block(b,at,0,y,-7,w+.56,.38,14.82,stone)
   for(const dir of [-1,1]) {
-    for(let level=0;level<floors;level++) for(const z of [-3,-7,-11]) {
-      const ax=dir*(w/2+.06), y=level*5.2+6
-      b.quad(at(ax,y,z-1),at(ax,y,z+1),at(ax,y+3,z+1),at(ax,y+3,z-1),shutters)
+    const stack=at(b.rand(.12,.34)*w*dir,h+1,b.rand(-10,-4))
+    b.cone(stack,.73,3.8,.58,brick,4,0,0,false)
+    b.cone(add(stack,0,3.8,0),.58,.93,.96,stone,4,0,0,false)
+    b.cone(add(stack,0,4.7,0),.96,.21,.96,roof,4)
+  }
+  b.pole(at(-w*.29,h+3.46,-7),at(w*.29,h+3.46,-7),.23,roof)
+  if(detail) {
+    const row=(h+.45)*.215
+    if(style===0 || style===2) balcony(b,at,0,row,w*.72,true)
+    if(style===1 || style===3) canopy(b,at,0,row-.2,Math.floor(w*.88),b.pick(fabric))
+    for(const dir of [-1,1]) {
+      const px=dir*w*.235
+      balcony(b,at,px,h*.41,w*.26,style!==0)
+      // Corbels tuck under the limestone ledge.
+      for(const offset of [-1,1]) {
+        const x=px+offset*w*.095
+        b.pole(at(x,h*.41-1.42,.07),at(x,h*.41-.23,1.27),.25,stone)
+      }
     }
   }
-  if(detail && (style===1||style===3)) canopy(b,at,0,4.96,Math.floor(w*.88),b.pick(fabric))
   // Rooftop terraces and pergolas break up the roofline as the course climbs.
   if (style===2 && h>20) {
     block(b,at,0,h+3,-6,9,.55,6,oak)
@@ -135,7 +110,7 @@ function house(b:Landscape,at:At,w:number,floors:number,style:number,tint:number
       b.rock(at(x,h+7.3,-4.8),1.4,.74,2.4,i%2?0x487847:0x88aa52)
     }
   }
-  if(detail && style===0) balcony(b,at,0,11.1,w*.79,false)
+  if(detail && style===0) balcony(b,at,0,h*.60,w*.6,false)
 }
 
 // A gold weather vane caps the belfry. The openings are separate arches on
@@ -265,7 +240,7 @@ function mooring(b:Landscape,p:P,paint:number) {
   b.cone(add(p,0,6,0),.65,.85,0,gold,7)
 }
 
-function waterfront(b:Landscape,s:number,side:number,detail:boolean) {
+function waterfront(b:Landscape,city:Palazzi,s:number,side:number,detail:boolean) {
   const f=b.course.frame(s)
   const offset=f.width+b.rand(12.3,14.4)
   const onCanal=(distance:number,height:number)=>[
@@ -278,7 +253,7 @@ function waterfront(b:Landscape,s:number,side:number,detail:boolean) {
   block(b,at,0,-1,-11,25,2.4,32,0xc9a180)
   block(b,at,0,1.25,-11,25.25,.42,32.33,stone)
   const style=Math.floor(b.rand(0,4))
-  house(b,at,b.rand(17.8,23),Math.floor(b.rand(3,6)),style,b.pick(plaster),detail)
+  house(b,city,at,b.rand(18,22),Math.floor(b.rand(3,6)),style,style+4*Math.floor(b.rand(0,3)),detail)
   if (detail) {
     const pole=at(-6,1.6,4)
     b.pole(pole,add(pole,0,5,0),.16,slate)
@@ -292,7 +267,7 @@ function waterfront(b:Landscape,s:number,side:number,detail:boolean) {
     if (style===3) {
       const tree=at(8,1.65,2.9)
       b.cone(tree,.42,4,.37,oak)
-      b.rock(add(tree,0,7,0),2.1,6.8,2.2,0x317354)
+      cypress(b,tree,.82)
     }
   }
 }
@@ -338,7 +313,49 @@ function festival(b:Landscape,s:number) {
   }
 }
 
+// The outer districts follow the length of the lagoon. Rows step back
+// independently of the bend, leaving narrow canals between blocks.
+function districts(b:Landscape,city:Palazzi) {
+  const regattas=[b.course.frame(1120),b.course.frame(1620)]
+  for(let row=0,d=-140;d<b.end+410;d+=28,row++) {
+    for(const side of [-1,1]) {
+      const [edge]=b.shore(side,d,22,18)
+      const outside=d>b.end+75 || d< -42
+      const centre=d<0 ? 0 : b.course.frame(b.course.length).x
+      const origin=outside?centre:edge
+      for(let j=0;j<11;j++) {
+        const x=origin+side*(j*29+(outside?15:4)+b.rand(-2,2))
+        // Preserve the basilica square and the regatta's approach to the quay.
+        if(d>0 && d<163 && x>0 && x<165)continue
+        if(d<80 && x<0 && x> -70)continue
+        // The small regatta needs a clear boat basin in front of the houses.
+        if(j===0 && Math.abs(regattas[side===1?0:1].z+d)<125)continue
+        const w=b.rand(21,27), depth=b.rand(20,27)
+        const h=b.rand(15,32)+(j>3 ? b.rand(0,11) : 0)
+        const pos:P=[x,0,-d+depth/2]
+        const at=basis(pos,b.rand(-.06,.06))
+        city.building(at,w,depth,h,Math.floor(b.rand(0,12)),b.rand(3,6))
+        if(j<3) {
+          // A continuous foundation reads as an island from high crossings.
+          b.box([x,-1,-d],29.5,2.4,27.8,0xceaa84)
+          if(b.rand()<.42) b.box(at(w*.23,h+2,-depth*.4),2,b.rand(4,8),2,brick)
+        }
+        if(j>2 && b.rand()<.012) {
+          const foot=at(0,h,-depth*.5)
+          const rise=b.rand(14,32)
+          b.box(foot,7,rise,7,brick)
+          b.box(add(foot,0,rise,0),8,5,8,stone)
+          b.cone(add(foot,0,rise+5,0),6,13,.4,copper,4)
+        }
+      }
+    }
+    if(row%12===11)city.flush(b)
+  }
+  city.flush(b)
+}
+
 export function venice(b:Landscape) {
+  const city = new Palazzi()
   // Start in the lagoon with a clear view of the belfry and basilica.
   const quay:P=[79,0,-106]
   b.box(quay,64,2,70,stone)
@@ -351,9 +368,9 @@ export function venice(b:Landscape) {
   sailboat(b,[145,0,-68],-.62,1.12,0xcf4923)
   sailboat(b,[151,0,-51],-.64,.72,0x028b9b)
   arcade(b,[84,0,-76],0,6)
-  house(b,basis([-39,0,-52],-.62),24,5,2,0xf3a07e,true)
-  house(b,basis([-22,0,-68],-.62),22,4,0,0xfadeaf,true)
-  house(b,basis([-7,0,-86],-.62),22,4,1,0xd67253,true)
+  house(b,city,basis([-39,0,-52],-.62),24,5,2,6,true)
+  house(b,city,basis([-22,0,-68],-.62),22,4,0,1,true)
+  house(b,city,basis([-7,0,-86],-.62),22,4,1,3,true)
   gondola(b,[-1,0,-56],-.86,0xee4230)
   gondola(b,[8,0,-75],-.88,0x12837f)
   for(let i=0;i<6;i++) mooring(b,[-24+i*3.4,0,-42-i*4],brick)
@@ -364,7 +381,7 @@ export function venice(b:Landscape) {
   for(const crossing of bridges) bridge(b,crossing.s,crossing.covered)
   for(const s of [265,292,780,844,1875,1918,1969]) festival(b,s)
   for (const s of [2575,2601,2654,2677]) laundry(b,s)
-  for (const [s,side,kind] of [[443,-1,0],[618,1,1],[968,-1,2],[1194,1,0],[1437,-1,1],[1667,-1,2],
+  for (const [s,side,kind] of [[443,-1,0],[618,1,1],[968,-1,2],[1194,1,0],[1437,-1,1],[1705,1,2],
       [1810,1,0],[1960,-1,1],[2110,1,2],[2294,-1,0],[2494,1,1],[2731,1,2],[2890,-1,0]]) {
     const f=b.course.frame(s)
     const p=b.shore(side,-f.z,kind===1?36:20,6)
@@ -378,7 +395,7 @@ export function venice(b:Landscape) {
   // Sail past the old customs house, then the gardens and shipyards.
   for (const [s,side,scale,colour] of [[1060,1,1,brick],[1125,1,1.2,0xdb7430],
        [1160,1,.8,0x148b87],[1510,-1,1.4,0xda4531],[1580,-1,1.7,0xda9a30],
-       [1620,-1,.87,0x008997],[1700,-1,1.32,0xd97242],[2250,1,1.32,0x086c81]]) {
+       [1640,-1,.87,0x008997],[1695,-1,1.02,0xd97242],[2250,1,1.32,0x086c81]]) {
     const f=b.course.frame(s)
     sailboat(b,b.shore(side,-f.z,19*scale),.4*side,scale,colour)
   }
@@ -392,32 +409,18 @@ export function venice(b:Landscape) {
       const f=b.course.frame(s)
       const canal = f.y<21
       const open = (s>1030 && s<1190) || (s>1510 && s<1735) || (s>2180 && s<2330)
-      if(!bridges.some(t=>Math.abs(t.s-s)<13) && (!open || side===(s<1600?-1:1))) {
-        waterfront(b,s,side,canal || i%3===0)
+      if(!bridges.some(t=>Math.abs(t.s-s)<13) && (!open || side===(s>1500 && s<1750 ? 1 : -1))) {
+        waterfront(b,city,s,side,canal || i%3===0)
       }
-      if(i%3===0) {
-        const rear=b.shore(side,-f.z,23,b.rand(29,55))
-        for(let j=0;j<3;j++) {
-          const p=add(rear,b.rand(-12,12),0,(j-1)*21)
-          const h=b.rand(15,35)
-          b.box(p,22,h,21,b.pick(plaster))
-          b.cone(add(p,0,h,0),16,4.5,2,b.pick(tiles),4)
-          for(let level=5;level<h-2;level+=5) for(const x of [-7,-2.3,2.3,7]) {
-            const pos=add(p,-side*11.06,level,x)
-            b.quad(add(pos,0,0,-1),add(pos,0,0,1),add(pos,0,2.9,1),add(pos,0,2.9,-1),slate)
-            const front=add(p,x,level,10.57)
-            b.quad(add(front,-1,0,0),add(front,1,0,0),add(front,1,2.9,0),add(front,-1,2.9,0),slate)
-          }
-          if (j===0) b.cone(add(p,0,h,0),2,b.rand(5,18),1.6,stone,7)
-        }
-      }
-      if (open && i%4===1) {
+      if (open && i%4===1 && side===1 && s>2250 && s<2330) {
         const boat=b.shore(side,-f.z,9)
         gondola(b,boat,b.rand(-1,1),b.pick(fabric))
       }
     }
     if (i%8===7) b.section()
+    if (i%24===23) city.flush(b)
   }
+  districts(b,city)
   const end=b.course.frame(b.course.length+115)
   const piazza:P=[end.x,0,end.z]
   b.box(piazza,143,2,87,stone)
@@ -448,12 +451,21 @@ function sailboat(b:Landscape,p:P,yaw:number,k:number,cloth:number) {
   b.tri(at(4,28,0),at(4,5,0),at(13,5,0),alabaster)
 }
 
+// Layered sprays break the cypress silhouette at the edges of a square.
+function cypress(b:Landscape,p:P,k:number) {
+  for(let i=0;i<5;i++) {
+    const spread=(3-i*.43)*k
+    b.rock(add(p,Math.sin(i)*.47,(4+i*2.35)*k,Math.cos(i)*.42),spread,4*k,spread,
+      [0x143e36,0x1d5640,0x2a6950,0x438058,0x73a154][i])
+  }
+}
+
 function garden(b:Landscape,p:P) {
   b.box(p,20,2,38,stone)
   for(let i=0;i<7;i++) {
     const a=add(p,Math.sin(i*4)*4,1,i*5-15)
     b.cone(a,.64,5,.46,oak,6)
-    b.rock(add(a,0,9,0),2.6,7+2*Math.cos(i),2.5,i%2?0x376c52:0x255447)
+    cypress(b,a,1+.17*Math.cos(i))
   }
 }
 

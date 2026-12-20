@@ -197,6 +197,11 @@ function house(b: Landscape, glow: Glimmers, p: P, r: number) {
     b.pole(at(0,.35),at(0,.98),.021*r,bark)
     b.pole(at(-.16,.71),at(.16,.71),.022*r,bark)
     b.pole(at(-.288,.12),at(-.31,1.22),.082*r,bark)
+    // Copper railings catch the warm light below the tree houses.
+    const rail=(j:number,y:number)=>radial(p,1.32*r,y*r,j*TAU/10)
+    b.pole(rail(i,.39),rail(i+1,.39),r*.026,brass)
+    b.pole(rail(i,.09),rail(i,.41),r*.032,bark)
+    if(i%2===0)b.glow.rock(rail(i,.45),r*.053,r*.076,r*.053,gold)
     glow.light(at(0,.65),.98*r,gold)
   }
   b.cone(pos(1.09),1.3*r,r*.12,r*1.34,bark,12)

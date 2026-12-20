@@ -93,7 +93,7 @@ export class View {
     this.course = course
     const style = paletteFor(course)
     this.scene.background = new Color(style.haze)
-    const density = course.theme==='city' ? .0028 : course.theme==='cloud' ? .0026 : style.dark ? .0038 : .0034
+    const density = course.theme==='venice' ? .00455 : course.theme==='city' ? .0028 : course.theme==='cloud' ? .0026 : style.dark ? .0038 : .0034
     this.scene.fog = new FogExp2(style.haze,density)
     this.air = makeAtmosphere(course,style)
     this.weather = makeMotion(course)
