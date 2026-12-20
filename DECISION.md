@@ -81,3 +81,19 @@ Keep course IDs stable through display changes. Sort the default list by difficu
 Venice uses a curved cross section with a low centre and two rising walls. The same surface profile drives the mesh, camera, rider and pilot. Keep the route deterministic, including the bridge spans and shade. Raising the speed limit from 59 to 63 m/s leaves the distance-based double jumps intact.
 
 Use 88° for coarse pointers and 78° elsewhere. Migrate the former default on touch devices and keep distinct saved angles. Animate the menu preview at about 15 fps at most, or 10 on Low. Stop it behind dialogs and hidden tabs. Respect the player's motion setting and the system preference.
+
+## 017 · Sound and menu actions
+
+Use the supplied stereo WAVs on the effects bus. Reserve the launch cue for activating Surf or Watch, including their keyboard shortcut. Skip, restart and automatic transitions must never start it. Listen on the actual button or input to avoid double feedback from labels. Keep desktop shortcuts accessible when the Space badge is hidden.
+
+The mobile header gives its space to the title. Keep touch instructions and mute in Settings. List the nine edited recordings by title, with source links and attribution independent of the current map.
+
+## 018 · Architecture at two distances
+
+Use one seeded texture atlas for Venetian facades and tile roofs. Place solid railings, canopies, chimneys and corbels on the near houses. Use simpler hipped roofs and textured walls for receding neighbourhoods. Split the meshes along the route for frustum culling. Keep the 320,000 triangle and 55 batch limits. Test the same geometry in Node without constructing a canvas.
+
+## 019 · Hosting, credits and ownership
+
+Generate static policy pages from the same English articles used in Settings. These articles are available without WebGL. Use the owner's GitHub profile for contact. The community license permits private experimentation and gameplay coverage while reserving public redistribution. Third-party notices and music attribution remain independent.
+
+Use the original crest for the social card and installed app, and the wave for small tabs. `npm run artwork` renders these assets with Chrome. The hosted game uses the manifest, while the self-contained HTML omits links to install-only files. No service worker or analytics are installed.

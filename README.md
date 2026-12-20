@@ -1,26 +1,49 @@
+[![Surf or Fall above the Islands course](public/share.jpg)](https://surforfall.surf/)
+
 # Surf or Fall
 
-[Play Surf or Fall](https://surforfall.surf/)
+I wanted the feeling of surfing in Counter-Strike without spending hours learning how to stay on a ramp. Here the camera follows the bends. You choose your line, catch the boosts and time the jumps.
 
-I wanted the feeling of surfing in Counter-Strike without spending hours learning how to stay on a ramp.
+**[Play in your browser](https://surforfall.surf/)** · [Privacy](https://surforfall.surf/privacy-policy/) · [Terms](https://surforfall.surf/terms-of-use/)
 
-In **Play**, the camera takes the turns. Steer with **A** and **D**, dive with **W** and climb with **S**. Press **Space** at the striped edge. If you see two gold stripes, jump again near the top of your arc. A fall sends you back to the start.
+## Your first run
 
-On a phone, drag anywhere to steer and tap to jump.
+Start on **Islands**. Press Space just before the striped edge. Aim for the painted arrows to build speed. Later you'll see two gold stripes. Jump again near the top of your arc to clear the longer gap.
 
-In **View**, the game rides all 21 maps on a loop, from Islands to Venice. Only Play saves times.
+| Action | Keyboard | Phone |
+| --- | --- | --- |
+| Steer | A / D or ← / → | Drag sideways |
+| Dive or climb | W / S or ↑ / ↓ | Drag up or down |
+| Jump | Space | Tap |
+| Double jump | Space again in the air | Tap again in the air |
+| Pause | Esc or P | Pause button |
+| Restart | R | Pause → Restart |
 
-Pick **Random** in Maps to shuffle the routes. The music keeps playing between rides.
+**Play** saves your best times and a line you can race against. A fall starts a fresh attempt. Your records stay in this browser.
 
-## Run locally
+**View** lets the game take over. It rides all 21 maps without touching your scores. Pick **Random** in Maps to shuffle the route order in either mode.
 
-With Node.js 24 installed, run
+[![Mountains](public/maps/snowline.jpg)](https://surforfall.surf/)
+
+Try **Mountains** for an easy run through the pines. **Venice** is a longer challenge with five double jumps, rooftop crossings and a low line through four curved canals.
+
+![Venice](public/maps/venice.jpg)
+
+## Run it locally
+
+Use Node.js 24 and a browser with WebGL 2.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the link printed in the terminal. For an offline copy, run `npm run build` and open `Surf-or-Fall.html`.
+Open the URL printed in the terminal. To take the game offline, run `npm run build` and open `Surf-or-Fall.html`. The same command builds the website in `dist/`.
 
-Music by [Nihilore](https://www.nihilore.com/), adapted into loops under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Track credits](public/music/CREDITS.txt)
+For development, start with the [course guide](docs/COURSES.md) or the [design decisions](DECISION.md). Run `npm test` for the simulation and site checks. After building, `npm run test:browser` runs the [Chrome playtests](docs/VERIFICATION.md).
+
+## Music and reuse
+
+The soundtrack features nine recordings by [Nihilore](https://www.nihilore.com/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The game edits and blends them into a continuous mix. See the [track list and credits](public/music/CREDITS.txt).
+
+You’re welcome to study the source, make private changes and share gameplay. Please ask before publishing a copy of the game or reusing its assets. See the [community license](LICENSE) for details.

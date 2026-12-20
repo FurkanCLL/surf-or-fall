@@ -9,4 +9,6 @@
 - Work in small, ordered passes. Check each request on its own and then check how the changes work together. Record the results and any remaining gaps.
 - Follow the owner's art direction as it evolves. Keep the original logo and glossy ramp finish. Improve small details proactively, especially transitions between menus and play.
 - Keep the playlist independent of maps and retries. Music should sound deeper and quieter behind menus, pause and results, then open up smoothly on the course.
+- Review every environment from the highest jumps, down at ramp level and in portrait. Build a recognizable setting beyond the first row of scenery. Check silhouettes, material detail, local architecture and visible gaps or overlaps at speed. Avoid generic primitive shapes as finished assets.
+- Treat a change as a whole product update. Follow it through related UI, credits, help, legal pages, metadata, thumbnails, offline packaging, tests and docs. Keep a single source for repeated content when practical.
 - Before a handoff, run npm test and npm run build. Check the actual game in a browser after visual, control or camera changes. Report the scope of any unverified behavior.

@@ -24,6 +24,10 @@ Optional `channels` rows contain a start station, end station and rim height in 
 
 ## Scenery
 
+Review a course as a place. Capture the arrival, tightest turn, lowest stretch and highest jump. Check the sides of the frame for bare water behind city blocks, unfinished side walls and repeated silhouettes. Use rail colour and material details that belong to the setting. Preserve the visibility of the boost arrows and gold double-jump markings.
+
+Venice uses a shared facade atlas in `src/world/landmarks/palazzi.ts`. Reserve geometry for silhouettes and objects that need to cast a shadow. Make sure window rows and physical balconies line up. Include a high view around 1,612 m and a low view under the bridge near 212 m.
+
 Pick a family in `src/world/scenery.ts`. Place landmarks with `Landscape.shore` using a side, distance down the world Z axis and footprint radius. World Z distance differs from course station on a turn. Use seeded random values for variation and flush groups in sections so the camera can cull distant scenery. Use `b.glow` sparingly for windows, lanterns and other self-lit details.
 
 The standard scenery budget is 170,000 triangles and 32 batches. Detailed city buildings use up to 245,000 triangles and 44 batches. Venice and courses of 3,500 m or more can use 320,000 and 55. The scenery test clips triangles against overlapping boxes around the sloped ramp to catch stray branches, bridges or cables. Check the actual view before merging. Small trees can still obscure an important landmark in the camera shot.
@@ -33,5 +37,5 @@ The standard scenery budget is 170,000 triangles and 32 batches. Detailed city b
 1. Set silver and gold times in `src/game/medals.ts`. Compare the jump-only run with the pilot in `tests/ride.test.ts`. Check takeoff timing while holding each direction and verify that the pilot can clear every gap without retries.
 2. Run `npm test`. Geometry tests cover continuous centre-line movement, clearance over sea level, forward travel, gap spacing, finish timing, collision assistance and repeatability.
 3. Inspect the preview and transfers with `node tests/browser/capture.mjs 1280 800 0 0-154`. Replace zero with the course index and 154 with a station near a transfer.
-4. Regenerate covers with `npm run thumbnails`. Run `npm run build` and `npm run test:browser`. If the total changes, update the inventory assertions, tests and public description.
+4. Regenerate covers with `npm run thumbnails`. Regenerate the share card and icons with `npm run artwork` after a change to Islands or the brand. Run `npm run build` and `npm run test:browser`. If the total changes, update the inventory assertions, README, metadata, manifest, structured data and public description.
 5. Check on a narrow portrait screen, then in landscape. Play through the turns with normal steering. Check the record line on a repeat run.

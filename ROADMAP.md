@@ -1,6 +1,13 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.4.0
+## Playable prototype · 0.5.0
+
+- **Venice.** Several rows of tiled roofs and canal houses fill the view from the high jumps. The foreground adds balconies, painted plaster, ironwork and vegetation. Warm stone, green glaze and brass mark the ramp.
+- **Other regions.** This pass adds architectural and natural details to all eight existing themes. Keep reviewing individual routes for repetition, especially at the edges of the camera.
+- **Interface.** A larger crest and one Settings button lead the mobile menu. Help and mute remain available in Settings. Surf and Watch share a dedicated launch recording. Other buttons use the shorter click.
+- **Publishing.** Credits follow the shuffled soundtrack. The site includes home-screen icons, a share image, structured data and public policy pages. The portable game carries both policies and interface recordings.
+
+## Previous update · 0.4.0
 
 - **Music.** One shuffle of nine Nihilore tracks lasts across rides, retries, map changes and results. The mix softens behind panels and opens up when the rider launches.
 - **Courses.** The 21 maps run from six Easy through seven Medium to eight Hard. Random shuffles the whole set. Explicitly choosing a map restores the normal order.
@@ -11,7 +18,7 @@
 
 ## Next playtest
 
-1. Ask players to ride Islands, Mountains and Venice. Check how early the gold stripes become visible from the bottom of a channel and how the quick restart feels.
+1. Check Venice on phones from high jumps around 460 m and 1,612 m. Inspect the waterline, church square and roof silhouettes. Ask players to ride Islands, Mountains and Venice. Check how early the gold stripes become visible from the bottom of a channel and how the quick restart feels.
 2. Listen through several track changes on headphones and phone speakers. Compare menu, launch, pause and results at the same volume setting.
 3. Measure frame pacing and battery use on physical phones, including idle previews and repeated View transitions. Check portrait steering with the wider view.
 
