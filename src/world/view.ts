@@ -2,7 +2,7 @@ import {
   BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FogExp2, InstancedMesh,
   MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Texture, WebGLRenderer,
 } from 'three'
-import { point, type Course, type Rider } from '../game/types'
+import { point, elevation, incline, type Course, type Rider } from '../game/types'
 import type { Preferences } from '../game/profile'
 import { makeAtmosphere } from './atmosphere'
 import { paletteFor } from './palette'
@@ -18,7 +18,7 @@ function makeTrail(course: Course, samples: number[]) {
     const offset = samples[i]/10
     for (const side of [-.14,.14]) {
       const p = point(f,offset+side)
-      pos.push(p.x,Math.max(p.y,samples[i+1]/10+f.bank*side)+.17,p.z)
+      pos.push(p.x,Math.max(p.y,samples[i+1]/10+incline(f,offset)*side)+.17,p.z)
     }
     if (i) indices.push(i-2,i-1,i, i-1,i+1,i)
   }
@@ -128,7 +128,7 @@ export class View {
 
   kick() { this.boost = 1 }
 
-  private preview() {
+  private preview(time:number) {
     const f = this.course.frame(0)
     const camera = this.camera
     const narrow = Math.max(0,1-camera.aspect/1.5)
@@ -136,6 +136,17 @@ export class View {
     camera.fov = 63+19*narrow
     camera.position.set((-20+10*narrow)*dir,f.y+17,19)
     camera.rotation.set(-.24,(-.218-.39*narrow)*dir,0,'YXZ')
+    if (this.course.theme==='venice') {
+      camera.position.set(-10+8*narrow,41,20)
+      camera.rotation.set(-.19,-.214,0,'YXZ')
+    }
+    // A very slow arc gives near scenery parallax without moving the controls.
+    if (time && this.settings.motion) {
+      const sway = Math.sin(time*.23)
+      camera.position.x += sway*1.6
+      camera.position.y += .68*Math.sin(time*.37)
+      camera.rotation.y += sway*.012
+    }
   }
 
   private follow(rider: Rider, dt: number) {
@@ -146,11 +157,11 @@ export class View {
     const moving = this.settings.motion
     const camera = this.camera
     // Keep pitch stable on takeoff. Aim down the face, not at a moving landing point.
-    const slope = (ahead.y-f.y+(ahead.bank-f.bank)*offset)/(speed*.52)
+    const slope = (elevation(ahead,offset)-p.y)/(speed*.52)
     const heightOverDeck = Math.max(0,height-p.y)
     const pitch = MathUtils.clamp(Math.atan(slope)*.63-.162-heightOverDeck*.018,-.43,.15)
     const curve = ahead.heading-f.heading
-    const lean = moving ? MathUtils.clamp(-curve*.26-lateral*.004+f.bank*.08,-.16,.16) : 0
+    const lean = moving ? MathUtils.clamp(-curve*.26-lateral*.004+incline(f,offset)*.08,-.16,.16) : 0
     this.pitch = this.initial ? pitch : MathUtils.damp(this.pitch,pitch,8,dt)
     this.roll = this.initial ? lean : MathUtils.damp(this.roll,lean,6,dt)
     this.boost = Math.max(0,this.boost-dt*1.65)
@@ -177,14 +188,14 @@ export class View {
           this.resize()
         }
       }
-    } else this.preview()
+    } else this.preview(time)
     if (this.line) this.line.visible = Boolean(rider && 'mode' in rider && rider.mode==='play' && this.settings.ghost)
     this.camera.updateProjectionMatrix()
     this.air?.update(time,this.settings.quality !== 'Low' && this.scale > .8,rider?.s ?? 0)
     if (rider && rider.s>1580 && rider.s<2320 && this.settings.motion) {
       for (const swim of this.swimmers) swim(time)
     }
-    this.weather?.update(this.settings.motion ? time : 0,this.renderer.domElement.height,rider?.speed ?? 0,this.boost)
+    this.weather?.update(this.settings.motion && rider ? time : 0,this.renderer.domElement.height,rider?.speed ?? 0,this.boost)
     this.renderer.render(this.scene,this.camera)
   }
 }

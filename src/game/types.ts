@@ -1,5 +1,5 @@
 // The same station and lateral offset describe a point in physics and in the world.
-export type Theme = 'coast' | 'alpine' | 'desert' | 'city' | 'sakura' | 'aurora' | 'cloud' | 'grove'
+export type Theme = 'coast' | 'alpine' | 'desert' | 'city' | 'sakura' | 'aurora' | 'cloud' | 'grove' | 'venice'
 export type Grade = 'Easy' | 'Medium' | 'Hard'
 export interface Frame {
   x: number
@@ -9,6 +9,7 @@ export interface Frame {
   heading: number
   width: number // horizontal half-width
   bank: number // rise in metres per metre right, signed
+  bowl?: number // extra height of both rims in a curved canal
 }
 export interface Gap { start: number; end: number; double: boolean }
 // Station is the pad centre, length runs along the route, side is a fraction of half-width.
@@ -44,11 +45,20 @@ export interface Controls {
   jump: boolean // single pulse
 }
 
+// The same quadratic cross-section drives the mesh and the ride.
+export function elevation(f: Frame, offset: number) {
+  return f.y + f.bank*offset + (f.bowl ?? 0)*(offset/f.width)**2
+}
+
+export function incline(f: Frame, offset: number) {
+  return f.bank + 2*(f.bowl ?? 0)*offset/(f.width*f.width)
+}
+
 // Positive offsets stay to the rider's right around bends.
 export function point(f: Frame, offset = 0, up = 0) {
   return {
     x: f.x + Math.cos(f.heading) * offset,
-    y: f.y + f.bank * offset + up,
+    y: elevation(f,offset) + up,
     z: f.z + Math.sin(f.heading) * offset,
   }
 }

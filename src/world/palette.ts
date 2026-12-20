@@ -16,6 +16,11 @@ export type Palette = {
 
 // Each region has its own atmospheric and material colours. These are sRGB swatches.
 const palettes: Record<Theme, Palette> = {
+  venice: {
+    zenith: 0x318acc, horizon: 0xffd69f, haze: 0xffdec0, light: 0xffdfad,
+    deep: 0x006780, shoal: 0x48dfc3, accent: 0x0d6083, pad: 0xff6026,
+    dark:false, elevation:.25, azimuth:-.13,
+  },
   cloud: {
     zenith: 0x317bdb, horizon: 0xffdfb0, haze: 0xdeedff, light: 0xffebc5,
     deep: 0x929bd5, shoal: 0xfffdec, accent: 0x0da7b7, pad: 0xff8c25,
@@ -60,7 +65,7 @@ const palettes: Record<Theme, Palette> = {
 
 export function paletteFor(course: Course) {
   const palette = { ...palettes[course.theme] }
-  if (course.theme==='cloud' || course.theme==='grove') return palette
+  if (course.theme==='cloud' || course.theme==='grove' || course.theme==='venice') return palette
   // Hold a clear slice of skyline around the sun on each waterfront.
   if (course.theme==='city') {
     if (course.id==='night-shift') return { ...palette, azimuth:.16, elevation:.17,

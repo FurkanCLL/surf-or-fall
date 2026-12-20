@@ -9,6 +9,7 @@ export interface Layout {
   grade: Grade
   seed: number
   keys: Key[]
+  channels?: [from:number, to:number, rimHeight:number][]
   // Long transfers and extended pads are deliberately placed, never random.
   gaps: [start: number, end: number, double?: boolean][]
   pads: [station: number, side: number, length?: number][]
@@ -65,6 +66,13 @@ function compile(keys: Key[]) {
 export function buildCourse(layout: Layout): Course {
   const { id, name, theme, grade, seed } = layout
   const frames = compile(layout.keys)
+  // Ease each channel into the neighbouring flat faces without a kink.
+  for (const [from,to,depth] of layout.channels ?? []) {
+    for (let s=from;s<=to;s++) {
+      const u = Math.min(1,(s-from)/48,(to-s)/48)
+      frames[s].bowl = depth*u*u*(3-2*u)
+    }
+  }
   const length = frames.length - 1
   return {
     id, name, theme, grade, seed, length,
@@ -90,6 +98,7 @@ export function buildCourse(layout: Layout): Course {
         heading: a.heading + t * (b.heading - a.heading),
         width: a.width + t * (b.width - a.width),
         bank: a.bank + t * (b.bank - a.bank),
+        bowl: (a.bowl ?? 0)*(1-t) + (b.bowl ?? 0)*t,
       }
     },
   }

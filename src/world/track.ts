@@ -1,10 +1,11 @@
 import {
-  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color,
+  BoxGeometry, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, MathUtils,
   DoubleSide, Float32BufferAttribute, FogExp2, Group, Mesh, MeshBasicMaterial,
   MeshLambertMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TubeGeometry, Vector3,
 } from 'three'
 import { point, type Course, type Frame } from '../game/types'
 import type { Palette } from './palette'
+import { bridges } from '../game/venice'
 
 // Lines are drawn in course space. The filtering width follows screen pixels,
 // so a seam remains thin instead of shimmering as it recedes into the distance.
@@ -12,7 +13,7 @@ const deckFragment = `
   uniform vec3 accent, boost, fogColor, sunlight;
   uniform float fogDensity, night, finish;
   varying vec2 lane;
-  varying vec3 lip;
+  varying vec4 lip;
   varying vec4 pad;
   varying vec3 world, up;
   float band(float distanceFromCenter, float radius) {
@@ -94,6 +95,7 @@ const deckFragment = `
     // Chequered finish across the whole surface.
     float flag=mod(floor(u*12.)+floor(s-finish),2.);
     paint=mix(paint,mix(ink,vec3(1.),flag),band(s-finish,2.));
+    paint *= mix(vec3(1.),vec3(.39,.52,.67),lip.w);
     float fog=1.-exp(-pow(depth*fogDensity,2.));
     paint=clamp(paint,0.,1.);
     gl_FragColor=vec4(mix(paint,fogColor,fog),1.);
@@ -110,10 +112,10 @@ function deckMaterial(palette: Palette, fog: FogExp2, course: Course) {
       finish: { value: course.length },
     },
     vertexShader: `
-      attribute vec3 ends;
+      attribute vec4 ends;
       attribute vec4 boostLine;
       varying vec2 lane;
-      varying vec3 lip;
+      varying vec4 lip;
       varying vec4 pad;
       varying vec3 world, up;
       void main() {
@@ -134,13 +136,14 @@ function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, 
   const rib = new Color(0x546176)
   const white = new Color(0xfffaf1)
   const steps = Math.ceil((end-start)/1.4)
-  const divisions = 10
+  const divisions = course.theme==='venice' ? 20 : 10
   const double = course.gaps.some(gap=>gap.start===end && gap.double)
   // Sample extra rows across the face. This keeps changes of bank from
   // cutting diagonally through the rider's feet on a twisted panel.
   for (let i=0; i<=steps; i++) {
     const s = start+(end-start)*i/steps
     const f = course.frame(s)
+    const bridge = course.theme==='venice' ? bridges.find(c=>Math.abs(s-c.s)<23) : undefined
     // Leave an empty sample between pads even on short back-to-back approaches.
     const boost = course.boosts.find((b,index) => {
       const prev = course.boosts[index-1]
@@ -154,7 +157,11 @@ function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, 
       uv.push(u,s)
       // Suppress interpolated ghost markings where a new pad comes into range.
       pads.push((u-(boost?.side ?? 0))*f.width,boost ? s-boost.s : 12,boost ? 1 : 0,boost ? boost.length/2 : 4)
-      ends.push(s-start,end-s,+double)
+      // Cast a soft band across the curved deck without another shadow pass.
+      // The far side of the arch catches the sun a little later.
+      const shade = bridge ? MathUtils.smoothstep(
+        (bridge.covered ? 11 : 6)-Math.abs(s-bridge.s-2-u*2.7),-2,3) : 0
+      ends.push(s-start,end-s,+double,shade)
       if (i && j) {
         const a = k-divisions-2
         faces.push(a,a+1,k, a,k,k-1)
@@ -185,7 +192,7 @@ function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, 
   geo.setAttribute('position',new Float32BufferAttribute(pos,3))
   geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
   geo.setAttribute('boostLine',new Float32BufferAttribute(pads,4))
-  geo.setAttribute('ends',new Float32BufferAttribute(ends,3))
+  geo.setAttribute('ends',new Float32BufferAttribute(ends,4))
   geo.setIndex(faces)
   geo.computeVertexNormals()
   const base = new BufferGeometry()
@@ -240,7 +247,7 @@ function gate(f: Frame, label: string, style: Palette, last: boolean) {
   group.position.set(f.x,f.y,f.z)
   group.rotation.y = -f.heading
   const spread = f.width + .4
-  const top = 19 + Math.abs(f.bank)*f.width
+  const top = 19 + Math.abs(f.bank)*f.width + (f.bowl ?? 0)
   const arch = new CatmullRomCurve3([
     new Vector3(-spread,-f.width*f.bank-1,0),
     new Vector3(-spread,top-6,0), new Vector3(-spread+4,top-1,0),

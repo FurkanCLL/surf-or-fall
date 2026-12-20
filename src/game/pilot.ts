@@ -1,5 +1,6 @@
 import type { Ride } from './ride'
 import type { Controls } from './types'
+import { incline } from './types'
 
 // The spectator uses exactly the controls available to a player. Aim ahead
 // of the next boost and countersteer early enough to settle onto the pad.
@@ -13,7 +14,7 @@ export function pilot(rider: Ride): Controls {
   const target = far ? bend*.43 : pad.side
   const error = target*here.width - offset
   const pump = far ? Math.tanh((here.y-ahead.y)*.45) : 0
-  const turn = Math.tanh(error*.73 - lateral*.21 + target*.60 + here.bank*(.22+.6*pump))
+  const turn = Math.tanh(error*.73 - lateral*.21 + target*.60 + incline(here,offset)*(.22+.6*pump))
   // Kick again after the apex, leaving enough runway to line up the
   // next boost. Press the same jump control that Play uses.
   const gap = rider.gap

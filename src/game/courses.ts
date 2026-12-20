@@ -1,6 +1,7 @@
 import { buildCourse, type Layout } from './courseBuilder'
 import { cloudLayout } from './cloud'
 import { groveLayout } from './grove'
+import { venice } from './venice'
 import type { Course } from './types'
 
 // Keys are [distance, heading in degrees, elevation, bank in %, half-width].
@@ -8,7 +9,7 @@ import type { Course } from './types'
 // silently move the racing line into a gap or change the split distances.
 const layouts: Layout[] = [
   {
-    id: 'sunset-bay', name: 'Lighthouse Bay', theme: 'coast', grade: 'Easy', seed: 101,
+    id: 'sunset-bay', name: 'Islands', theme: 'coast', grade: 'Easy', seed: 101,
     // The opening S shows both faces before the first transfer. The long
     // descent at the far end of the bay gives a clear view of the last pads.
     keys: [
@@ -23,7 +24,7 @@ const layouts: Layout[] = [
     splits: [290, 565, 845],
   },
   {
-    id: 'snowline', name: 'First Snow', theme: 'alpine', grade: 'Easy', seed: 102,
+    id: 'snowline', name: 'Mountains', theme: 'alpine', grade: 'Easy', seed: 102,
     // A broad glacial bowl feeds a succession of rising shelves.
     keys: [
       [0, 0, 70, -68, 13], [108, -46, 40, -73, 12], [182, -22, 29, -48, 12],
@@ -37,7 +38,7 @@ const layouts: Layout[] = [
     splits: [323, 605, 896],
   },
   {
-    id: 'red-mesa', name: 'Red Rock', theme: 'desert', grade: 'Easy', seed: 103,
+    id: 'red-mesa', name: 'Canyon', theme: 'desert', grade: 'Easy', seed: 103,
     // Two long horseshoes with an undulating straight down the middle.
     keys: [
       [0, 0, 51, 68, 12], [80, 31, 39, 72, 12], [174, 53, 41, 48, 11],
@@ -51,7 +52,7 @@ const layouts: Layout[] = [
     splits: [302, 638, 965],
   },
   {
-    id: 'skyline', name: 'Neon Pier', theme: 'city', grade: 'Easy', seed: 104,
+    id: 'skyline', name: 'Downtown', theme: 'city', grade: 'Easy', seed: 104,
     // Aligned boulevards. Pads alternate sides as the rider changes district.
     keys: [
       [0, 0, 60, -55, 11], [89, -37, 45, -72, 12], [166, -37, 41, -62, 11],
@@ -65,7 +66,7 @@ const layouts: Layout[] = [
     splits: [319, 620, 920],
   },
   {
-    id: 'bloom', name: 'Cherry Hill', theme: 'sakura', grade: 'Easy', seed: 105,
+    id: 'bloom', name: 'Cherry Blossoms', theme: 'sakura', grade: 'Easy', seed: 105,
     // Shallow first half, then two deep bowls around the ridge.
     keys: [
       [0, 0, 44, 58, 13], [97, 37, 35, 63, 13], [198, -33, 30, 45, 12],
@@ -79,7 +80,7 @@ const layouts: Layout[] = [
     splits: [366, 663, 1047],
   },
   {
-    id: 'polar-night', name: 'North Star', theme: 'aurora', grade: 'Easy', seed: 106,
+    id: 'polar-night', name: 'Arctic', theme: 'aurora', grade: 'Easy', seed: 106,
     // An airy trip over the floes ending with three quick transfers.
     keys: [
       [0, 0, 54, -66, 12], [75, -24, 43, -75, 12], [168, -52, 36, -42, 11],
@@ -94,7 +95,7 @@ const layouts: Layout[] = [
   },
 
   {
-    id: 'breakwater', name: 'High Tide', theme: 'coast', grade: 'Medium', seed: 201,
+    id: 'breakwater', name: 'Harbor', theme: 'coast', grade: 'Medium', seed: 201,
     // The opening break takes a diagonal cut over the headland. A matched
     // pair of waves brings the right-hand line back around the harbour.
     keys: [
@@ -111,7 +112,7 @@ const layouts: Layout[] = [
     splits: [353, 685, 1072],
   },
   {
-    id: 'avalanche', name: 'Eagle Peak', theme: 'alpine', grade: 'Medium', seed: 202,
+    id: 'avalanche', name: 'Ski Resort', theme: 'alpine', grade: 'Medium', seed: 202,
     // Two steep chutes interrupted by a long traverse up the opposing wall.
     keys: [
       [0, 0, 85, 68, 11], [80, 31, 68, 79, 10], [163, -19, 53, 65, 10],
@@ -127,7 +128,7 @@ const layouts: Layout[] = [
     splits: [394, 797, 1214],
   },
   {
-    id: 'dry-river', name: 'Dust Devil', theme: 'desert', grade: 'Medium', seed: 203,
+    id: 'dry-river', name: 'Desert', theme: 'desert', grade: 'Medium', seed: 203,
     // Narrow, irregular banks at river level open into a sweeping basin.
     keys: [
       [0, 0, 45, -72, 10], [110, -55, 29, -62, 9], [225, 22, 37, 75, 10],
@@ -143,7 +144,7 @@ const layouts: Layout[] = [
     splits: [320, 657, 994, 1317],
   },
   {
-    id: 'night-shift', name: 'Midnight Market', theme: 'city', grade: 'Medium', seed: 204,
+    id: 'night-shift', name: 'Tokyo', theme: 'city', grade: 'Medium', seed: 204,
     // Four offset rooftops reward short jumps before the long central avenue.
     keys: [
       [0, 0, 65, 66, 11], [72, 16, 52, 75, 10], [150, -31, 41, 55, 9.5],
@@ -159,7 +160,7 @@ const layouts: Layout[] = [
     splits: [343, 658, 1024, 1393],
   },
   {
-    id: 'torii-pass', name: 'Temple Trail', theme: 'sakura', grade: 'Medium', seed: 205,
+    id: 'torii-pass', name: 'Temples', theme: 'sakura', grade: 'Medium', seed: 205,
     // A winding ascent to the shrine, then a descending slalom on the other side.
     keys: [
       [0, 0, 45, -61, 11], [86, -39, 28, -73, 10], [208, 43, 38, 56, 10],
@@ -176,7 +177,7 @@ const layouts: Layout[] = [
     splits: [357, 732, 1060, 1403],
   },
   {
-    id: 'ice-shelf', name: 'Thin Ice', theme: 'aurora', grade: 'Medium', seed: 206,
+    id: 'ice-shelf', name: 'Glacier', theme: 'aurora', grade: 'Medium', seed: 206,
     // Sustained rightward traverse, three staggered ridges and a low final sprint.
     keys: [
       [0, 0, 55, 73, 11], [109, 49, 33, 76, 10], [208, 33, 46, -52, 10],
@@ -194,7 +195,7 @@ const layouts: Layout[] = [
   },
 
   {
-    id: 'typhoon', name: 'Storm Surge', theme: 'coast', grade: 'Hard', seed: 301,
+    id: 'typhoon', name: 'Wind Farm', theme: 'coast', grade: 'Hard', seed: 301,
     // Banks roll against the yaw on the way out, then mirror it on return.
     keys: [
       [0, 0, 68, 80, 10], [92, 48, 41, -48, 9.5], [194, -29, 33, 75, 9],
@@ -214,7 +215,7 @@ const layouts: Layout[] = [
     splits: [384, 811, 1196, 1547, 1846],
   },
   {
-    id: 'black-diamond', name: 'Last Lift', theme: 'alpine', grade: 'Hard', seed: 302,
+    id: 'black-diamond', name: 'Alps', theme: 'alpine', grade: 'Hard', seed: 302,
     // A tall drop into the valley, a narrow high pass and a fall-line sprint.
     keys: [
       [0, 0, 98, -82, 10], [105, -55, 69, -76, 9], [206, 12, 44, 69, 9],
@@ -234,7 +235,7 @@ const layouts: Layout[] = [
     splits: [293, 551, 868, 1181, 1552, 1871],
   },
   {
-    id: 'viper-canyon', name: 'Rattlesnake', theme: 'desert', grade: 'Hard', seed: 303,
+    id: 'viper-canyon', name: 'Badlands', theme: 'desert', grade: 'Hard', seed: 303,
     // Switchbacks wind through the canyon. The final plateaus double the span
     // of the turns and favour riding the inside wall for as long as possible.
     keys: [
@@ -255,7 +256,7 @@ const layouts: Layout[] = [
     splits: [357, 755, 1134, 1496, 1846],
   },
   {
-    id: 'overdrive', name: 'Rush Hour', theme: 'city', grade: 'Hard', seed: 304,
+    id: 'overdrive', name: 'Metro', theme: 'city', grade: 'Hard', seed: 304,
     // Express lanes come in pairs. A late move between them sets up the next leap.
     keys: [
       [0, 0, 76, -71, 10], [92, -43, 51, -86, 9], [182, -43, 47, -58, 9],
@@ -275,7 +276,7 @@ const layouts: Layout[] = [
     splits: [321, 681, 1062, 1387, 1790, 2105],
   },
   {
-    id: 'ronin', name: 'Samurai Bridge', theme: 'sakura', grade: 'Hard', seed: 305,
+    id: 'ronin', name: 'Kyoto', theme: 'sakura', grade: 'Hard', seed: 305,
     // A rolling descent opens into two terraces. The far side of the pass
     // trades a gentle approach for the steepest banks in the collection.
     keys: [
@@ -299,7 +300,7 @@ const layouts: Layout[] = [
     splits: [315, 646, 931, 1239, 1573, 1839, 2149],
   },
   {
-    id: 'eventide', name: 'Northern Lights', theme: 'aurora', grade: 'Hard', seed: 306,
+    id: 'eventide', name: 'Observatory', theme: 'aurora', grade: 'Hard', seed: 306,
     // The finale takes a wide line around three ridges, then chains the
     // longest jumps with a final sprint through a narrow channel.
     keys: [
@@ -325,4 +326,7 @@ const layouts: Layout[] = [
   },
 ]
 
-export const courses: Course[] = [...layouts,cloudLayout,groveLayout].map(buildCourse)
+// One order for the picker, menu arrows, results and spectator playlist.
+const rank = { Easy:0, Medium:1, Hard:2 }
+export const courses: Course[] = [...layouts,cloudLayout,groveLayout,venice]
+  .sort((a,b)=>rank[a.grade]-rank[b.grade]).map(buildCourse)

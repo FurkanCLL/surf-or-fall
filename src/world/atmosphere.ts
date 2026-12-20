@@ -153,7 +153,7 @@ const oceanShader = `
       float dune = sin(p.y*.51+reef*14.+sin(p.x*.2));
       sea = mix(deep,shoal,reef+.17*dune+.06*a);
     }
-    // For Cloudspire this plane is the top of a drifting cloud layer.
+    // In Sky Castle this plane is the top of a drifting cloud layer.
     if (clouds>.5) {
       vec2 drift = p*.018+vec2(.009,-.007)*t;
       float cloud = fbm(drift+reef*.28);
@@ -178,7 +178,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
       grain: { value: grain }, sun: { value: sun }, t: { value: 0 },
       zenith: { value: new Color(style.zenith) }, horizon: { value: new Color(style.horizon) },
       haze: { value: new Color(style.haze) }, glow: { value: new Color(style.light) },
-      peak: { value: course.theme === 'alpine' ? .42 : course.theme === 'city' ? .12 : .236 },
+      peak: { value: course.theme === 'alpine' ? .42 : ['city','venice'].includes(course.theme) ? .12 : .236 },
       night: { value: +style.dark }, polar: { value: +(course.theme === 'aurora') },
       forest: { value: +(course.theme === 'grove') }, metro: { value: +(course.theme === 'city') },
       seed: { value: course.seed % 177 },
@@ -245,7 +245,9 @@ export function makeAtmosphere(course: Course, style: Palette) {
       if (Math.abs(station-shadowStation)>100) {
         const centre = course.frame(station+80)
         key.target.position.set(centre.x,centre.y,centre.z)
-        key.position.set(-197,248,-126).add(key.target.position)
+        if (course.theme==='venice') key.position.set(-164,228,124)
+        else key.position.set(-197,248,-126)
+        key.position.add(key.target.position)
         key.shadow.needsUpdate = true
         shadowStation = station
       }

@@ -1,6 +1,8 @@
 import type { Controls, Course, Rider } from './types'
+import { elevation, incline } from './types'
 
 export const STEP = 1 / 120
+export const MAX_SPEED = 63
 export type Mode = 'play' | 'view'
 const GRAVITY = 26
 const GRACE = .17
@@ -70,7 +72,7 @@ export class Ride implements Rider {
         // second is faster, but a very early jump still needs a second tap.
         const sweet = this.toLip >= 0 && this.toLip < .27
         if (sweet) this.perfects++
-        this.speed = Math.min(59, this.speed + (sweet ? 4.2 : 1.4))
+        this.speed = Math.min(MAX_SPEED, this.speed + (sweet ? 4.2 : 1.4))
         if (this.longFlight) {
           // Don't stretch the first arc to meet the far ramp. On these
           // transfers the second impulse must come near or past the apex.
@@ -109,8 +111,8 @@ export class Ride implements Rider {
     if (this.falling) {
       this.elapsed += STEP
       this.falling += STEP
-      this.height -= Math.min(19, 9 + 23*this.falling)*STEP
-      if (this.falling > .65) this.restart()
+      this.height = Math.max(.18,this.height-Math.min(19,9+23*this.falling)*STEP)
+      if (this.falling > 1.2) this.restart()
       return
     }
 
@@ -129,11 +131,11 @@ export class Ride implements Rider {
     const dt = Math.min(STEP, (this.course.length - this.s) / travel)
     const nextS = Math.min(this.course.length, this.s + travel * dt)
     const next = this.course.frame(nextS)
-    const ground = here.y + here.bank*this.offset
+    const ground = elevation(here,this.offset)
 
     // Grounded riders slide toward the low side. Dive and lift change where
     // they ride that face; steering still takes priority over both assists.
-    const low = -here.bank * (this.grounded ? 1 : .22)
+    const low = -incline(here,this.offset) * (this.grounded ? 1 : .22)
     const target = (.95 * turn + low * (.21 + .62 * pump)) * here.width
     const edge = Math.max(0, Math.abs(fraction) - .73)
     const pull = (target - this.offset) * (this.grounded ? 7.3 : 5.2)
@@ -146,7 +148,7 @@ export class Ride implements Rider {
 
     // Diving on a downslope builds speed. Keep part of the momentum through
     // the next bend rather than snapping straight back to cruise speed.
-    const floor = next.y + next.bank*this.offset
+    const floor = elevation(next,this.offset)
     const slope = clamp((ground-floor)/(travel*dt), -.75, .75)
     const compression = Math.max(0, slope * pump)
     const gravity = this.grounded ? 19*slope + 8*compression + .3*pump : 0
@@ -203,7 +205,7 @@ export class Ride implements Rider {
     }
 
     this.s = nextS
-    this.speed = clamp(this.speed, 21, 59)
+    this.speed = clamp(this.speed, 21, MAX_SPEED)
     this.peak = Math.max(this.peak, this.speed)
     this.elapsed += dt
     if (nextS >= this.course.checkpoints[this.checkpoint]) this.checkpoint++

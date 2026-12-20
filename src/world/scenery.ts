@@ -8,11 +8,12 @@ import { sakura } from './landmarks/sakura'
 import { aurora } from './landmarks/aurora'
 import { cloud } from './landmarks/cloud'
 import { grove } from './landmarks/grove'
+import { venice } from './landmarks/venice'
 
 // Every section uses the live course's clearance envelope and seed.
 export function makeScenery(course: Course) {
   const b = new Landscape(course)
-  const build = { coast, alpine, city, desert, sakura, aurora, cloud, grove }[course.theme]
+  const build = { coast, alpine, city, desert, sakura, aurora, cloud, grove, venice }[course.theme]
   build(b)
   b.section()
   return b.group

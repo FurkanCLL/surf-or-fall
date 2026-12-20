@@ -3,7 +3,7 @@ import type { Layout } from './courseBuilder'
 // Each chapter starts a little higher or lower in the forest. The long
 // approaches give players a view of the next landing before they jump.
 export const groveLayout: Layout = {
-  id: 'moonveil', name: 'Firefly Forest', theme: 'grove', grade: 'Hard', seed: 402,
+  id: 'moonveil', name: 'Forest', theme: 'grove', grade: 'Hard', seed: 402,
   keys: [
     // The lantern path curves between two colonies of luminous mushrooms.
     [0, 0, 40, 64, 11], [85, 32, 29, 71, 11], [153, -9, 36, 45, 10.5],

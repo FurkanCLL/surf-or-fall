@@ -3,7 +3,7 @@ import type { Layout } from './courseBuilder'
 // From the citadel to the last sun gate. Longer flat sections before the
 // transfers let a new rider read the next landing while watching the sky.
 export const cloudLayout: Layout = {
-  id: 'cloudspire', name: 'Sky Kingdom', seed: 479, theme: 'cloud', grade: 'Medium',
+  id: 'cloudspire', name: 'Sky Castle', seed: 479, theme: 'cloud', grade: 'Medium',
   keys: [
     // Outside the palace walls, drop down through the morning air traffic.
     [0, 0, 86, 56, 12], [82, 34, 69, 64, 11], [165, -12, 72, 39, 12],

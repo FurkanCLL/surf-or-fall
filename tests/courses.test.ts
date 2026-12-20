@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { courses } from '../src/game/courses'
-import { point } from '../src/game/types'
+import { point, incline } from '../src/game/types'
 
 test('each environment has an independent route at every grade', () => {
   const expected = ['alpine', 'aurora', 'city', 'coast', 'desert', 'sakura']
@@ -10,13 +10,23 @@ test('each environment has an independent route at every grade', () => {
     assert.deepEqual(group.map(c => c.theme).sort(), expected)
   }
   assert.equal(new Set(courses.map(c => c.id)).size, courses.length)
-  assert.equal(courses.length,20)
-  assert.deepEqual(courses.slice(18).map(c=>c.theme),['cloud','grove'])
-  assert.ok(courses.slice(18).every(c=>c.length>=4000))
+  assert.equal(courses.length,21)
+  assert.equal(courses.filter(c=>c.length>=4000).length,2)
+  assert.deepEqual(courses.map(c=>c.grade), [...Array(6).fill('Easy'),...Array(7).fill('Medium'),...Array(8).fill('Hard')])
   assert.equal(new Set(courses.map(c => c.seed)).size, courses.length)
   // Renaming a course or changing its scenery alone shouldn't count as a new route.
   const outlines = courses.map(c => [100, 400, 900].map(s => c.frame(s).x.toFixed(2)).join(','))
   assert.equal(new Set(outlines).size, courses.length)
+})
+
+test('Venice has four two-sided channels with a low line and opposing wall slopes', () => {
+  const city = courses.find(c=>c.id==='venice')!
+  for (const s of [226,810,1900,2620]) {
+    const f=city.frame(s)
+    const edge=f.width*.8
+    assert.ok(point(f,-edge).y > f.y && point(f,edge).y > f.y)
+    assert.ok(incline(f,-edge)<-.6 && incline(f,edge)>.6)
+  }
 })
 
 test('course geometry is continuous, navigable and above the water', () => {
@@ -37,7 +47,8 @@ test('course geometry is continuous, navigable and above the water', () => {
       for (const side of [-1, 1]) {
         const edge = point(f, side * f.width)
         const oldEdge = point(prev, side * prev.width)
-        assert.ok(edge.y >= 14 && edge.z < oldEdge.z, label)
+        const clearance = course.theme==='venice' ? 3.5 : 14
+        assert.ok(edge.y >= clearance && edge.z < oldEdge.z, label)
         assert.ok(Math.abs(edge.y - oldEdge.y) < .75, label)
       }
       prev = f

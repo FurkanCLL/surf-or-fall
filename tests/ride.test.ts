@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { courses } from '../src/game/courses'
-import { Ride, STEP, type Mode } from '../src/game/ride'
+import { Ride, STEP, MAX_SPEED, type Mode } from '../src/game/ride'
+import { elevation } from '../src/game/types'
 import { pilot } from '../src/game/pilot'
 import { medal } from '../src/game/medals'
 import { buildCourse } from '../src/game/courseBuilder'
@@ -23,11 +24,11 @@ function complete(course: Course, controls: Policy, mode: Mode = 'play') {
     const prev = rider.s
     rider.step(controls(rider))
     const f = course.frame(rider.s)
-    const clearance = rider.height - f.y - f.bank * rider.offset
+    const clearance = rider.height - elevation(f,rider.offset)
     assert.ok(rider.s > prev && rider.s <= course.length, course.name)
     assert.ok(Math.abs(rider.offset) <= f.width - .69, course.name)
     assert.ok(clearance > -.56 && clearance <= 9.55, course.name)
-    assert.ok(rider.speed >= 21 && rider.speed <= rider.peak && rider.peak <= 59, course.name)
+    assert.ok(rider.speed >= 21 && rider.speed <= rider.peak && rider.peak <= MAX_SPEED, course.name)
     if (rider.grounded) assert.ok(Math.abs(clearance) < 1e-8, course.name)
     const crossing = course.gaps[gap]
     if (crossing && rider.s >= crossing.start) {
@@ -160,7 +161,7 @@ test('a single jump cannot skip a wide gap, even at top speed with late grace', 
         const sample = new Ride({...course,gaps:[gap]})
         sample.s = gap.start-24
         sample.grounded = true
-        sample.speed = 59
+        sample.speed = MAX_SPEED
         let edge = 0
         while (!sample.falls && sample.elapsed<3 && sample.s<=gap.end) {
           if (sample.s >= gap.start) edge++

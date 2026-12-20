@@ -29,7 +29,7 @@ function corridor(course: Course) {
     const sin = Math.sin(heading), cos = Math.cos(heading)
     const extentX = Math.abs(cos) * (width + 1) + Math.abs(sin) * 2.4
     const extentZ = Math.abs(sin) * (width + 1) + Math.abs(cos) * 2.4
-    const rise = Math.abs(bank) * (width + 1)
+    const rise = Math.abs(bank) * (width + 1) + (frame.bowl ?? 0)*1.32
     const slice = { s, frame, sin, cos, extentX, minY: y - 2 - rise, maxY: y + 14 + rise }
     for (let i = bucket(z - extentZ); i <= bucket(z + extentZ); i++) {
       if (!bins.has(i)) bins.set(i, [])
@@ -79,7 +79,7 @@ function checkSection(positions: ArrayLike<number>, bins: Map<number, Slice[]>, 
           return [x * sin - z * cos, xLocal, positions[j + 1] - f.y - xLocal * f.bank]
         })
         for (const [axis, limit, sign] of [
-          [0, 2.4, 1], [0, 2.4, -1], [1, f.width + 1, 1], [1, f.width + 1, -1], [2, 14, 1], [2, 2, -1],
+          [0, 2.4, 1], [0, 2.4, -1], [1, f.width + 1, 1], [1, f.width + 1, -1], [2, 14+(f.bowl ?? 0)*1.32, 1], [2, 2, -1],
         ]) {
           polygon = clip(polygon, axis, limit, sign)
           if (!polygon.length) break
@@ -112,7 +112,7 @@ function inspect(group: Group, course?: Course) {
   }
   // Keep the original cap on smaller scenes. Longer maps have additional
   // frustum-culled sections and the skylines have detailed facades.
-  const long = course && course.length >= 3500
+  const long = course && (course.length >= 3500 || course.theme==='venice')
   const city = course?.theme === 'city'
   assert.ok(triangles > 0 && triangles <= (!course || long ? 320_000 : city ? 245_000 : 170_000))
   assert.ok(group.children.length <= (!course || long ? 55 : city ? 44 : 32))
