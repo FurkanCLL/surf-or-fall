@@ -207,6 +207,13 @@ function bridge(b:Landscape,s:number,covered:boolean) {
   }
   for(const dir of [-1,1]) {
     block(b,at,dir*27,0,0,7,top-5,depth*2+2,stone)
+    // Rusticated piers and a darker tide line frame each vault from below.
+    block(b,at,dir*27,-.2,0,7.7,3.8,depth*2+2.7,0x897362)
+    for(let i=0;i<5;i++) {
+      const base=3.6+i*(top-15)/5
+      block(b,at,dir*27,base,0,7.26,.34,depth*2+2.24,0xd5a780)
+    }
+    block(b,at,dir*27,top-11,0,8.1,1.15,depth*2+3.1,alabaster)
     if(covered) b.quad(at(-32,top+14,dir*8),at(32,top+14,dir*8),at(32,top+18,0),at(-32,top+18,0),brick)
     else {
       b.pole(at(dir*13,top,3),at(dir*13,top+8,3),.17,slate)
@@ -251,7 +258,8 @@ function waterfront(b:Landscape,city:Palazzi,s:number,side:number,detail:boolean
   const at=basis(pos,yaw)
   // Vary the street boundary with recessed squares, stepped quays and side canals.
   block(b,at,0,-1,-11,25,2.4,32,0xc9a180)
-  block(b,at,0,1.25,-11,25.25,.42,32.33,stone)
+  // Keep neighbouring slabs on separate planes where a bend overlaps them.
+  block(b,at,0,1.25,-11,25.25,.42+.11*Math.cos(s*.13),32.33,stone)
   const style=Math.floor(b.rand(0,4))
   house(b,city,at,b.rand(18,22),Math.floor(b.rand(3,6)),style,style+4*Math.floor(b.rand(0,3)),detail)
   if (detail) {
@@ -361,7 +369,7 @@ export function venice(b:Landscape) {
   b.box(quay,64,2,70,stone)
   bellTower(b,[60,1,-89],.87)
   basilica(b,[114,1,-112],1.34)
-  b.box([118,0,-109],62,2,54,stone)
+  b.box([118,0,-109],62,2.24,54,stone)
   gondola(b,[-9,0,-36],.66,0xe14232)
   garden(b,[-66,0,-45])
   sailboat(b,[-38,0,-117],-.22,1.1,0xd63126)
@@ -461,7 +469,7 @@ function cypress(b:Landscape,p:P,k:number) {
 }
 
 function garden(b:Landscape,p:P) {
-  b.box(p,20,2,38,stone)
+  b.box(p,20,2.1,38,stone)
   for(let i=0;i<7;i++) {
     const a=add(p,Math.sin(i*4)*4,1,i*5-15)
     b.cone(a,.64,5,.46,oak,6)
