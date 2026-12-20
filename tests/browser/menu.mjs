@@ -11,7 +11,7 @@ const url = pathToFileURL('Surf-or-Fall.html').href
 const names = [
   'Islands','Mountains','Canyon','Downtown','Cherry Blossoms','Arctic',
   'Harbor','Ski Resort','Desert','Tokyo','Temples','Glacier','Sky Castle',
-  'Wind Farm','Alps','Badlands','Metro','Kyoto','Observatory','Forest','Venice',
+  'Wind Farm','Alps','Badlands','Metro','Kyoto','Observatory','Mushrooms','Venice',
 ]
 mkdirSync('test-results',{recursive:true})
 async function open(width,height,touch=false) {
@@ -36,6 +36,31 @@ async function open(width,height,touch=false) {
   await page.locator('#surf').waitFor()
   return page
 }
+async function checkFooter(page,touch) {
+  const links=await page.locator('#settings footer button:visible').evaluateAll(nodes=>nodes.map(el=>{
+    const r=el.getBoundingClientRect()
+    return Math.round(r.y+r.height/2)
+  }))
+  assert.equal(links.length,touch ? 4 : 3)
+  assert.equal(new Set(links).size,touch ? 2 : 1)
+  assert.equal(links[0],links[1])
+}
+
+async function checkBrand(page) {
+  const mark=await page.locator('.brand').boundingBox()
+  assert.ok(Math.abs(mark.x+mark.width/2-page.viewportSize().width/2)<1)
+}
+
+async function checkScroll(page,id) {
+  await page.locator('#'+id).click()
+  const article=page.locator('#article')
+  await article.evaluate(node=>{node.scrollTop=node.scrollHeight})
+  assert.ok(await article.evaluate(node=>node.scrollTop>0 &&
+    node.getBoundingClientRect().top>=node.previousElementSibling.getBoundingClientRect().bottom-.5))
+  await shot(page,id+'-scroll')
+  await page.locator('#policy [data-close]').click()
+}
+
 async function shot(page,name) {
   await page.screenshot({path:'test-results/'+name+'.png',animations:'disabled'})
 }
@@ -105,6 +130,7 @@ try {
   await click('mute')
   assert.equal(await page.locator('#mute').getAttribute('aria-label'),'Unmute')
   await click('options')
+  await checkFooter(page,false)
   await click('artist')
   await page.locator('#tracks').filter({hasText:'Nihilore'}).waitFor()
   const titles=await page.locator('#tracks ol a').allTextContents()
@@ -125,6 +151,7 @@ try {
   await page.locator('#ghost').check()
   await page.locator('#fov').focus()
   await page.keyboard.press('ArrowRight')
+  await checkScroll(page,'terms')
   await shot(page,'settings')
   await page.keyboard.press('Escape')
   await page.reload({waitUntil:'networkidle'})
@@ -141,14 +168,15 @@ try {
   const mobile = await open(390,844,true)
   assert.equal(await mobile.locator('#fov').inputValue(),'88')
   const tap = id => mobile.locator('#'+id).tap()
+  await checkBrand(mobile)
   await shot(mobile,'mobile')
   assert.equal(await mobile.locator('header button:visible').count(),1)
   assert.ok((await mobile.locator('.brand').boundingBox()).width>270)
   await tap('options')
   await shot(mobile,'mobile-settings')
-  await tap('silence')
-  assert.equal(await mobile.locator('#mute').getAttribute('aria-label'),'Unmute')
-  await tap('silence')
+  assert.equal(await mobile.locator('#settings input[type=checkbox]').count(),2)
+  await checkFooter(mobile,true)
+  await checkScroll(mobile,'privacy')
   await tap('touch-help')
   assert.ok(await mobile.locator('#gestures').isVisible())
   await shot(mobile,'mobile-help')
@@ -197,6 +225,7 @@ try {
   await tap('pause')
   await shot(mobile,'landscape-paused')
   await tap('quit')
+  await checkBrand(mobile)
   await shot(mobile,'landscape')
   await tap('prev')
   assert.equal(await mobile.locator('#title').textContent(),'Sky Castle')

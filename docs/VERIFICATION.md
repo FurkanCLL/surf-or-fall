@@ -18,7 +18,7 @@ Run `npm test` with Node.js 24. All 32 tests passed. Across the 21 routes there 
 | Mountains | 37.086 s | 27.797 s | 9/9 |
 | Downtown | 36.447 s | 25.746 s | 10/10 |
 | Sky Castle | 116.832 s | 80.854 s | 38/38 |
-| Forest | 118.344 s | 84.847 s | 40/40 |
+| Mushrooms | 118.344 s | 84.847 s | 40/40 |
 | Venice | 73.832 s | 53.862 s | 25/25 |
 
 The jump-only reference launches 0.25 seconds before the edge. These are simulation times. Real player results will vary.

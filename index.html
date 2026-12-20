@@ -126,10 +126,6 @@
       <h1 id="settings-heading">Settings</h1>
       <button class="round" data-close data-icon="close" aria-label="Close settings"></button>
     </div>
-    <div class="touch-tools">
-      <button id="touch-help" data-icon="tap">How to play</button>
-      <label>Mute <input type="checkbox" role="switch" id="silence"></label>
-    </div>
     <label class="row" for="volume">Effects <input id="volume" type="range" min="0" max="100"><output for="volume"></output></label>
     <label class="row" for="music">Music <input id="music" type="range" min="0" max="100"><output for="music"></output></label>
     <label class="row" for="fov">Field of view <input id="fov" type="range" min="60" max="95"><output for="fov"></output></label>
@@ -138,15 +134,19 @@
     </label>
     <label class="row" for="motion">Menu motion &amp; speed effects <input id="motion" type="checkbox" role="switch"></label>
     <label class="row" for="ghost">Show personal best line <input id="ghost" type="checkbox" role="switch"></label>
-    <button id="artist" type="button" data-icon="sound">Music by Nihilore</button>
-    <footer><button id="privacy">Privacy Policy</button><button id="terms">Terms of Use</button></footer>
+    <footer>
+      <button id="touch-help" data-icon="tap">How to play</button>
+      <button id="artist" type="button" data-icon="sound">Music by Nihilore</button>
+      <button id="privacy">Privacy Policy</button>
+      <button id="terms">Terms of Use</button>
+    </footer>
   </dialog>
   <dialog id="policy" aria-labelledby="policy-heading">
     <div class="dialog-head">
       <h1 id="policy-heading"></h1>
       <button class="round" data-close data-icon="close" aria-label="Close document"></button>
     </div>
-    <article id="article"></article>
+    <article id="article" tabindex="0" aria-labelledby="policy-heading"></article>
   </dialog>
   <dialog id="credits" aria-labelledby="credits-heading">
     <div class="dialog-head">

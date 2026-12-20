@@ -10,5 +10,7 @@
 - Follow the owner's art direction as it evolves. Keep the original logo and glossy ramp finish. Improve small details proactively, especially transitions between menus and play.
 - Keep the playlist independent of maps and retries. Music should sound deeper and quieter behind menus, pause and results, then open up smoothly on the course.
 - Review every environment from the highest jumps, down at ramp level and in portrait. Build a recognizable setting beyond the first row of scenery. Check silhouettes, material detail, local architecture and visible gaps or overlaps at speed. Avoid generic primitive shapes as finished assets.
+- Match the finish of the reworked Venice from the first review of every new map. Give each route its own architecture, material work, depth and recognizable landmarks. Never rely on a shared theme with a palette swap to carry a new place.
+- Treat UI polish as a release requirement. Check spacing, true optical centering, alignment, tap targets and the full scroll range of dialogs on desktop and phones. Review actual screenshots in both orientations before publishing.
 - Treat a change as a whole product update. Follow it through related UI, credits, help, legal pages, metadata, thumbnails, offline packaging, tests and docs. Keep a single source for repeated content when practical.
 - Before a handoff, run npm test and npm run build. Check the actual game in a browser after visual, control or camera changes. Report the scope of any unverified behavior.

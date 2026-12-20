@@ -146,7 +146,7 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
       control.target = '_blank'
       control.rel = 'noopener noreferrer'
     }
-    if (!control || control.id==='mute' || control.id==='silence') return
+    if (!control || control.id==='mute') return
     sound.unlock()
     void sound.button(control.id==='surf' ? 'launch' : 'click')
   }, true)
@@ -160,7 +160,7 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
       el('policy-heading').textContent = el(id).textContent
       el('article').innerHTML = body
       dialog('policy').showModal()
-      el('policy').scrollTop = 0
+      el('article').scrollTop = 0
     }
   }
   el('artist').onclick = async () => {
@@ -195,7 +195,6 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
   function mix() {
     const {muted,volume,music} = settings
     sound.setVolume(muted ? 0 : volume, muted ? 0 : music)
-    field('silence').checked = muted
     el('mute').innerHTML = icon(muted ? 'muted' : 'sound')
     el('mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
   }
@@ -207,7 +206,6 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
     if (!settings.muted) void sound.button('click')
   }
 
-  field('silence').onchange = () => el('mute').click()
 
   for (const key of ['volume','music','fov'] as const) {
     const input = field(key)
