@@ -1,5 +1,7 @@
 # Surf or Fall contributor guide
 
+New to this project? Read [HANDOFF.md](HANDOFF.md) for the owner's design preferences, a guide to the code and practical examples from past reviews.
+
 - Keep all project files, UI, documentation, and comments in English. Write short human comments explaining new logic, especially the physics, geometry, and browser lifecycle.
 - Never read, print, change, stage, or commit .env or .env.local. Keep the game free of secrets. Use explicit file paths when staging. Commit and push do not require a separate confirmation from the owner.
 - Work in this directory. Keep authored content deterministic and local. Use original artwork, geometry and sounds.

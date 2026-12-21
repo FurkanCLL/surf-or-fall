@@ -43,7 +43,9 @@ npm run dev
 
 Open the URL printed in the terminal. To take the game offline, run `npm run build` and open `Surf-or-Fall.html`. The same command builds the website in `dist/`.
 
-For development, start with the [course guide](docs/COURSES.md) or the [design decisions](DECISION.md). Run `npm test` for the simulation and site checks. After building, `npm run test:browser` runs the [Chrome playtests](docs/VERIFICATION.md).
+New to the codebase? Start with the [developer handoff](HANDOFF.md) for a tour of the game, its design and the checks we use before publishing. The [course guide](docs/COURSES.md) and [design decisions](DECISION.md) go deeper.
+
+Run `npm test` for the simulation and site checks. After building, `npm run test:browser` runs the [Chrome playtests](docs/VERIFICATION.md).
 
 ## Music and reuse
 
