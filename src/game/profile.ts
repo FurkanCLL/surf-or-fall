@@ -101,7 +101,7 @@ export class Profile {
 }
 
 function recordKey(course: Course) {
-  if (course.id === 'paper-world') return 'wide2.'+course.id
+  if (course.recordNamespace) return `${course.recordNamespace}.${course.id}`
   return (course.gaps.some(gap=>gap.double) ? 'wide.' : 'play.')+course.id
 }
 

@@ -1,23 +1,16 @@
 import type { Texture } from 'three'
 import type { Course } from '../game/types'
-import { Landscape } from './landmarks/kit'
-import { coast } from './landmarks/coast'
-import { alpine } from './landmarks/alpine'
-import { city } from './landmarks/city'
-import { desert } from './landmarks/desert'
-import { sakura } from './landmarks/sakura'
-import { aurora } from './landmarks/aurora'
-import { cloud } from './landmarks/cloud'
-import { grove } from './landmarks/grove'
-import { venice } from './landmarks/venice'
-import { meadow } from './landmarks/meadow'
-import { paper } from './landmarks/paper'
+import { getMapWorld } from '../maps/worlds'
+import { Landscape } from './env/kit'
+import type { MapWorld } from './types'
 
 // Every section uses the live course's clearance envelope and seed.
-export function makeScenery(course: Course, grain?: Texture) {
-  const b = new Landscape(course,grain)
-  const build = { coast, alpine, city, desert, sakura, aurora, cloud, grove, venice, meadow, paper }[course.theme]
-  build(b)
+export function makeScenery(course: Course, grain?: Texture, world?: MapWorld) {
+  const activeWorld = world ?? getMapWorld(course.id)
+  const b = new Landscape(course, grain, activeWorld.surfaceFinish === undefined ? null : activeWorld.surfaceFinish)
+  activeWorld.buildScenery(b)
   b.section()
+  b.group.userData.animations = b.animations
+  b.group.userData.disposers = b.disposers
   return b.group
 }

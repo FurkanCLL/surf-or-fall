@@ -2,33 +2,39 @@ import {
   BufferGeometry, Color, Float32BufferAttribute, Group, Points, ShaderMaterial, Mesh, DoubleSide,
 } from 'three'
 import type { Course } from '../game/types'
+import type { MotionHandle, ParticleConfig } from './types'
 
 // Snow, petals, and wind use one moving volume per course. Wrap positions
 // around the camera in world space so they keep their parallax on turns.
-export function makeMotion(course: Course) {
-  const snow = course.theme === 'alpine' || course.theme === 'aurora'
-  const bloom = course.theme === 'sakura'
-  const fireflies = course.theme === 'grove' || course.id==='viper-canyon'
-  const seeds = course.theme === 'meadow'
-  const scraps = course.theme === 'paper'
+export function makeMotion(course: Course, particlesConfig?: ParticleConfig): MotionHandle {
+  if (particlesConfig?.custom) return particlesConfig.custom(course)
+  const kind = particlesConfig?.kind ?? 'wind'
+  const snow = kind === 'snow'
+  const bloom = kind === 'petals'
+  const sparks = kind === 'embers' ? 2 : kind === 'fireflies' ? 1 : 0
+  const seeds = kind === 'seeds'
+  const scraps = kind === 'scraps'
+  const defaultTint = bloom ? 0xffb5cc : seeds ? 0xfff5c4 : 0xffffff
+  const tint = new Color(particlesConfig?.tint ?? defaultTint)
+  const fixedCount = particlesConfig?.count
   const group = new Group()
   const geo = new BufferGeometry()
   const cells: number[] = []
   let seed = course.seed
-  for (let i=0; i<2700; i++) {
-    seed = (Math.imul(seed,1664525)+1013904223) >>> 0
-    cells.push(seed/4294967296)
+  for (let i = 0; i < 2700; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    cells.push(seed / 4294967296)
   }
-  geo.setAttribute('position',new Float32BufferAttribute(cells,3))
+  geo.setAttribute('position', new Float32BufferAttribute(cells, 3))
   const material = new ShaderMaterial({
     uniforms: {
-      time: { value:0 }, wind: { value:0 }, resolution: { value:1 },
-      tint: { value:new Color(course.id==='torii-pass' ? 0xff9a42 : bloom ? 0xffb5cc : seeds ? 0xfff5c4 : 0xffffff) },
-      petals:{ value:+bloom }, sparks:{ value:course.id==='viper-canyon'?2:+fireflies },
-      seeds:{ value:+seeds }, scraps:{ value:+scraps },
+      time: { value: 0 }, wind: { value: 0 }, resolution: { value: 1 },
+      tint: { value: tint },
+      petals: { value: +bloom }, sparks: { value: sparks },
+      seeds: { value: +seeds }, scraps: { value: +scraps },
     },
-    transparent:true, depthWrite:false,
-    vertexShader:`
+    transparent: true, depthWrite: false,
+    vertexShader: `
       uniform float time, resolution, petals, wind, sparks, seeds, scraps;
       varying float opacity, angle, trail, kind;
       void main() {
@@ -65,7 +71,7 @@ export function makeMotion(course: Course) {
         }
         if(cameraPosition.y<0.) opacity=0.;
       }`,
-    fragmentShader:`
+    fragmentShader: `
       varying float opacity, angle, trail, kind;
       uniform float petals, sparks, seeds, scraps;
       uniform vec3 tint;
@@ -111,21 +117,21 @@ export function makeMotion(course: Course) {
         #include <colorspace_fragment>
       }`,
   })
-  const particles = new Points(geo,material)
+  const particles = new Points(geo, material)
   particles.frustumCulled = false
   group.add(particles)
   // Tapered slips of air in the periphery. Only the thin ribbons are
   // rasterised. A full-screen blur would obscure the takeoff stripes.
   const strips = new BufferGeometry()
   const verts: number[] = []
-  for (let i=0; i<52; i++) {
-    for (const [x,y] of [[0,-1],[0,1],[1,1],[0,-1],[1,1],[1,-1]]) verts.push(x,y,i)
+  for (let i = 0; i < 52; i++) {
+    for (const [x, y] of [[0, -1], [0, 1], [1, 1], [0, -1], [1, 1], [1, -1]]) verts.push(x, y, i)
   }
-  strips.setAttribute('position',new Float32BufferAttribute(verts,3))
+  strips.setAttribute('position', new Float32BufferAttribute(verts, 3))
   const gusts = new ShaderMaterial({
-    side:DoubleSide, transparent:true, depthWrite:false, depthTest:false,
-    uniforms:{ time:{value:0}, wind:{value:0} },
-    vertexShader:`
+    side: DoubleSide, transparent: true, depthWrite: false, depthTest: false,
+    uniforms: { time: { value: 0 }, wind: { value: 0 } },
+    vertexShader: `
       uniform float time, wind;
       varying float strength;
       void main() {
@@ -142,30 +148,33 @@ export function makeMotion(course: Course) {
         strength=wind*wind*.52*sin(3.14159*age)*(1.-position.x);
         if(cameraPosition.y<0.) strength=0.;
       }`,
-    fragmentShader:`
+    fragmentShader: `
       varying float strength;
       void main() { gl_FragColor=vec4(.88,.97,1.,strength); }`,
   })
-  const streaks = new Mesh(strips,gusts)
+  const streaks = new Mesh(strips, gusts)
   streaks.renderOrder = 90
   streaks.frustumCulled = false
   group.add(streaks)
   return {
     group,
     update(time: number, height: number, speed: number, kick: number) {
-      group.visible = time>0
-      const wind = Math.min(1,Math.max(0,(speed-27)/30)+kick*.64)
+      group.visible = time > 0
+      const wind = Math.min(1, Math.max(0, (speed - 27) / 30) + kick * .64)
       gusts.uniforms.time.value = time
       gusts.uniforms.wind.value = wind
-      streaks.visible = wind>.08
+      streaks.visible = wind > .08
       material.uniforms.time.value = time
       material.uniforms.resolution.value = height
       material.uniforms.wind.value = wind
-      geo.setDrawRange(0,snow ? 900 : bloom || fireflies ? 620 : seeds || scraps ? 165 : 65+Math.round(wind*190))
+      const defaultCount = snow ? 900 : bloom || sparks > 0 ? 620 : seeds || scraps ? 165 : 65 + Math.round(wind * 190)
+      geo.setDrawRange(0, fixedCount ?? defaultCount)
     },
     dispose() {
       geo.dispose()
       material.dispose()
+      strips.dispose()
+      gusts.dispose()
     },
   }
 }

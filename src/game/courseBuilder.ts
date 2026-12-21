@@ -1,4 +1,4 @@
-import type { Course, Frame, Grade, Theme } from './types'
+import type { Course, Crossing, Frame, Grade, Theme } from './types'
 
 // Each key describes the ramp at one metre station. Yaw is measured from forward.
 type Key = [station: number, yawDegrees: number, height: number, bankPercent: number, halfWidth: number]
@@ -14,6 +14,12 @@ export interface Layout {
   gaps: [start: number, end: number, double?: boolean][]
   pads: [station: number, side: number, length?: number][]
   splits: number[]
+  medals?: [silver: number, gold: number]
+  recordNamespace?: string
+  minClearance?: number
+  crossings?: Crossing[]
+  glow?: number
+  budget?: { triangles: number; batches: number }
 }
 
 // A monotone Hermite curve rounds the joins without overshooting a crest or a turn.
@@ -79,6 +85,12 @@ export function buildCourse(layout: Layout): Course {
     gaps: layout.gaps.map(([start, end, double = false]) => ({ start, end, double })),
     boosts: layout.pads.map(([s, side, length = 8]) => ({ s, side, length })),
     checkpoints: layout.splits,
+    ...(layout.medals ? { medals: layout.medals } : {}),
+    ...(layout.recordNamespace ? { recordNamespace: layout.recordNamespace } : {}),
+    ...(layout.minClearance !== undefined ? { minClearance: layout.minClearance } : {}),
+    ...(layout.crossings ? { crossings: layout.crossings } : {}),
+    ...(layout.glow !== undefined ? { glow: layout.glow } : {}),
+    ...(layout.budget ? { budget: layout.budget } : {}),
     frame(s: number) {
       // Extend the entry and runout in a straight line for camera look-ahead.
       if (s < 0 || s >= length) {

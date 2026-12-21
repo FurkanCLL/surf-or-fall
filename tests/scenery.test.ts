@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { Mesh, type Group } from 'three'
 import { courses } from '../src/game/courses'
 import type { Course, Frame } from '../src/game/types'
+import { getMapWorld } from '../src/maps/worlds'
 import { makeScenery } from '../src/world/scenery'
 
 type Point = [forward: number, across: number, above: number]
@@ -123,15 +124,23 @@ function inspect(group: Group, course?: Course) {
   // frustum-culled sections and the skylines have detailed facades.
   const long = course && (course.length >= 3500 || course.theme==='venice' || course.theme==='meadow' || course.theme==='paper')
   const city = course?.theme === 'city'
-  assert.ok(triangles > 0 && triangles <= (!course || long ? 320_000 : city ? 245_000 : 170_000),
+  const maxTriangles = course?.budget?.triangles ?? (!course || long ? 320_000 : city ? 245_000 : 170_000)
+  const maxBatches = course?.budget?.batches ?? (!course || long ? 55 : city ? 44 : 32)
+  assert.ok(triangles > 0 && triangles <= maxTriangles,
     (course?.name ?? group.name)+' has '+triangles+' scenery triangles')
-  assert.ok(group.children.length <= (!course || long ? 55 : city ? 44 : 32),
+  assert.ok(group.children.length <= maxBatches,
     (course?.name ?? group.name)+' has '+group.children.length+' scenery batches')
   return hash.digest('hex')
 }
 
 test('landmarks clear every ride corridor and stay within the scenery budget', () => {
-  for (const course of courses) inspect(makeScenery(course), course)
+  for (const course of courses) {
+    const world = getMapWorld(course.id)
+    if (course.glow !== undefined) {
+      assert.equal(course.glow, world.palette.light, course.name + ' glow matches palette light')
+    }
+    inspect(makeScenery(course), course)
+  }
 })
 
 test('the runout has a skyline in the forward sightline of every finish', () => {

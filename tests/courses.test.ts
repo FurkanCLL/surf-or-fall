@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { courses } from '../src/game/courses'
+import { medal } from '../src/game/medals'
 import { point, incline } from '../src/game/types'
 
 test('each environment has an independent route at every grade', () => {
@@ -47,7 +48,7 @@ test('course geometry is continuous, navigable and above the water', () => {
       for (const side of [-1, 1]) {
         const edge = point(f, side * f.width)
         const oldEdge = point(prev, side * prev.width)
-        const clearance = course.theme==='venice' ? 3.5 : 14
+        const clearance = course.minClearance ?? (course.theme === 'venice' ? 3.5 : 14)
         assert.ok(edge.y >= clearance && edge.z < oldEdge.z, label)
         assert.ok(Math.abs(edge.y - oldEdge.y) < .75, label)
       }
@@ -99,5 +100,14 @@ test('wide transfers favour Hard courses and preserve single jumps for beginners
     if (course.grade==='Easy') assert.equal(doubles,0)
     if (course.grade==='Hard') assert.ok(doubles>=4 && doubles<course.gaps.length/2)
     assert.ok(extended>0 && extended<course.boosts.length/3,course.name)
+  }
+})
+
+test('every course resolves valid silver and gold medal targets', () => {
+  for (const course of courses) {
+    const silver = medal(course, 9999).target
+    assert.ok(typeof silver === 'number' && Number.isFinite(silver) && silver > 0, course.id + ' silver')
+    const gold = medal(course, silver).target
+    assert.ok(typeof gold === 'number' && Number.isFinite(gold) && gold > 0 && gold < silver, course.id + ' gold')
   }
 })

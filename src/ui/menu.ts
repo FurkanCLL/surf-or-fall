@@ -61,8 +61,8 @@ function openLibrary(profile: Profile, select: (course?: Course) => void) {
       const cover = coverFor(course)
       button.innerHTML = `<img src="${cover}" alt="" width="512" height="288">
         <b>${course.name}</b><span>${grade(course)}</span>
-        ${best ? '<span class="record" data-rank="'+medal(course.id,best.time).rank+'">'+icon('trophy')+clock(best.time)+'</span>' : ''}`
-      if (best) button.setAttribute('aria-label',course.name+', '+medal(course.id,best.time).rank+', '+clock(best.time))
+        ${best ? '<span class="record" data-rank="'+medal(course,best.time).rank+'">'+icon('trophy')+clock(best.time)+'</span>' : ''}`
+      if (best) button.setAttribute('aria-label',course.name+', '+medal(course,best.time).rank+', '+clock(best.time))
       button.onclick = () => {
         dialog('library').close()
         select(course)
@@ -87,7 +87,7 @@ function openLibrary(profile: Profile, select: (course?: Course) => void) {
 export function paintSelection(profile: Profile, random: boolean) {
   const {course,records} = profile
   // Carry the current sky's light onto the edges of the title lettering.
-  const {light} = paletteFor(course)
+  const light = course.glow ?? paletteFor(course).light
   el('home').style.setProperty('--glow','#'+light.toString(16).padStart(6,'0'))
   el('title').textContent = course.name
   el('difficulty').innerHTML = grade(course)
@@ -97,7 +97,7 @@ export function paintSelection(profile: Profile, random: boolean) {
   const best = records.get(course.id)
   el('personal').hidden = !best
   el('personal').innerHTML = best ? icon('trophy') + clock(best.time) : ''
-  el('personal').dataset.rank = best ? medal(course.id,best.time).rank : ''
+  el('personal').dataset.rank = best ? medal(course,best.time).rank : ''
   const details = el('title').parentElement!
   details.classList.remove('reveal')
   void details.offsetWidth

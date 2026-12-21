@@ -1,9 +1,10 @@
 import { buildCourse, type Layout } from './courseBuilder'
 import { cloudLayout } from './cloud'
 import { groveLayout } from './grove'
-import { venice } from './venice'
-import { goldenFields } from './goldenFields'
-import { paperWorld } from './paperWorld'
+import { goldenFields, meadowCrossings } from './goldenFields'
+import { snowlineLayout } from '../maps/snowline/course'
+import { venice } from '../maps/venice/course'
+import { paperWorld } from '../maps/paper-world/course'
 import type { Course } from './types'
 
 // Keys are [distance, heading in degrees, elevation, bank in %, half-width].
@@ -25,20 +26,7 @@ const layouts: Layout[] = [
     pads: [[83, .48], [249, -.46, 14], [334, -.5], [505, .46], [608, .48], [796, -.5, 22], [901, .48], [1058, .45]],
     splits: [290, 565, 845],
   },
-  {
-    id: 'snowline', name: 'Mountains', theme: 'alpine', grade: 'Easy', seed: 102,
-    // A broad glacial bowl feeds a succession of rising shelves.
-    keys: [
-      [0, 0, 70, -68, 13], [108, -46, 40, -73, 12], [182, -22, 29, -48, 12],
-      [302, 45, 37, 52, 13], [359, 47, 49, 64, 11], [466, -13, 36, 68, 12],
-      [567, -42, 44, -58, 12], [636, -20, 58, -75, 12], [735, 28, 46, -47, 11],
-      [801, 41, 54, 51, 11], [915, -24, 35, 75, 13], [1054, -12, 28, -59, 12],
-      [1135, 23, 39, -65, 12], [1220, 0, 29, -38, 13],
-    ],
-    gaps: [[203, 228], [369, 400], [663, 690], [812, 841], [1096, 1124]],
-    pads: [[60, -.43], [150, -.52], [294, .47, 18], [487, -.45], [589, -.53], [757, .42], [930, .47, 14], [1022, -.51], [1183, .46]],
-    splits: [323, 605, 896],
-  },
+  snowlineLayout,
   {
     id: 'red-mesa', name: 'Canyon', theme: 'desert', grade: 'Easy', seed: 103,
     // Two long horseshoes with an undulating straight down the middle.
@@ -328,7 +316,12 @@ const layouts: Layout[] = [
   },
 ]
 
+const goldenFieldsLayout: Layout = {
+  ...goldenFields,
+  crossings: meadowCrossings.map(c => ({ s: c.s, span: c.kind === 'bridge' ? 12 : 7, range: 24 })),
+}
+
 // One order for the picker, menu arrows, results and spectator playlist.
 const rank = { Easy:0, Medium:1, Hard:2 }
-export const courses: Course[] = [...layouts,cloudLayout,groveLayout,venice,goldenFields,paperWorld]
+export const courses: Course[] = [...layouts,cloudLayout,groveLayout,venice,goldenFieldsLayout,paperWorld]
   .sort((a,b)=>rank[a.grade]-rank[b.grade]).map(buildCourse)

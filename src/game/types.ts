@@ -1,5 +1,5 @@
 // The same station and lateral offset describe a point in physics and in the world.
-export type Theme = 'coast' | 'alpine' | 'desert' | 'city' | 'sakura' | 'aurora' | 'cloud' | 'grove' | 'venice' | 'meadow' | 'paper'
+export type Theme = string
 export type Grade = 'Easy' | 'Medium' | 'Hard'
 export interface Frame {
   x: number
@@ -14,6 +14,8 @@ export interface Frame {
 export interface Gap { start: number; end: number; double: boolean }
 // Station is the pad centre, length runs along the route, side is a fraction of half-width.
 export interface Boost { s: number; side: number; length: number }
+// Overhead crossing shadow band baked into the ramp deck.
+export interface Crossing { s: number; span: number; range?: number }
 export interface Course {
   id: string
   name: string
@@ -25,6 +27,12 @@ export interface Course {
   gaps: Gap[]
   boosts: Boost[]
   checkpoints: number[]
+  medals?: [silver: number, gold: number]
+  recordNamespace?: string
+  minClearance?: number
+  crossings?: Crossing[]
+  glow?: number
+  budget?: { triangles: number; batches: number }
 }
 export interface Rider {
   s: number

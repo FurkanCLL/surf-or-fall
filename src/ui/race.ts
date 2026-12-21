@@ -49,7 +49,7 @@ export function updateHud(ride: Ride) {
 
 export function showResult(ride: Ride, next: Course, profile: Profile, previous?: number) {
   const {course, elapsed} = ride
-  const score = medal(course.id,elapsed)
+  const score = medal(course,elapsed)
   const best = profile.records.get(course.id)!
   const improved = previous !== undefined && elapsed < previous
   const art = el('result-art') as HTMLImageElement

@@ -4,10 +4,7 @@ import {
   MeshLambertMaterial, PlaneGeometry, ShaderMaterial, SRGBColorSpace, TubeGeometry, Vector3,
 } from 'three'
 import { point, type Course, type Frame } from '../game/types'
-import type { Palette } from './palette'
-import { bridges } from '../game/venice'
-import { meadowCrossings } from '../game/goldenFields'
-import { paperCrossings } from '../game/paperWorld'
+import type { MapWorld, Palette, TrackStyleConfig } from './types'
 
 // Lines are drawn in course space. The filtering width follows screen pixels,
 // so a seam remains thin instead of shimmering as it recedes into the distance.
@@ -42,7 +39,7 @@ const deckFragment = `
     float shine=pow(max(0.,dot(reflect(normalize(ray),normal),light)),28.);
     vec3 shade=mix(vec3(.42,.56,.71),vec3(.97,.95,.90),brightness)*.93;
     shade=mix(shade,shade*vec3(.17,.22,.46)+accent*.034,night);
-    // Venice picks up warm Istrian stone and reflected lagoon light.
+    // Canal decks pick up warm stone and reflected lagoon light.
     if(canal>0.) {
       shade=mix(vec3(.64,.83,.83),vec3(1.,.884,.68),.38+.54*brightness);
       shade+=vec3(.025,.081,.072)*cos(u*5.+s*.047);
@@ -138,14 +135,15 @@ const deckFragment = `
   }
 `
 
-function deckMaterial(palette: Palette, fog: FogExp2, course: Course) {
+function deckMaterial(palette: Palette, fog: FogExp2, course: Course, trackCfg?: TrackStyleConfig) {
+  const deckStyle = trackCfg?.deckStyle ?? 'standard'
   return new ShaderMaterial({
     uniforms: {
       accent: { value: new Color(palette.accent) }, boost: { value: new Color(palette.pad) },
       fogColor: { value: fog.color }, fogDensity: { value: fog.density },
       night: { value: +palette.dark }, sunlight: { value: new Color(palette.light) },
-      finish: { value: course.length }, canal: { value: +(course.theme==='venice') },
-      meadow: { value: +(course.theme==='meadow') }, paper: { value: +(course.theme==='paper') },
+      finish: { value: course.length }, canal: { value: +(deckStyle === 'canal') },
+      meadow: { value: +(deckStyle === 'meadow') }, paper: { value: +(deckStyle === 'paper') },
     },
     vertexShader: `
       attribute vec4 ends;
@@ -164,87 +162,90 @@ function deckMaterial(palette: Palette, fog: FogExp2, course: Course) {
   })
 }
 
-function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, trim: MeshLambertMaterial, style: Palette) {
+function ramp(
+  course: Course,
+  start: number,
+  end: number,
+  deck: ShaderMaterial,
+  trim: MeshLambertMaterial,
+  style: Palette,
+  trackCfg?: TrackStyleConfig,
+) {
   const pos: number[] = [], uv: number[] = [], pads: number[] = [], ends: number[] = [], faces: number[] = []
   const hull: number[] = [], colors: number[] = [], triangles: number[] = []
   const stripe = new Color(style.accent)
-  const rail = new Color(course.theme==='venice' ? 0x16645d : course.theme==='meadow' ? 0x5c3c24 : course.theme==='paper' ? 0x264b75 : 0x263954)
-  const rib = new Color(course.theme==='venice' ? 0xb77a43 : course.theme==='meadow' ? 0xc98c38 : course.theme==='paper' ? 0xd9c7a6 : 0x546176)
+  const rail = new Color(trackCfg?.railColor ?? 0x263954)
+  const rib = new Color(trackCfg?.ribColor ?? 0x546176)
   const white = new Color(0xfffaf1)
-  const steps = Math.ceil((end-start)/1.4)
-  const divisions = ['venice','meadow','paper'].includes(course.theme) ? 20 : 10
-  const double = course.gaps.some(gap=>gap.start===end && gap.double)
+  const steps = Math.ceil((end - start) / 1.4)
+  const divisions = trackCfg?.divisions ?? 10
+  const double = course.gaps.some(gap => gap.start === end && gap.double)
+  const crossings = course.crossings
   // Sample extra rows across the face. This keeps changes of bank from
   // cutting diagonally through the rider's feet on a twisted panel.
-  for (let i=0; i<=steps; i++) {
-    const s = start+(end-start)*i/steps
+  for (let i = 0; i <= steps; i++) {
+    const s = start + (end - start) * i / steps
     const f = course.frame(s)
-    const bridge = course.theme==='venice'
-      ? bridges.find(c=>Math.abs(s-c.s)<23)
-      : course.theme==='meadow'
-        ? meadowCrossings.find(c=>Math.abs(s-c.s)<24)
-        : course.theme==='paper'
-          ? paperCrossings.find(c=>Math.abs(s-c.s)<24)
-          : undefined
+    const bridge = crossings?.find(c => Math.abs(s - c.s) < (c.range ?? 24))
     // Leave an empty sample between pads even on short back-to-back approaches.
-    const boost = course.boosts.find((b,index) => {
-      const prev = course.boosts[index-1]
-      return s<b.s+b.length/2+2 && s>b.s-b.length/2-31 && (!prev || s>prev.s+prev.length/2+4)
+    const boost = course.boosts.find((b, index) => {
+      const prev = course.boosts[index - 1]
+      return s < b.s + b.length / 2 + 2 && s > b.s - b.length / 2 - 31 && (!prev || s > prev.s + prev.length / 2 + 4)
     })
-    for (let j=0; j<=divisions; j++) {
-      const u = j*2/divisions-1
-      const p = point(f,u*f.width)
-      const k = pos.length/3
-      pos.push(p.x,p.y,p.z)
-      uv.push(u,s)
+    for (let j = 0; j <= divisions; j++) {
+      const u = j * 2 / divisions - 1
+      const p = point(f, u * f.width)
+      const k = pos.length / 3
+      pos.push(p.x, p.y, p.z)
+      uv.push(u, s)
       // Suppress interpolated ghost markings where a new pad comes into range.
-      pads.push((u-(boost?.side ?? 0))*f.width,boost ? s-boost.s : 12,boost ? 1 : 0,boost ? boost.length/2 : 4)
+      pads.push((u - (boost?.side ?? 0)) * f.width, boost ? s - boost.s : 12, boost ? 1 : 0, boost ? boost.length / 2 : 4)
       // Cast a soft band across the curved deck without another shadow pass.
       // The far side of the arch catches the sun a little later.
-      const span = bridge ? ('covered' in bridge ? (bridge.covered ? 11 : 6) : bridge.kind === 'bridge' ? 12 : 7) : 0
+      const span = bridge ? bridge.span : 0
       const shade = bridge ? MathUtils.smoothstep(
-        span-Math.abs(s-bridge.s-2-u*2.7),-2,3) : 0
-      ends.push(s-start,end-s,+double,shade)
+        span - Math.abs(s - bridge.s - 2 - u * 2.7), -2, 3) : 0
+      ends.push(s - start, end - s, +double, shade)
       if (i && j) {
-        const a = k-divisions-2
-        faces.push(a,a+1,k, a,k,k-1)
+        const a = k - divisions - 2
+        faces.push(a, a + 1, k, a, k, k - 1)
       }
     }
     // A folded keel and inset coloured rails give every ramp a solid silhouette.
-    const profile: [number,number,Color][] = [
-      [-1,0,white],[-1,-.18,stripe],[-1,-.73,stripe],[-.99,-.8,rail],
-      [-.986,-1.16,rail],[-.94,-1.25,rib],[0,-3.15,rail],
-      [.94,-1.25,rib],[.986,-1.16,rail],[.99,-.8,rail],[1,-.73,stripe],[1,-.18,stripe],[1,0,white],
+    const profile: [number, number, Color][] = [
+      [-1, 0, white], [-1, -.18, stripe], [-1, -.73, stripe], [-.99, -.8, rail],
+      [-.986, -1.16, rail], [-.94, -1.25, rib], [0, -3.15, rail],
+      [.94, -1.25, rib], [.986, -1.16, rail], [.99, -.8, rail], [1, -.73, stripe], [1, -.18, stripe], [1, 0, white],
     ]
-    for (let j=0; j<profile.length; j++) {
-      const [u,h,c] = profile[j]
-      const p = point(f,u*f.width,h)
-      const k = hull.length/3
-      hull.push(p.x,p.y,p.z)
-      colors.push(c.r,c.g,c.b)
+    for (let j = 0; j < profile.length; j++) {
+      const [u, h, c] = profile[j]
+      const p = point(f, u * f.width, h)
+      const k = hull.length / 3
+      hull.push(p.x, p.y, p.z)
+      colors.push(c.r, c.g, c.b)
       if (i && j) {
-        const a = k-profile.length-1
-        triangles.push(a,k,a+1, a,k-1,k)
+        const a = k - profile.length - 1
+        triangles.push(a, k, a + 1, a, k - 1, k)
       }
-      if ((i===0 || i===steps) && j>0 && j<profile.length-1) {
-        triangles.push(k-j,k,k+1)
+      if ((i === 0 || i === steps) && j > 0 && j < profile.length - 1) {
+        triangles.push(k - j, k, k + 1)
       }
     }
   }
   const geo = new BufferGeometry()
-  geo.setAttribute('position',new Float32BufferAttribute(pos,3))
-  geo.setAttribute('uv',new Float32BufferAttribute(uv,2))
-  geo.setAttribute('boostLine',new Float32BufferAttribute(pads,4))
-  geo.setAttribute('ends',new Float32BufferAttribute(ends,4))
+  geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
+  geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+  geo.setAttribute('boostLine', new Float32BufferAttribute(pads, 4))
+  geo.setAttribute('ends', new Float32BufferAttribute(ends, 4))
   geo.setIndex(faces)
   geo.computeVertexNormals()
   const base = new BufferGeometry()
-  base.setAttribute('position',new Float32BufferAttribute(hull,3))
-  base.setAttribute('color',new Float32BufferAttribute(colors,3))
+  base.setAttribute('position', new Float32BufferAttribute(hull, 3))
+  base.setAttribute('color', new Float32BufferAttribute(colors, 3))
   base.setIndex(triangles)
   base.computeVertexNormals()
-  const mesh = new Mesh(geo,deck)
-  mesh.add(new Mesh(base,trim))
+  const mesh = new Mesh(geo, deck)
+  mesh.add(new Mesh(base, trim))
   return mesh
 }
 
@@ -255,62 +256,62 @@ function takeoffSigns(course: Course) {
   for (const gap of course.gaps) {
     if (!gap.double) continue
     const f = course.frame(gap.start)
-    for (const side of [-1,1]) {
-      const base = point(f,side*f.width)
-      const face = (color:number,depth:number, ...pairs:number[][]) => {
+    for (const side of [-1, 1]) {
+      const base = point(f, side * f.width)
+      const face = (color: number, depth: number, ...pairs: number[][]) => {
         const tint = new Color(color)
-        const add = ([x,y]:number[]) => {
-          const offset = side*(x+1.25)
-          vertices.push(base.x+Math.cos(f.heading)*offset-depth*Math.sin(f.heading),
-            base.y+y,base.z+Math.sin(f.heading)*offset+depth*Math.cos(f.heading))
-          colors.push(tint.r,tint.g,tint.b)
+        const add = ([x, y]: number[]) => {
+          const offset = side * (x + 1.25)
+          vertices.push(base.x + Math.cos(f.heading) * offset - depth * Math.sin(f.heading),
+            base.y + y, base.z + Math.sin(f.heading) * offset + depth * Math.cos(f.heading))
+          colors.push(tint.r, tint.g, tint.b)
         }
-        for (let i=2;i<pairs.length;i++) {
-          add(pairs[0]); add(pairs[i-1]); add(pairs[i])
+        for (let i = 2; i < pairs.length; i++) {
+          add(pairs[0]); add(pairs[i - 1]); add(pairs[i])
         }
       }
-      face(0x10233c,0,[-1.28,-.35],[.48,-.35],[1.23,4.14],[0,4.96],[-1.23,4.14])
-      face(0xffcc3b,.035,[-1.28,.05],[.6,.05],[.68,.56],[-1.28,.56])
-      for (const h of [2.4,3.8]) {
-        for (const dir of [-1,1]) {
-          face(0xffcc3b,.05,[0,h],[dir*.82,h-.55],[dir*.82,h+.14],[0,h+.7])
+      face(0x10233c, 0, [-1.28, -.35], [.48, -.35], [1.23, 4.14], [0, 4.96], [-1.23, 4.14])
+      face(0xffcc3b, .035, [-1.28, .05], [.6, .05], [.68, .56], [-1.28, .56])
+      for (const h of [2.4, 3.8]) {
+        for (const dir of [-1, 1]) {
+          face(0xffcc3b, .05, [0, h], [dir * .82, h - .55], [dir * .82, h + .14], [0, h + .7])
         }
       }
     }
   }
   const geo = new BufferGeometry()
-  geo.setAttribute('position',new Float32BufferAttribute(vertices,3))
-  geo.setAttribute('color',new Float32BufferAttribute(colors,3))
-  return new Mesh(geo,new MeshBasicMaterial({vertexColors:true,side:DoubleSide}))
+  geo.setAttribute('position', new Float32BufferAttribute(vertices, 3))
+  geo.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  return new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }))
 }
 
 // A broad arch clears the highest jump even on the uphill side.
-function gate(course: Course, f: Frame, label: string, style: Palette, last: boolean) {
+function gate(f: Frame, label: string, style: Palette, last: boolean, gateColor: number) {
   const group = new Group()
-  group.position.set(f.x,f.y,f.z)
+  group.position.set(f.x, f.y, f.z)
   group.rotation.y = -f.heading
   const spread = f.width + .4
-  const top = 19 + Math.abs(f.bank)*f.width + (f.bowl ?? 0)
+  const top = 19 + Math.abs(f.bank) * f.width + (f.bowl ?? 0)
   const arch = new CatmullRomCurve3([
-    new Vector3(-spread,-f.width*f.bank-1,0),
-    new Vector3(-spread,top-6,0), new Vector3(-spread+4,top-1,0),
-    new Vector3(0,top,0),
-    new Vector3(spread-4,top-1,0), new Vector3(spread,top-6,0),
-    new Vector3(spread,f.width*f.bank-1,0),
+    new Vector3(-spread, -f.width * f.bank - 1, 0),
+    new Vector3(-spread, top - 6, 0), new Vector3(-spread + 4, top - 1, 0),
+    new Vector3(0, top, 0),
+    new Vector3(spread - 4, top - 1, 0), new Vector3(spread, top - 6, 0),
+    new Vector3(spread, f.width * f.bank - 1, 0),
   ])
-  const dark = new MeshLambertMaterial({ color:course.theme==='venice' ? 0x925332 : course.theme==='meadow' ? 0x6a4326 : course.theme==='paper' ? 0x29466e : 0x233349 })
-  const colour = new MeshBasicMaterial({ color:last ? 0xfafff7 : style.accent })
-  const pipe = new Mesh(new TubeGeometry(arch,48,.65,8),dark)
-  const rim = new Mesh(new TubeGeometry(arch,48,.26,6),colour)
+  const dark = new MeshLambertMaterial({ color: gateColor })
+  const colour = new MeshBasicMaterial({ color: last ? 0xfafff7 : style.accent })
+  const pipe = new Mesh(new TubeGeometry(arch, 48, .65, 8), dark)
+  const rim = new Mesh(new TubeGeometry(arch, 48, .26, 6), colour)
   rim.position.z = .55
-  group.add(pipe,rim)
-  for (const dir of [-1,1]) {
-    const pylon = new Mesh(new BoxGeometry(1.7,5,2.7),dark)
-    pylon.position.set(spread*dir,dir*f.width*f.bank+1.7,0)
-    const cap = new Mesh(new BoxGeometry(1.8,.4,2.8),colour)
+  group.add(pipe, rim)
+  for (const dir of [-1, 1]) {
+    const pylon = new Mesh(new BoxGeometry(1.7, 5, 2.7), dark)
+    pylon.position.set(spread * dir, dir * f.width * f.bank + 1.7, 0)
+    const cap = new Mesh(new BoxGeometry(1.8, .4, 2.8), colour)
     cap.position.copy(pylon.position)
     cap.position.y += 1.86
-    group.add(pylon,cap)
+    group.add(pylon, cap)
   }
   if (!last) return group
   const board = document.createElement('canvas')
@@ -318,31 +319,45 @@ function gate(course: Course, f: Frame, label: string, style: Palette, last: boo
   board.height = 128
   const ctx = board.getContext('2d')!
   ctx.fillStyle = '#132334'
-  ctx.fillRect(0,0,512,128)
+  ctx.fillRect(0, 0, 512, 128)
   ctx.font = 'italic 900 85px Arial, sans-serif'
   ctx.fillStyle = 'white'
   ctx.textAlign = 'center'
-  ctx.fillText(label,256,96)
+  ctx.fillText(label, 256, 96)
   const map = new CanvasTexture(board)
   map.colorSpace = SRGBColorSpace
-  const sign = new Mesh(new PlaneGeometry(11,2.75),new MeshBasicMaterial({map}))
-  sign.position.set(0,top,.9)
+  const sign = new Mesh(new PlaneGeometry(11, 2.75), new MeshBasicMaterial({ map }))
+  sign.position.set(0, top, .9)
   group.add(sign)
   return group
 }
 
-export function makeTrack(course: Course, style: Palette, fog: FogExp2) {
+export function makeTrack(course: Course, world: MapWorld, fog: FogExp2) {
+  const style = world.palette
+  const trackCfg = world.track
   const track = new Group()
-  const deck = deckMaterial(style,fog,course)
-  const trim = new MeshLambertMaterial({vertexColors:true,side:DoubleSide})
-  let start = -44
-  for (const gap of course.gaps) {
-    track.add(ramp(course,start,gap.start,deck,trim,style))
-    start = gap.end
+  if (trackCfg?.customDeck) {
+    const built = trackCfg.customDeck({ course, style, fog })
+    if (built instanceof Group) {
+      track.add(built)
+    } else {
+      track.add(built.group)
+      if (built.update) track.userData.animations = [{ update: built.update }]
+      if (built.dispose) track.userData.disposers = [built.dispose]
+    }
+  } else {
+    const deck = deckMaterial(style, fog, course, trackCfg)
+    const trim = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+    let start = -44
+    for (const gap of course.gaps) {
+      track.add(ramp(course, start, gap.start, deck, trim, style, trackCfg))
+      start = gap.end
+    }
+    track.add(ramp(course, start, course.length + 55, deck, trim, style, trackCfg))
   }
-  track.add(ramp(course,start,course.length+55,deck,trim,style))
-  if (course.gaps.some(gap=>gap.double)) track.add(takeoffSigns(course))
-  course.checkpoints.forEach(s => track.add(gate(course,course.frame(s),'',style,false)))
-  track.add(gate(course,course.frame(course.length),'FINISH',style,true))
+  if (course.gaps.some(gap => gap.double)) track.add(takeoffSigns(course))
+  const gateColor = trackCfg?.gateColor ?? 0x233349
+  course.checkpoints.forEach(s => track.add(gate(course.frame(s), '', style, false, gateColor)))
+  track.add(gate(course.frame(course.length), 'FINISH', style, true, gateColor))
   return track
 }

@@ -1,10 +1,10 @@
 import {
   BackSide, Color, DataTexture, DirectionalLight, Group, HemisphereLight, LinearFilter,
-  Mesh, PlaneGeometry, RedFormat, RepeatWrapping, ShaderMaterial, SphereGeometry, Vector3,
+  Matrix4, Mesh, PlaneGeometry, RedFormat, RepeatWrapping, ShaderMaterial, SphereGeometry, Vector3,
 } from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import type { Course } from '../game/types'
-import type { Palette } from './palette'
+import type { MapWorld } from './types'
 
 // A tiny, tileable noise texture supplies both the cloud field and the ocean ripples.
 function makeNoise() {
@@ -321,74 +321,142 @@ const oceanShader = `
   }
 `
 
-export function makeAtmosphere(course: Course, style: Palette) {
+const waterVertexShader = `
+  uniform mat4 textureMatrix;
+  varying vec4 projected;
+  varying vec3 world;
+  void main() {
+    projected=textureMatrix*vec4(position,1.);
+    world=(modelMatrix*vec4(position,1.)).xyz;
+    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+  }
+`
+
+export function makeAtmosphere(course: Course, world: MapWorld) {
+  const style = world.palette
+  const skyCfg = world.sky
+  const waterCfg = world.water
+  const shadowOffset = world.shadowOffset ?? [-197, 248, -126]
   const group = new Group()
   const grain = makeNoise()
   const sun = new Vector3(style.azimuth, style.elevation, -1).normalize()
-  const sky = new Mesh(new SphereGeometry(1200, 40, 20), new ShaderMaterial({
-    side: BackSide, depthWrite: false,
-    uniforms: {
-      grain: { value: grain }, sun: { value: sun }, t: { value: 0 },
-      zenith: { value: new Color(style.zenith) }, horizon: { value: new Color(style.horizon) },
-      haze: { value: new Color(style.haze) }, glow: { value: new Color(style.light) },
-      peak: { value: course.theme === 'alpine' ? .42 : ['city','venice'].includes(course.theme) ? .12 : .236 },
-      night: { value: +style.dark }, polar: { value: +(course.theme === 'aurora') },
-      planet: { value: +(course.id==='eventide') }, storm: { value: +(course.id==='typhoon') },
-      forest: { value: +(course.theme === 'grove') }, metro: { value: +(course.id==='skyline') }, neonMoon:{value:+(course.id==='night-shift')},
-      paper: { value: +(course.theme === 'paper') },
-      seed: { value: course.seed % 177 },
-    },
-    vertexShader: `
-      varying vec3 direction;
-      void main() {
-        direction=position;
-        gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
-      }
-    `,
-    fragmentShader: skyShader,
-  }))
-  sky.frustumCulled = false
-  sky.renderOrder = 50
-  const water = new Reflector(new PlaneGeometry(6200, course.length+3600), {
-    textureWidth: 512, textureHeight: 320, multisample: 0, clipBias: .002,
-    shader: {
-      name: 'Tidal water',
+
+  let updateSky: (time: number) => void
+  let disposeSky: (() => void) | undefined
+  if (skyCfg?.custom) {
+    const customSky = skyCfg.custom({ course, style, grain, sun })
+    group.add(customSky.group)
+    updateSky = time => customSky.update?.(time)
+    disposeSky = () => customSky.dispose?.()
+  } else {
+    const sky = new Mesh(new SphereGeometry(1200, 40, 20), new ShaderMaterial({
+      side: BackSide, depthWrite: false,
       uniforms: {
-        color: { value: null }, textureMatrix: { value: null }, tDiffuse: { value: null },
-        grain: { value: null }, sun: { value: sun }, t: { value: 0 }, mirrors: { value: 1 },
-        deep: { value: new Color(style.deep) }, shoal: { value: new Color(style.shoal) },
-        glow: { value: new Color(style.light) }, haze: { value: new Color(style.haze) },
-        dry: { value: +(course.id==='dry-river') }, lava:{value:+(course.id==='viper-canyon')},
-        snow:{value:+(course.id==='avalanche')}, rough:{value:+(course.id==='typhoon')}, night: { value: +style.dark },
-        clouds: { value: +(course.theme === 'cloud') },
-        paper: { value: +(course.theme === 'paper') },
+        grain: { value: grain }, sun: { value: sun }, t: { value: 0 },
+        zenith: { value: new Color(style.zenith) }, horizon: { value: new Color(style.horizon) },
+        haze: { value: new Color(style.haze) }, glow: { value: new Color(style.light) },
+        peak: { value: skyCfg?.peak ?? .236 },
+        night: { value: +style.dark }, polar: { value: +(skyCfg?.polar ?? false) },
+        planet: { value: +(skyCfg?.planet ?? false) }, storm: { value: +(skyCfg?.storm ?? false) },
+        forest: { value: +(skyCfg?.forest ?? false) }, metro: { value: +(skyCfg?.metro ?? false) },
+        neonMoon: { value: +(skyCfg?.neonMoon ?? false) },
+        paper: { value: +(skyCfg?.paper ?? false) },
+        seed: { value: course.seed % 177 },
       },
       vertexShader: `
-        uniform mat4 textureMatrix;
-        varying vec4 projected;
-        varying vec3 world;
+        varying vec3 direction;
         void main() {
-          projected=textureMatrix*vec4(position,1.);
-          world=(modelMatrix*vec4(position,1.)).xyz;
-          gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+          direction=position;
+          gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);
         }
       `,
-      fragmentShader: oceanShader,
-    },
-  })
-  water.rotation.x = -Math.PI/2
-  water.position.z = -course.length / 2
-  const waterMaterial = water.material as ShaderMaterial
-  waterMaterial.uniforms.grain.value = grain
-  const reflect = water.onBeforeRender
+      fragmentShader: skyShader,
+    }))
+    sky.frustumCulled = false
+    sky.renderOrder = 50
+    group.add(sky)
+    updateSky = time => { sky.material.uniforms.t.value = time }
+  }
+
+  let updateWater: (time: number, quality: boolean) => void
+  let disposeWater: (() => void) | undefined
+  if (waterCfg?.custom) {
+    const customWater = waterCfg.custom({ course, style, grain, sun })
+    group.add(customWater.group)
+    const allowMirrors = waterCfg.reflections !== false
+    updateWater = (time, quality) => customWater.update?.(time, quality && allowMirrors)
+    disposeWater = () => customWater.dispose?.()
+  } else {
+    const useReflector = waterCfg?.reflections !== false
+    const waterUniforms = {
+      color: { value: null },
+      textureMatrix: { value: useReflector ? null : new Matrix4() },
+      tDiffuse: { value: null },
+      grain: { value: useReflector ? null : grain },
+      sun: { value: sun },
+      t: { value: 0 },
+      mirrors: { value: useReflector ? 1 : 0 },
+      deep: { value: new Color(style.deep) },
+      shoal: { value: new Color(style.shoal) },
+      glow: { value: new Color(style.light) },
+      haze: { value: new Color(style.haze) },
+      dry: { value: +(waterCfg?.dry ?? false) },
+      lava: { value: +(waterCfg?.lava ?? false) },
+      snow: { value: +(waterCfg?.snow ?? false) },
+      rough: { value: +(waterCfg?.rough ?? false) },
+      night: { value: +style.dark },
+      clouds: { value: +(waterCfg?.clouds ?? false) },
+      paper: { value: +(waterCfg?.paper ?? false) },
+    }
+    const plane = new PlaneGeometry(6200, course.length + 3600)
+    if (useReflector) {
+      const reflector = new Reflector(plane, {
+        textureWidth: 512, textureHeight: 320, multisample: 0, clipBias: .002,
+        shader: {
+          name: 'Tidal water',
+          uniforms: waterUniforms,
+          vertexShader: waterVertexShader,
+          fragmentShader: oceanShader,
+        },
+      })
+      reflector.rotation.x = -Math.PI / 2
+      reflector.position.z = -course.length / 2
+      const waterMaterial = reflector.material as ShaderMaterial
+      waterMaterial.uniforms.grain.value = grain
+      const reflect = reflector.onBeforeRender
+      group.add(reflector)
+      updateWater = (time, quality) => {
+        reflector.onBeforeRender = quality ? reflect : skipReflection
+        waterMaterial.uniforms.mirrors.value = +quality
+        waterMaterial.uniforms.t.value = time
+      }
+      disposeWater = () => reflector.getRenderTarget().dispose()
+    } else {
+      // Skip allocating a Reflector render target when reflections are disabled.
+      const waterMaterial = new ShaderMaterial({
+        uniforms: waterUniforms,
+        vertexShader: waterVertexShader,
+        fragmentShader: oceanShader,
+      })
+      const water = new Mesh(plane, waterMaterial)
+      water.rotation.x = -Math.PI / 2
+      water.position.z = -course.length / 2
+      group.add(water)
+      updateWater = time => {
+        waterMaterial.uniforms.mirrors.value = 0
+        waterMaterial.uniforms.t.value = time
+      }
+    }
+  }
+
   // The key light is steeper than the visible sun to keep the sloping run readable.
   const key = new DirectionalLight(style.dark ? 0xb1c3ff : style.light, style.dark ? 1.45 : 2.48)
   const fill = new HemisphereLight(style.dark ? 0xc3ceff : 0xe7f4ff, style.dark ? 0x74538b : 0xffc7aa, style.dark ? 1.3 : 1.55)
-  group.add(key,key.target,fill,sky,water)
+  group.add(key, key.target, fill)
   // The scenery is static. Bake the nearby shadow once, then only move it
   // after the rider has travelled a long way beyond its previous centre.
-  key.shadow.mapSize.set(2048,2048)
-  Object.assign(key.shadow.camera,{left:-205,right:205,top:205,bottom:-205,near:1,far:720})
+  key.shadow.mapSize.set(2048, 2048)
+  Object.assign(key.shadow.camera, { left: -205, right: 205, top: 205, bottom: -205, near: 1, far: 720 })
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias = .19
   key.shadow.bias = -.00027
@@ -399,24 +467,22 @@ export function makeAtmosphere(course: Course, style: Palette) {
     group, grain,
     update(time: number, quality: boolean, station: number) {
       key.castShadow = quality && !style.dark
-      if (Math.abs(station-shadowStation)>100) {
-        const centre = course.frame(station+80)
-        key.target.position.set(centre.x,centre.y,centre.z)
-        if (course.theme==='venice') key.position.set(-164,228,124)
-        else key.position.set(-197,248,-126)
+      if (Math.abs(station - shadowStation) > 100) {
+        const centre = course.frame(station + 80)
+        key.target.position.set(centre.x, centre.y, centre.z)
+        key.position.set(shadowOffset[0], shadowOffset[1], shadowOffset[2])
         key.position.add(key.target.position)
         key.shadow.needsUpdate = true
         shadowStation = station
       }
-      const mirrors = quality && !['dry-river','viper-canyon','avalanche','cloudspire','paper-world'].includes(course.id)
-      water.onBeforeRender = mirrors ? reflect : skipReflection
-      waterMaterial.uniforms.mirrors.value = +mirrors
-      waterMaterial.uniforms.t.value = sky.material.uniforms.t.value = time
+      updateWater(time, quality)
+      updateSky(time)
     },
     dispose() {
       key.shadow.dispose()
       grain.dispose()
-      water.getRenderTarget().dispose()
+      disposeSky?.()
+      disposeWater?.()
     },
   }
 }
