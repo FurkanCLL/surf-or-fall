@@ -1,7 +1,7 @@
 {
   "name": "surf-or-fall",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "artwork": "node scripts/artwork.mjs",
     "preview": "vite preview",
     "test": "tsx --test tests/*.test.ts",
+    "gallery": "node tests/browser/gallery.mjs",
     "thumbnails": "node tests/browser/thumbnails.mjs",
     "test:browser": "node tests/browser/menu.mjs && node tests/browser/game.mjs && node tests/browser/sound.mjs"
   },

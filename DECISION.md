@@ -97,3 +97,13 @@ Use one seeded texture atlas for Venetian facades and tile roofs. Place solid ra
 Generate static policy pages from the same English articles used in Settings. These articles are available without WebGL. Use the owner's GitHub profile for contact. The community license permits private experimentation and gameplay coverage while reserving public redistribution. Third-party notices and music attribution remain independent.
 
 Use the original crest for the social card and installed app, and the wave for small tabs. `npm run artwork` renders these assets with Chrome. The hosted game uses the manifest, while the self-contained HTML omits links to install-only files. No service worker or analytics are installed.
+
+## 020 · A separate identity for each course
+
+Keep IDs, timing, ramp geometry and scores stable for art changes. The first six regions now use different combinations of architecture, relief, textures and atmosphere for each route. Build large objects in the same seeded landscape as the rest of the scenery. Use the existing noise texture for world-space surface details, keeping it off the gameplay simulation. Test moving rotor geometry in world space at multiple phases.
+
+A phone crops the edges of a wide shot. Give each preview a portrait sightline when its landmarks need one. Interpolate toward the wide composition through square aspect ratios. The gameplay camera and the player's saved field of view stay independent.
+
+## 021 · Menu alignment
+
+On phones the crest is centred on the viewport, with Settings positioned independently. Keep help and music on one row above the two policy links. The desktop footer uses a single row. The phone uses the Effects and Music sliders for volume. Only the article body scrolls in the two policy dialogs, keeping the title and close button above it at every scroll position.

@@ -1,4 +1,4 @@
-# Surf or Fall · 0.5.0 checks
+# Surf or Fall · 0.6.0 checks
 
 ## Course tests
 
@@ -25,7 +25,7 @@ The jump-only reference launches 0.25 seconds before the edge. These are simulat
 
 ## Art and packaging
 
-All 21 covers were rendered in Chrome from the game scenes. Inspect Venice at stations 180, 460, 1,612 and 2,350 m for the channel, rooftop skyline, boat basin and wall detail. Its scenery uses 319,563 triangles in 54 batches. Future additions should recover space from unseen faces first.
+All 21 covers were rendered in Chrome from the game scenes. See the [art review](ART-REVIEW.md) for the original 18. The Wind Farm test checks the turning blades at 56 points in time per turbine. Inspect Venice at stations 180, 460, 1,612 and 2,350 m for the channel, rooftop skyline, boat basin and wall detail. Its scenery uses 319,563 triangles in 54 batches. Future additions should recover space from unseen faces first.
 
 Run `npm run artwork` to capture a 1200 × 630 JPEG and the icon set. Site tests read the image headers and check the social card, manifest, structured data, sitemap and policy contact. Check both direct policy URLs and the in-game dialogs. The portable copy contains the two WAVs, policy text, license and track credits without requiring a network connection.
 
@@ -33,7 +33,7 @@ Run `npm run artwork` to capture a 1200 × 630 JPEG and the icon set. Site tests
 
 Run `npm run build` then `npm run test:browser` with Chrome installed. The tests open the portable file with networking disabled and check all 21 covers, difficulty order, Random, motion preferences, settings and credits. Mobile emulation checks the 88° default, one-finger steering, a single jump and the 72 m double jump on Wind Farm. It also checks orientation changes and skipping from Venice to Islands.
 
-The offline test observes the stereo buffers started by the interface. Check that opening Maps plays the 480 ms click and that Surf and Watch play the 680 ms launch. Pause and skip must use the click. Confirm that all nine track links use their titles, both policy dialogs return to Settings, and a 390 px touch screen shows only Settings beside the crest.
+The offline test observes the stereo buffers started by the interface. Check that opening Maps plays the 480 ms click and that Surf and Watch play the 680 ms launch. Pause and skip must use the click. Confirm that all nine track links use their titles, both policy dialogs return to Settings, and a 390 px touch screen shows only Settings beside the crest. The tests also measure title centring in both phone orientations, count the footer rows and scroll both policies to check that the article stays below the heading.
 
 The production build test on Islands checks a boost, Game Over, a fresh attempt, a full timed keyboard run, results, record persistence and View progressing to Mountains. View also rides all of Venice and wraps to Islands without saving a time.
 

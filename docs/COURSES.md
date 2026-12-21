@@ -32,6 +32,14 @@ Pick a family in `src/world/scenery.ts`. Place landmarks with `Landscape.shore` 
 
 The standard scenery budget is 170,000 triangles and 32 batches. Detailed city buildings use up to 245,000 triangles and 44 batches. Venice and courses of 3,500 m or more can use 320,000 and 55. The scenery test clips triangles against overlapping boxes around the sloped ramp to catch stray branches, bridges or cables. Check the actual view before merging. Small trees can still obscure an important landmark in the camera shot.
 
+## Comparing routes
+
+Use the revised Venice as the minimum level of detail for new work. Landmarks need to be readable from a distance, and nearby walls need visible materials, depth and signs of everyday use. Look at the highest jump and the view from the bottom of the ramp before considering the landscape finished.
+
+Run `npm run gallery` to capture four labelled comparisons of the original six regions in `test-results/`. Each row of the landscape sheets groups courses by setting. For a single view, use `npm run gallery -- portrait` or replace `portrait` with `preview`, `high` or `turn`. The latter two find the highest gap midpoint and the lowest intact section in the interior of a route. Use `capture.mjs` to inspect potential problems at full size.
+
+Have one independent reviewer check every changed course against the captures. Record the view and station behind each finding, verify it in the game and repeat affected checks. Include every new region in future reviews even if its course is outside this comparison set.
+
 ## Tuning and review
 
 1. Set silver and gold times in `src/game/medals.ts`. Compare the jump-only run with the pilot in `tests/ride.test.ts`. Check takeoff timing while holding each direction and verify that the pilot can clear every gap without retries.

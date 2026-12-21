@@ -1,6 +1,13 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.5.0
+## Playable prototype · 0.6.0
+
+- **Original routes.** All 18 have an art pass. Level geometry, transfers and record keys stay the same. See [the course review](docs/ART-REVIEW.md) for individual landmarks and remaining limits.
+- **Menus.** Centre the crest in portrait and landscape on phones. Show a single line of secondary links on desktop and two aligned rows on phones. Keep the two articles in separate scroll areas. The phone mute switch is gone.
+- **Names.** Forest is now Mushrooms. Its existing `moonveil` ID keeps personal records and the last selection intact.
+- **Review.** Compare every changed course from high and low positions and check the phone composition. An independent reviewer should identify the specific view behind each visual issue before release.
+
+## Previous update · 0.5.0
 
 - **Venice.** Several rows of tiled roofs and canal houses fill the view from the high jumps. The foreground adds balconies, painted plaster, ironwork and vegetation. Warm stone, green glaze and brass mark the ramp.
 - **Other regions.** This pass adds architectural and natural details to all eight existing themes. Keep reviewing individual routes for repetition, especially at the edges of the camera.
@@ -18,7 +25,7 @@
 
 ## Next playtest
 
-1. Check Venice on phones from high jumps around 460 m and 1,612 m. Inspect the waterline, church square and roof silhouettes. Ask players to ride Islands, Mountains and Venice. Check how early the gold stripes become visible from the bottom of a channel and how the quick restart feels.
+1. Inspect moving blades on Wind Farm, the Metro canopy and Glacier vaults at full speed on a phone. Compare the brightest boost pads with the stripes on Badlands in direct sunlight.
 2. Listen through several track changes on headphones and phone speakers. Compare menu, launch, pause and results at the same volume setting.
 3. Measure frame pacing and battery use on physical phones, including idle previews and repeated View transitions. Check portrait steering with the wider view.
 
