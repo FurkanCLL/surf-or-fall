@@ -1,4 +1,4 @@
-import { add, radial, TAU, type Landscape, type P } from './kit'
+import { add, mix, radial, TAU, type Landscape, type P } from './kit'
 import { islandSnow } from './snow'
 
 export function pine(b: Landscape, p: P, h: number, heavy: boolean) {
@@ -81,10 +81,74 @@ export function millHouse(b: Landscape, p: P) {
   b.pole(add(axle,0,0,-6),add(axle,0,0,3),.91,0x4c3021)
 }
 
+export function gondola(b: Landscape, distance: number, height: number) {
+  const iron = 0x3e4555
+  const p = b.shore(1, distance, 14, 15), q = b.shore(-1, distance + 36, 14, 15)
+  for (const base of [p, q]) {
+    b.cone(base, 4, height, 1.57, iron)
+    b.box(add(base, 0, height, 0), 4, 2, 15, iron)
+    b.box(add(base, 0, height + 2, 0), 4.3, 0.65, 15.5, 0xf8fdff)
+  }
+
+  // Crossing cables clear the highest jumps, including the cabin below them.
+  for (const side of [-1, 1]) {
+    const line = (t: number) => add(mix(p, q, t), 0, height - 14 * Math.sin(t * Math.PI), side * 6.5)
+    for (let j = 0; j < 20; j++) b.pole(line(j / 20), line((j + 1) / 20), 0.23, iron)
+    for (let i = 0; i < 3; i++) {
+      const top = line((i + (side > 0 ? 0.3 : 0.74)) / 3)
+      b.pole(top, add(top, 0, -4, 0), 0.32, iron)
+      b.box(add(top, 0, -9, 0), 6.8, 5.4, 4.8, 0xe63426)
+      b.box(add(top, 0, -7, 0), 7, 2.76, 5, 0x153950)
+      b.box(add(top, 0, -3.72, 0), 7.5, 0.6, 5.3, 0xfff9ec)
+      for (const x of [-2.7, 0, 2.7]) b.box(add(top, x, -7, 0), 0.25, 2.84, 5.1, 0xc32e22)
+    }
+  }
+}
+
+// A little lake village climbs up the base of a clock tower.
+export function clockVillage(b: Landscape, p: P, k: number, lit: boolean) {
+  const pos = (x: number, y: number, z: number) => add(p, x * k, y * k, z * k)
+  const wood = 0x5b3931
+  b.box(p, 14 * k, 34 * k, 13 * k, 0xffd7a1)
+  for (const y of [2, 17, 31, 34]) b.box(pos(0, y, 0), 16 * k, k, 15 * k, wood)
+  b.cone(pos(0, 35, 0), 12.4 * k, 24 * k, .35 * k, 0x325865, 4)
+  b.glow.rock(pos(0, 59, 0), k, 1.3 * k, k, 0xffcc48)
+  for (const side of [-1, 1]) {
+    const dial = (j: number, r: number) => pos(r * Math.sin(j * TAU / 24), 24 + r * Math.cos(j * TAU / 24), side * 6.7)
+    for (let i = 0; i < 24; i++) {
+      b.glow.tri(dial(i, 0), dial(i, 4.54), dial(i + 1, 4.54), lit ? 0xffbe53 : 0xffe6be)
+      if (i % 2 === 0) b.pole(dial(i, 3.54), dial(i, 4.26), .18 * k, wood)
+    }
+    const hub = pos(0, 24, 7 * side)
+    b.pole(hub, add(hub, 2 * k, 2.6 * k, 0), .28 * k, wood)
+    b.pole(hub, add(hub, -2.14 * k, k, 0), .38 * k, wood)
+    for (let i = 0; i < 4; i++) chalet(b, pos((12 + i * 9) * side, 0, Math.sin(i * 2) * 6), k * (.72 + (i % 3) * .06))
+  }
+}
+
+export function skiJump(b: Landscape, p: P) {
+  // A curved wooden inrun and snowy takeoff, seen in profile across the valley.
+  const path = (n: number, s: number) => add(p, 0, 10 + 78 * (1 - n / 22) ** 2 + Math.max(0, n - 19), n * 4 + s)
+  for (let n = 0; n < 22; n++) {
+    const a = path(n, 0), c = path(n + 1, 0)
+    b.quad(add(a, -6, 0, 0), add(a, 6, 0, 0), add(c, 6, 0, 0), add(c, -6, 0, 0), 0xe0f3ff)
+    for (const dir of [-1, 1]) {
+      const rail = add(a, dir * 6, 1, 0)
+      b.glow.pole(rail, add(c, dir * 6, 1, 0), .29, dir === 1 ? 0x45ddff : 0xff6330)
+      if (n % 3 === 0) {
+        b.pole(rail, add(p, dir * 7, 0, 4 * n), .97, 0x344055)
+        b.pole(rail, add(p, dir * 7, 0, 4 * n + 12), .51, 0x876964)
+      }
+    }
+  }
+  chalet(b, path(0, 0), 1.6)
+}
+
 export function mountainEnd(
   b: Landscape,
   heavy: boolean,
   buildCenter: (at: (x: number, y: number, d: number) => P) => void,
+  meadow = false,
 ) {
   const f = b.course.frame(b.course.length)
   const at = (x: number, y: number, d: number): P => [f.x + x, y, f.z - d]
@@ -93,7 +157,7 @@ export function mountainEnd(
   }
   buildCenter(at)
   for (const side of [-1, 1]) {
-    const crown = islandSnow(b, at(82 * side, 0, 71), 52, side === 1 ? 38 : 49, false)
+    const crown = islandSnow(b, at(82 * side, 0, 71), 52, side === 1 ? 38 : 49, false, false, meadow)
     for (let i = 0; i < 18; i++) pine(b, radial(crown, b.rand(5, 23), 0, i * 2.4), b.rand(9, 24), heavy)
   }
 }
