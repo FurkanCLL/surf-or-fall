@@ -6,12 +6,14 @@ import {
 import { point, type Course, type Frame } from '../game/types'
 import type { Palette } from './palette'
 import { bridges } from '../game/venice'
+import { meadowCrossings } from '../game/goldenFields'
+import { paperCrossings } from '../game/paperWorld'
 
 // Lines are drawn in course space. The filtering width follows screen pixels,
 // so a seam remains thin instead of shimmering as it recedes into the distance.
 const deckFragment = `
   uniform vec3 accent, boost, fogColor, sunlight;
-  uniform float fogDensity, night, finish, canal;
+  uniform float fogDensity, night, finish, canal, meadow, paper;
   varying vec2 lane;
   varying vec4 lip;
   varying vec4 pad;
@@ -45,6 +47,14 @@ const deckFragment = `
       shade=mix(vec3(.64,.83,.83),vec3(1.,.884,.68),.38+.54*brightness);
       shade+=vec3(.025,.081,.072)*cos(u*5.+s*.047);
     }
+    if(meadow>0.) {
+      shade=mix(vec3(.74,.69,.56),vec3(.96,.90,.75),.34+.58*brightness);
+      shade+=vec3(.04,.032,.01)*cos(u*4.+s*.04);
+    }
+    if(paper>0.) {
+      // Satin warm parchment tone keeps curvature readable in sunlit channels.
+      shade=mix(vec3(.71,.71,.69),vec3(.91,.89,.84),.34+.56*brightness);
+    }
     float tileS=tiles(s,7.);
     float tileU=tiles(u,.333333)*12.;
     float fleck=grain(floor(vec2(u*800.,s*64.)));
@@ -74,6 +84,19 @@ const deckFragment = `
       float diamond=abs(edge-.168)*19.+tiles(s,3.8)*.72;
       paint=mix(paint,brass,max(band(edge-.026,.017),band(diamond-.26,.065)));
       paint+=vec3(.09,.19,.15)*shine;
+    }
+    if(meadow>0.) {
+      vec3 goldTrim=vec3(.95,.66,.16);
+      paint=mix(paint,goldTrim,band(edge-.027,.015));
+      paint+=vec3(.08,.06,.02)*shine;
+    }
+    if(paper>0.) {
+      // Crisp gold-foil crease lines and subtle ruled paper drafting marks.
+      vec3 foil=vec3(.94,.68,.18);
+      float rule=band(tiles(u*6.,1.),.012)*(1.-smoothstep(10.,45.,depth));
+      paint=mix(paint,vec3(.45,.58,.74),.24*rule*(1.-marker));
+      paint=mix(paint,foil,max(band(edge-.025,.014),band(edge-.169,.006)));
+      paint+=vec3(.03,.025,.02)*shine;
     }
     paint+=night*.20*accent*exp(-abs(edge-.13)*18.);
     // Launch lips are marked with crosswise hazard stripes.
@@ -122,6 +145,7 @@ function deckMaterial(palette: Palette, fog: FogExp2, course: Course) {
       fogColor: { value: fog.color }, fogDensity: { value: fog.density },
       night: { value: +palette.dark }, sunlight: { value: new Color(palette.light) },
       finish: { value: course.length }, canal: { value: +(course.theme==='venice') },
+      meadow: { value: +(course.theme==='meadow') }, paper: { value: +(course.theme==='paper') },
     },
     vertexShader: `
       attribute vec4 ends;
@@ -144,18 +168,24 @@ function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, 
   const pos: number[] = [], uv: number[] = [], pads: number[] = [], ends: number[] = [], faces: number[] = []
   const hull: number[] = [], colors: number[] = [], triangles: number[] = []
   const stripe = new Color(style.accent)
-  const rail = new Color(course.theme==='venice' ? 0x16645d : 0x263954)
-  const rib = new Color(course.theme==='venice' ? 0xb77a43 : 0x546176)
+  const rail = new Color(course.theme==='venice' ? 0x16645d : course.theme==='meadow' ? 0x5c3c24 : course.theme==='paper' ? 0x264b75 : 0x263954)
+  const rib = new Color(course.theme==='venice' ? 0xb77a43 : course.theme==='meadow' ? 0xc98c38 : course.theme==='paper' ? 0xd9c7a6 : 0x546176)
   const white = new Color(0xfffaf1)
   const steps = Math.ceil((end-start)/1.4)
-  const divisions = course.theme==='venice' ? 20 : 10
+  const divisions = ['venice','meadow','paper'].includes(course.theme) ? 20 : 10
   const double = course.gaps.some(gap=>gap.start===end && gap.double)
   // Sample extra rows across the face. This keeps changes of bank from
   // cutting diagonally through the rider's feet on a twisted panel.
   for (let i=0; i<=steps; i++) {
     const s = start+(end-start)*i/steps
     const f = course.frame(s)
-    const bridge = course.theme==='venice' ? bridges.find(c=>Math.abs(s-c.s)<23) : undefined
+    const bridge = course.theme==='venice'
+      ? bridges.find(c=>Math.abs(s-c.s)<23)
+      : course.theme==='meadow'
+        ? meadowCrossings.find(c=>Math.abs(s-c.s)<24)
+        : course.theme==='paper'
+          ? paperCrossings.find(c=>Math.abs(s-c.s)<24)
+          : undefined
     // Leave an empty sample between pads even on short back-to-back approaches.
     const boost = course.boosts.find((b,index) => {
       const prev = course.boosts[index-1]
@@ -171,8 +201,9 @@ function ramp(course: Course, start: number, end: number, deck: ShaderMaterial, 
       pads.push((u-(boost?.side ?? 0))*f.width,boost ? s-boost.s : 12,boost ? 1 : 0,boost ? boost.length/2 : 4)
       // Cast a soft band across the curved deck without another shadow pass.
       // The far side of the arch catches the sun a little later.
+      const span = bridge ? ('covered' in bridge ? (bridge.covered ? 11 : 6) : bridge.kind === 'bridge' ? 12 : 7) : 0
       const shade = bridge ? MathUtils.smoothstep(
-        (bridge.covered ? 11 : 6)-Math.abs(s-bridge.s-2-u*2.7),-2,3) : 0
+        span-Math.abs(s-bridge.s-2-u*2.7),-2,3) : 0
       ends.push(s-start,end-s,+double,shade)
       if (i && j) {
         const a = k-divisions-2
@@ -267,7 +298,7 @@ function gate(course: Course, f: Frame, label: string, style: Palette, last: boo
     new Vector3(spread-4,top-1,0), new Vector3(spread,top-6,0),
     new Vector3(spread,f.width*f.bank-1,0),
   ])
-  const dark = new MeshLambertMaterial({ color:course.theme==='venice' ? 0x925332 : 0x233349 })
+  const dark = new MeshLambertMaterial({ color:course.theme==='venice' ? 0x925332 : course.theme==='meadow' ? 0x6a4326 : course.theme==='paper' ? 0x29466e : 0x233349 })
   const colour = new MeshBasicMaterial({ color:last ? 0xfafff7 : style.accent })
   const pipe = new Mesh(new TubeGeometry(arch,48,.65,8),dark)
   const rim = new Mesh(new TubeGeometry(arch,48,.26,6),colour)

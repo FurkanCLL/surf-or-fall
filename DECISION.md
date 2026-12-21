@@ -117,3 +117,7 @@ Use the real grade, seed and course geometry in the browser fixture. Avoid reloa
 ## 023 · Kyoto at two scales
 
 Use a seeded local atlas of twelve paper, timber and plaster fronts plus four roofs. Lit paper screens use baked colour so the shutters stay visible at night. Group facades by stretch. Model roof gardens, shop curtains, lanterns and balconies at canal level. Keep the hillside less dense in the bamboo district. All geometry and its UVs are available without a browser. Create the painted texture only in the renderer.
+
+## 024 · Golden Fields and Paper World
+
+Give both new 2.8-3.1 km themes their own procedural 1536x1536 canvas texture atlases (`Pastoral` for stonework, half-timber barns, roofs and field strips; `Origami` for cotton-rag paper, corrugated kraft, indigo seigaiha washi and cut-paper facades), dedicated world-space surface finishes, bespoke ramp deck shaders and GPU-animated `userData.flow` meshes (bending wheat stalks in `meadow`, flapping origami crane flocks in `paper`). Keep all geometry, UVs and vertex colors deterministic in Node without touching the DOM, and allow Venice-class 320,000-triangle / 55-batch budgets for both detailed themes. Disable planar water reflections on both courses since neither uses a mirror sea.

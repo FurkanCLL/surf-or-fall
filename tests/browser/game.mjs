@@ -197,19 +197,22 @@ try {
   await press('p')
   await page.locator('#quit').click()
   // Follow the entire canal route, including the transfers after the last
-  // bridge. Spectators wrap to the first island without a score.
+  // bridge. Spectators advance to Paper World without saving a score.
   await page.locator('#maps').click()
   await page.locator('.card').filter({hasText:'Venice'}).click()
   await page.locator('#surf').click()
   assert.equal(await text('run-name'),'Venice')
   await wait(4200)
   await page.screenshot({path:'test-results/canal-run.png'})
-  await page.locator('#run-name').filter({hasText:'Islands'}).waitFor({state:'attached',timeout:110000})
+  await page.locator('#run-name').filter({hasText:'Paper World'}).waitFor({state:'attached',timeout:110000})
   assert.ok(await page.locator('#results').isHidden())
   assert.equal(await page.evaluate(()=>localStorage.getItem('surf-or-fall.v1.wide.venice')),null)
+  await press('Escape')
+  await page.locator('#skip').click()
+  assert.equal(await text('run-name'),'Islands')
   await press('p')
   await page.locator('#quit').click()
-  console.log('Venice completed and wrapped to Islands in View')
+  console.log('Venice completed to Paper World and wrapped to Islands in View')
   assert.deepEqual(errors, [])
   console.log('Unscored View, playlist advance and manual skip passed')
 } finally {

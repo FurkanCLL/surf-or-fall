@@ -21,14 +21,14 @@ Start on **Islands**. Press Space just before the striped edge. Aim for the pain
 
 **Play** saves your best times and a line you can race against. A fall starts a fresh attempt. Your records stay in this browser.
 
-**View** lets the game take over. It rides all 21 maps without touching your scores. Pick **Random** in Maps to shuffle the route order in either mode.
+**View** lets the game take over. It rides all 23 maps without touching your scores. Pick **Random** in Maps to shuffle the route order in either mode.
 
 ## A few places to start
 
-| [Mountains](public/maps/snowline.jpg) | [Desert](public/maps/dry-river.jpg) | [Venice](public/maps/venice.jpg) |
+| [Mountains](public/maps/snowline.jpg) | [Golden Fields](public/maps/golden-fields.jpg) | [Paper World](public/maps/paper-world.jpg) |
 | --- | --- | --- |
-| ![Balloons above a mountain lake](public/maps/snowline.jpg) | ![Blue domes beyond the dunes](public/maps/dry-river.jpg) | ![Venice at sunset](public/maps/venice.jpg) |
-| **Easy** · Follow the waterfalls through the valley. | **Medium** · Ride past the market and watch for your first double jump. | **Hard** · Drop from the roofs into four canals and clear five double jumps. |
+| ![Balloons above a mountain lake](public/maps/snowline.jpg) | ![Swaying golden wheat and windmills](public/maps/golden-fields.jpg) | ![Folded origami peaks and paper cranes](public/maps/paper-world.jpg) |
+| **Easy** · Follow the waterfalls through the valley. | **Medium** · Carve past swaying wheat fields, giant trees, windmills and a stone aqueduct. | **Hard** · Soar between folded origami mountains, flapping paper cranes and five double jumps. |
 
 If you like exploring, look for the lantern dragon over Kyoto’s night market. The view on the way in is different from the one you get looking down from the next jump.
 

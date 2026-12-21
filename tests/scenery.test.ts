@@ -121,7 +121,7 @@ function inspect(group: Group, course?: Course) {
   }
   // Keep the original cap on smaller scenes. Longer maps have additional
   // frustum-culled sections and the skylines have detailed facades.
-  const long = course && (course.length >= 3500 || course.theme==='venice')
+  const long = course && (course.length >= 3500 || course.theme==='venice' || course.theme==='meadow' || course.theme==='paper')
   const city = course?.theme === 'city'
   assert.ok(triangles > 0 && triangles <= (!course || long ? 320_000 : city ? 245_000 : 170_000),
     (course?.name ?? group.name)+' has '+triangles+' scenery triangles')

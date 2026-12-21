@@ -1,6 +1,12 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.7.0
+## Playable prototype · 0.8.0
+
+- **Golden Fields.** New 2,860 m Medium course (`golden-fields`, `meadow` theme) with an animated golden grain floor and winding millbrook, GPU-swaying wheat stalks, drifting dandelion seed plumes, spinning stone windmills, a Roman aqueduct, a timber covered bridge over a sunken valley channel, giant ancient trees and a twin-tower harvest abbey finale.
+- **Paper World.** New 3,080 m Hard course (`paper-world`, `paper` theme) with a tessellated folded-paper sea, cut-paper clouds and pleated origami mountains, a tactile 16-tile washi and kraft paper atlas, GPU-flapping origami crane and swallow flocks, spinning pinwheels, folded paper boats, origami lotus gardens, pop-up book islands and a Grand Pop-Up Origami Palace finale.
+- **Library and review.** The playlist now holds 23 courses (6 Easy, 8 Medium, 9 Hard). Both new courses passed independent art review and follow-up polish across route sheets, high/low views, animation frames and phone portraits.
+
+## Previous update · 0.7.0
 
 - **Depth and pacing.** All 21 routes now have scenery framed beyond the finish. Large landmarks are spaced by district. Inspect the [route notes](docs/ART-REVIEW.md) for what changed and where to look for repetitions.
 - **Kyoto.** Six layers of townhouses and hillside scenery surround the water. Riverside shops, lantern stalls, bamboo, a dragon procession and a keep mark the districts.

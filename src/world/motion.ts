@@ -9,6 +9,8 @@ export function makeMotion(course: Course) {
   const snow = course.theme === 'alpine' || course.theme === 'aurora'
   const bloom = course.theme === 'sakura'
   const fireflies = course.theme === 'grove' || course.id==='viper-canyon'
+  const seeds = course.theme === 'meadow'
+  const scraps = course.theme === 'paper'
   const group = new Group()
   const geo = new BufferGeometry()
   const cells: number[] = []
@@ -21,38 +23,46 @@ export function makeMotion(course: Course) {
   const material = new ShaderMaterial({
     uniforms: {
       time: { value:0 }, wind: { value:0 }, resolution: { value:1 },
-      tint: { value:new Color(course.id==='torii-pass' ? 0xff9a42 : bloom ? 0xffb5cc : 0xffffff) },
+      tint: { value:new Color(course.id==='torii-pass' ? 0xff9a42 : bloom ? 0xffb5cc : seeds ? 0xfff5c4 : 0xffffff) },
       petals:{ value:+bloom }, sparks:{ value:course.id==='viper-canyon'?2:+fireflies },
+      seeds:{ value:+seeds }, scraps:{ value:+scraps },
     },
     transparent:true, depthWrite:false,
     vertexShader:`
-      uniform float time, resolution, petals, wind, sparks;
-      varying float opacity, angle, trail;
+      uniform float time, resolution, petals, wind, sparks, seeds, scraps;
+      varying float opacity, angle, trail, kind;
       void main() {
         vec3 p=position*vec3(78.,38.,78.);
         angle=time*3.+position.y*26.;
+        kind=fract(position.z*17.31);
         p+=vec3(cos(angle*.5)*1.1+time*2.,-time*(1.6+position.x*1.2),sin(angle));
         if (sparks>.5) p=position*vec3(78.,38.,78.)+vec3(sin(angle*.32),cos(angle*.53),sin(angle*.4));
         if(sparks>1.5)p.y+=time*(2.+position.x*2.7);
+        if (seeds>.5) p=position*vec3(78.,38.,78.)+vec3(time*(2.4+position.x*1.4)+sin(angle*.35)*1.8,time*(.55+position.z*.75)+cos(angle*.42)*.9,cos(angle*.3)*1.5);
+        if (scraps>.5) p=position*vec3(78.,38.,78.)+vec3(sin(angle*.55)*2.1+time*1.3,-time*(.9+position.x*.9),cos(angle*.45)*1.7);
         vec3 delta=mod(p-cameraPosition,vec3(78.,38.,78.))-vec3(39.,19.,39.);
         vec4 v=viewMatrix*vec4(delta+cameraPosition,1.);
         gl_Position=projectionMatrix*v;
-        if (petals < .5) angle=atan(v.x,v.y+.00001);
+        if (petals < .5 && seeds < .5 && scraps < .5) angle=atan(v.x,v.y+.00001);
         float z=-v.z;
         float dist=length(delta);
         trail=wind;
-        float size=(.036+.035*position.x+.042*petals)*resolution;
-        gl_PointSize=clamp(size*(1.+wind*2.)/max(z,.5),1.,42.);
+        float size=(.036+.035*position.x+.042*petals+.065*seeds+.055*scraps)*resolution;
+        gl_PointSize=clamp(size*(1.+wind*2.)/max(z,.5),1.,44.);
         opacity=(1.-smoothstep(20.,36.,dist))*smoothstep(.85,3.,z)*.74;
         if(sparks>.5) {
           gl_PointSize=clamp(size*4./max(z,.5),1.,48.);
           opacity*=.93+.37*sin(time*1.6+position.z*102.);
         }
+        if(seeds>.5) {
+          gl_PointSize=clamp(size*1.85/max(z,.5),2.,36.);
+          opacity*=.88+.28*sin(time*2.1+position.z*73.);
+        }
         if(cameraPosition.y<0.) opacity=0.;
       }`,
     fragmentShader:`
-      varying float opacity, angle, trail;
-      uniform float petals, sparks;
+      varying float opacity, angle, trail, kind;
+      uniform float petals, sparks, seeds, scraps;
       uniform vec3 tint;
       void main() {
         vec2 v=gl_PointCoord*2.-1.;
@@ -61,6 +71,31 @@ export function makeMotion(course: Course) {
           float halo=.45*exp(-dist*3.5)+1.-smoothstep(.08,.27,dist);
           vec3 amber=sparks>1.5?vec3(1.,.26,.02):mix(vec3(1.,.94,.43),vec3(.39,1.,.83),step(0.,sin(angle)));
           gl_FragColor=vec4(amber,halo*opacity);
+          return;
+        }
+        if(seeds>.5) {
+          // Sunlit dandelion seed plume with soft silk rays and golden kernel.
+          vec2 q=mat2(cos(angle*.3),-sin(angle*.3),sin(angle*.3),cos(angle*.3))*v;
+          float r=length(q);
+          float a=atan(q.y,q.x);
+          float fluff=(.55+.45*cos(a*7.))*(1.-smoothstep(.15,.95,r));
+          float core=1.-smoothstep(.06,.24,length(q-vec2(0.,.22)));
+          float glow=exp(-r*3.2)*.48+fluff*.58+core*.85;
+          vec3 col=mix(vec3(1.,.95,.72),vec3(1.,.99,.92),core);
+          gl_FragColor=vec4(col,clamp(glow,0.,1.)*opacity);
+          #include <colorspace_fragment>
+          return;
+        }
+        if(scraps>.5) {
+          // Tumbling folded origami paper slips with a crisp centre crease.
+          vec2 q=mat2(cos(angle*.6),-sin(angle*.6),sin(angle*.6),cos(angle*.6))*v;
+          q.x*=.65+1.15*abs(cos(angle*1.3));
+          float diamond=abs(q.x)+abs(q.y);
+          float cover=1.-smoothstep(.74,.86,diamond);
+          vec3 paperCol=kind<.34?vec3(.99,.96,.88):kind<.62?vec3(.93,.34,.24):kind<.82?vec3(.99,.78,.28):vec3(.28,.69,.82);
+          paperCol*=mix(.84,1.08,step(0.,q.x));
+          gl_FragColor=vec4(paperCol,opacity*cover*.92);
+          #include <colorspace_fragment>
           return;
         }
         float a=angle;
@@ -121,7 +156,7 @@ export function makeMotion(course: Course) {
       material.uniforms.time.value = time
       material.uniforms.resolution.value = height
       material.uniforms.wind.value = wind
-      geo.setDrawRange(0,snow ? 900 : bloom || fireflies ? 620 : 65+Math.round(wind*190))
+      geo.setDrawRange(0,snow ? 900 : bloom || fireflies || seeds || scraps ? 620 : 65+Math.round(wind*190))
     },
     dispose() {
       geo.dispose()

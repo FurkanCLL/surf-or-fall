@@ -17,12 +17,12 @@ try {
   await page.goto(server.resolvedUrls.local[0]+'tests/browser/world.html',{waitUntil:'networkidle'})
   await page.evaluate(()=>{window.collectFrames=true})
   const rows=await page.evaluate(async()=>(await import('/src/game/courses.ts')).courses.map((course,index)=>{
-    const {name,length,frame}=course
+    const {id,name,length,frame}=course
     const jumps=course.gaps.map(gap=>(gap.start+gap.end)/2)
     const high=jumps.sort((a,b)=>frame(b).y-frame(a).y)[0]
     let low=60
     for(let s=64;s<length-75;s+=4)if(frame(s).y<frame(low).y && !course.gaps.some(g=>s>=g.start && s<=g.end))low=s
-    return {index,name,length,high,low}
+    return {id,index,name,length,high,low}
   }))
   const out='test-results/routes/'
   mkdirSync(out,{recursive:true})
@@ -34,7 +34,7 @@ try {
     await grid.setContent('<style>body{display:grid;grid-template-columns:repeat(3,400px);background:#05122a;margin:0}section{position:relative}img{display:block;width:100%}b{position:absolute;bottom:0;left:0;padding:4px 8px;color:white;font:700 12px Arial;background:#071529bb}</style>'+frames.join(''))
     await grid.screenshot({path:out+name+'.jpg',quality:92})
   }
-  for(const {index,name,length,high,low} of rows){
+  for(const {id,index,name,length,high,low} of rows){
     if(args.length && !finishOnly && !args.includes(String(index)))continue
     const frames=[]
     const stations=finishOnly?[length-8]:[-1,...Array.from({length:10},(_,j)=>Math.round(length*(j+.55)/10)),
@@ -53,8 +53,8 @@ try {
     if(!finishOnly)await sheet(frames,String(index))
     // Sample the approaches flagged in review, including the frames
     // immediately before and after the apparent silhouette overlaps.
-    const checks={15:[1714],16:[2275],18:[419,688]}
-    if(!finishOnly && checks[index])for(const centre of checks[index]){
+    const checks={'viper-canyon':[1714],overdrive:[2275],eventide:[419,688]}
+    if(!finishOnly && checks[id])for(const centre of checks[id]){
       const strip=[]
       for(let j=-7;j<=7;j++){
         const s=centre+4*j

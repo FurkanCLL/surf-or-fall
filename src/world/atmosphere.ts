@@ -45,7 +45,7 @@ const noiseSource = `
 const skyShader = `
   varying vec3 direction;
   uniform vec3 zenith, horizon, glow;
-  uniform float seed, peak, night, polar, forest, metro, planet, storm, neonMoon;
+  uniform float seed, peak, night, polar, forest, metro, planet, storm, neonMoon, paper;
   ${noiseSource}
   void main() {
     vec3 d = normalize(direction);
@@ -108,15 +108,44 @@ const skyShader = `
         smoothstep(.012,.026,abs(rings-1.67)));
     }
 
+    if (paper > .5) {
+      // Subtle sunlit watercolor paper texture and pleated sunburst rays.
+      float pulp = noise(vec2(angle*135., y*135.)) - .5;
+      sky += pulp * .026;
+      float sunAngle = atan(d.y - sun.y, d.x - sun.x);
+      float rays = smoothstep(.15, .85, abs(sin(sunAngle * 9. + .35)));
+      sky += glow * rays * exp(-dist * 4.2) * .13;
+    }
+
     // Vary the height of the billows and thin them near the disc of the sun.
     float field = fbm(p+vec2(0.,.20*wisps));
     float cloud = field-.51-.12*smoothstep(.045,.35,y)-.34*exp(-dist*6.);
     float cover = smoothstep(-.012,.03,cloud)*smoothstep(-.06,.08,y);
-    vec3 shade = mix(vec3(.44,.57,.81),horizon,.29);
-    vec3 lit = mix(vec3(1.),glow,.68*warm);
-    vec3 cloudColor = mix(lit,shade,smoothstep(.01,.20,cloud));
-    cloudColor += vec3(.35,.15,.06)*warm;
-    sky = mix(sky, mix(cloudColor,zenith*.6,night*.78), cover*(1.-polar*.8)*(1.-metro*.85));
+    if (paper > .5) {
+      // Crisp cut-paper storybook clouds built from overlapping circular puffs with flat bottoms.
+      float cx = angle * 3.4 + seed * .27 + t * .0025;
+      float cell = floor(cx);
+      float fx = fract(cx) - .5;
+      float row = .24 + .12 * fract(sin(cell * 19.19) * 437.5);
+      float dy = (y - row) * 6.2;
+      float dx = fx * 2.15;
+      float puff = min(
+        min(length(vec2(dx, dy - .10)) - .36, length(vec2(dx - .28, dy - .02)) - .26),
+        min(length(vec2(dx + .28, dy - .03)) - .27, length(vec2(dx + .48, dy + .06)) - .18)
+      );
+      float shape = max(puff, -(dy + .11));
+      float cut = (1. - smoothstep(-.018, .018, shape)) * (1. - exp(-dist * 7.));
+      float shad = (1. - smoothstep(-.018, .018, shape - .032)) * (1. - cut) * (1. - exp(-dist * 7.));
+      vec3 paperCloud = mix(vec3(.985,.97,.93), vec3(.90,.88,.84), smoothstep(-.10, .38, -dy) * .45);
+      sky = mix(sky, sky * .89, shad * .42);
+      sky = mix(sky, paperCloud, cut * .92);
+    } else {
+      vec3 shade = mix(vec3(.44,.57,.81),horizon,.29);
+      vec3 lit = mix(vec3(1.),glow,.68*warm);
+      vec3 cloudColor = mix(lit,shade,smoothstep(.01,.20,cloud));
+      cloudColor += vec3(.35,.15,.06)*warm;
+      sky = mix(sky, mix(cloudColor,zenith*.6,night*.78), cover*(1.-polar*.8)*(1.-metro*.85));
+    }
 
     if(storm>.5) {
       float bank=smoothstep(.33,.69,field-.36*warm+.08);
@@ -127,6 +156,28 @@ const skyShader = `
     // Two bands of jagged distant peaks meet the shore fog.
     for (int i=0; i<2; ++i) {
       float layer = float(i);
+      if (paper > .5) {
+        // Sharp pleated origami horizon mountains with sunlit and shaded fold faces.
+        float freq = layer < .5 ? 6.5 : 10.5;
+        float u = angle * freq + seed * .13 + layer * 2.1;
+        float cell = floor(u);
+        float f = fract(u);
+        float hVar = .55 + .45 * noise(vec2(cell * 1.7 + layer * 9., seed * .2));
+        float peakY = (.23 - layer * .065) * hVar * (1. - .35 * exp(-dist * 3.0)) - .03;
+        float tri = 1. - abs(f * 2. - 1.);
+        float m = peakY * tri - .015;
+        float crease = step(.5, f);
+        vec3 litFace = mix(vec3(.96,.92,.84), haze, .22 + layer * .22);
+        vec3 dimFace = mix(vec3(.49,.64,.82), haze, .26 + layer * .24);
+        vec3 fold = mix(litFace, dimFace, crease);
+        float snowCap = 1. - smoothstep(.018, .024, m - y);
+        fold = mix(fold, vec3(1.,.985,.94), snowCap * .62 * (1. - layer * .4));
+        float ridgeLine = 1. - smoothstep(.003, .016, abs(f - .5));
+        fold += vec3(.07,.06,.04) * ridgeLine;
+        float mask = 1. - smoothstep(m - .0015, m + .0015, y);
+        sky = mix(sky, fold, mask * smoothstep(-.06, .02, y));
+        continue;
+      }
       float ridge = fbm(vec2(angle*9.+seed,layer*4.8+.41));
       float m = peak*(.14+ridge*.82 + .28*noise(vec2(angle*3.,layer))) - .11 - layer*.043;
       m *= 1.-.7*exp(-dist*3.4);
@@ -158,7 +209,7 @@ const oceanShader = `
   varying vec3 world;
   uniform vec3 deep, shoal, glow;
   uniform sampler2D tDiffuse;
-  uniform float dry, night, mirrors, clouds, lava, snow, rough;
+  uniform float dry, night, mirrors, clouds, lava, snow, rough, fields, paper;
   ${noiseSource}
   void main() {
     vec3 ray = world-cameraPosition;
@@ -208,6 +259,60 @@ const oceanShader = `
       sea = mix(deep,shoal,smoothstep(.15,.72,cloud+.21*rim));
       sea += glow*.13*rim;
     }
+    // Endless wind-swept golden grain plains with patchwork harvest fields,
+    // olive pasture strips and a winding sunlit valley stream.
+    if (fields>.5) {
+      vec2 q = p * .014;
+      float patchVal = fbm(q * .55 + vec2(2.3, 1.1));
+      float fieldGrid = floor(p.x * .012 + patchVal * 1.4) + floor(p.y * .009);
+      float fieldKind = fract(sin(fieldGrid * 12.9898) * 43758.5453);
+      float strips = .5 + .5 * sin(p.x * .034 + p.y * .012 + patchVal * 4.2);
+      float gust = sin(p.x * .062 + p.y * .044 - t * 2.2 + reef * 5.4);
+      float gust2 = sin(p.x * .12 - p.y * .08 - t * 3.1 + patchVal * 6.0);
+      float wave = .5 + .32 * gust + .18 * gust2;
+      float furrow = sin(p.x * .95 + p.y * .18 + reef * 5.0) * (1. - smoothstep(28., 165., distanceToSea));
+      vec3 shadowGold = vec3(.52, .33, .08);
+      vec3 midGold = mix(deep, shoal, .35 + .45 * strips);
+      vec3 tipGold = vec3(1., .90, .50);
+      vec3 olivePatch = vec3(.34, .50, .21);
+      vec3 siennaSoil = vec3(.60, .37, .17);
+      sea = mix(shadowGold, midGold, .32 + .68 * wave);
+      sea = mix(sea, olivePatch, smoothstep(.62, .78, fieldKind) * .68);
+      sea = mix(sea, siennaSoil, smoothstep(.20, .30, fieldKind) * (1. - smoothstep(.30, .42, fieldKind)) * .45);
+      sea = mix(sea, tipGold, smoothstep(.64, .95, wave) * .38 * (1. - smoothstep(.62, .78, fieldKind) * .6));
+      sea *= 1. + .09 * furrow;
+      // Winding turquoise-blue country millbrook threading along the valley.
+      float creekCenter = sin(p.y * .0075) * 34. + cos(p.y * .019) * 14.;
+      float creekDist = abs(p.x - creekCenter);
+      float creekMask = 1. - smoothstep(6., 14., creekDist);
+      float bankGreen = (1. - smoothstep(10., 26., creekDist)) * (1. - creekMask);
+      sea = mix(sea, vec3(.29, .47, .20), bankGreen * .72);
+      vec3 brook = mix(vec3(.08, .44, .54), vec3(.36, .74, .76), .45 + .35 * sin(p.y * .22 - t * 1.8 + reef * 8.));
+      sea = mix(sea, brook, creekMask);
+      float sheen = pow(max(0., dot(normalize(vec3(gust * .28, 1., gust2 * .28)), normalize(sun - view))), 16.);
+      sea += glow * sheen * (.22 + creekMask * .42);
+    }
+    // Folded origami paper sea with faceted triangular pleats, bay tonal shifts and crisp crease ridges.
+    if (paper>.5) {
+      vec2 g = p * .048;
+      vec2 cell = floor(g);
+      vec2 f = fract(g);
+      float diag = step(f.x, f.y);
+      vec2 id = cell + vec2(diag * .37, (1. - diag) * .63);
+      float phase = noise(id * .27) * 6.283 + (id.x * .34 + id.y * .22) - t * 1.15;
+      float tilt = .5 + .5 * sin(phase);
+      float bay = fbm(p * .0055 + vec2(1.7, 3.1));
+      float shade = mix(.72, 1.07, diag * .45 + tilt * .55);
+      float edgeDist = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y));
+      float diagDist = abs(f.x - f.y) * .707;
+      float crease = 1. - smoothstep(.014, .048, min(edgeDist, diagDist));
+      float fiber = (noise(p * .95) - .5) * .055 * (1. - smoothstep(25., 140., distanceToSea));
+      vec3 deepBay = mix(deep, vec3(.14, .44, .52), smoothstep(.42, .72, bay) * .55);
+      vec3 shoalBay = mix(shoal, vec3(.78, .90, .86), smoothstep(.45, .75, bay) * .42);
+      sea = mix(deepBay, shoalBay, clamp(.20 + .54 * tilt + .24 * reef, 0., 1.)) * shade;
+      sea += vec3(.12, .15, .17) * crease * (1. - smoothstep(50., 240., distanceToSea));
+      sea += fiber;
+    }
     sea = mix(sea,haze,smoothstep(230.,570.,distanceToSea));
     gl_FragColor = vec4(sea,1.);
     #include <colorspace_fragment>
@@ -228,6 +333,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
       night: { value: +style.dark }, polar: { value: +(course.theme === 'aurora') },
       planet: { value: +(course.id==='eventide') }, storm: { value: +(course.id==='typhoon') },
       forest: { value: +(course.theme === 'grove') }, metro: { value: +(course.id==='skyline') }, neonMoon:{value:+(course.id==='night-shift')},
+      paper: { value: +(course.theme === 'paper') },
       seed: { value: course.seed % 177 },
     },
     vertexShader: `
@@ -253,6 +359,8 @@ export function makeAtmosphere(course: Course, style: Palette) {
         dry: { value: +(course.id==='dry-river') }, lava:{value:+(course.id==='viper-canyon')},
         snow:{value:+(course.id==='avalanche')}, rough:{value:+(course.id==='typhoon')}, night: { value: +style.dark },
         clouds: { value: +(course.theme === 'cloud') },
+        fields: { value: +(course.theme === 'meadow') },
+        paper: { value: +(course.theme === 'paper') },
       },
       vertexShader: `
         uniform mat4 textureMatrix;
@@ -299,7 +407,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
         key.shadow.needsUpdate = true
         shadowStation = station
       }
-      const mirrors = quality && !['dry-river','viper-canyon','avalanche','cloudspire'].includes(course.id)
+      const mirrors = quality && !['dry-river','viper-canyon','avalanche','cloudspire','golden-fields','paper-world'].includes(course.id)
       water.onBeforeRender = mirrors ? reflect : skipReflection
       waterMaterial.uniforms.mirrors.value = +mirrors
       waterMaterial.uniforms.t.value = sky.material.uniforms.t.value = time

@@ -62,6 +62,8 @@ const portraitViews: Record<string,[number,number,number,number]> = {
   'polar-night':[17,15,42,.265],
   eventide:[11,15,39,.047],
   'night-shift':[-15,18,28,-.48],
+  'golden-fields':[-14,19,35,-.14],
+  'paper-world':[15,17,36,.22],
 }
 
 export class View {
@@ -113,7 +115,7 @@ export class View {
     this.course = course
     const style = paletteFor(course)
     this.scene.background = new Color(style.haze)
-    const density = course.theme==='venice' ? .00455 : course.theme==='city' ? .0028 : course.theme==='cloud' ? .0026 : style.dark ? .0038 : .0034
+    const density = course.theme==='venice' ? .00455 : course.theme==='meadow' ? .0027 : course.theme==='paper' ? .0024 : course.theme==='city' ? .0028 : course.theme==='cloud' ? .0026 : style.dark ? .0038 : .0034
     this.scene.fog = new FogExp2(style.haze,density)
     this.air = makeAtmosphere(course,style)
     this.weather = makeMotion(course)
@@ -164,6 +166,12 @@ export class View {
     if (this.course.theme==='venice') {
       camera.position.set(-10+8*narrow,41,20)
       camera.rotation.set(-.19,-.214,0,'YXZ')
+    } else if (this.course.theme==='meadow') {
+      camera.position.set(-16+9*narrow,f.y+15,21)
+      camera.rotation.set(-.20,-.24-.34*narrow,0,'YXZ')
+    } else if (this.course.theme==='paper') {
+      camera.position.set(17-9*narrow,f.y+14,22)
+      camera.rotation.set(-.19,.24+.34*narrow,0,'YXZ')
     }
     const shot=portraitViews[this.course.id]
     if(shot && camera.aspect<1) {

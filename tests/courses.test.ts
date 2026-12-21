@@ -10,9 +10,9 @@ test('each environment has an independent route at every grade', () => {
     assert.deepEqual(group.map(c => c.theme).sort(), expected)
   }
   assert.equal(new Set(courses.map(c => c.id)).size, courses.length)
-  assert.equal(courses.length,21)
+  assert.equal(courses.length,23)
   assert.equal(courses.filter(c=>c.length>=4000).length,2)
-  assert.deepEqual(courses.map(c=>c.grade), [...Array(6).fill('Easy'),...Array(7).fill('Medium'),...Array(8).fill('Hard')])
+  assert.deepEqual(courses.map(c=>c.grade), [...Array(6).fill('Easy'),...Array(8).fill('Medium'),...Array(9).fill('Hard')])
   assert.equal(new Set(courses.map(c => c.seed)).size, courses.length)
   // Renaming a course or changing its scenery alone shouldn't count as a new route.
   const outlines = courses.map(c => [100, 400, 900].map(s => c.frame(s).x.toFixed(2)).join(','))

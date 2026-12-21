@@ -47,6 +47,25 @@ export function finishSurfaces(material: MeshLambertMaterial, course:Course, gra
       color+=vec3(.017,.011,.036)*fine;
     `,
     venice:'',cloud:'',grove:'',
+    meadow:`
+      float goldField=smoothstep(.08,.32,color.r-color.b)*smoothstep(.05,.25,color.g-color.b);
+      float comb=sin(pos.x*.42+pos.z*.18+coarse*5.5)*.5+.5;
+      color*=1.+goldField*(.15*comb-.07+.18*(fine-.5));
+      float stoneFace=(1.-goldField)*smoothstep(.35,.75,color.r)*smoothstep(.35,.75,color.b);
+      float masonry=abs(fract(pos.y*.36+coarse*.12)-.5);
+      color*=1.-stoneFace*(1.-smoothstep(.02,.08,masonry))*.16;
+      color*=1.+.18*(coarse-.5);
+    `,
+    paper:`
+      // Fine cotton-rag pulp texture and crisp deckled fold highlights.
+      float fiberA=texture2D(surfaceNoise,pos.xz*.035+pos.y*.021).r;
+      float fiberB=texture2D(surfaceNoise,pos.xy*.042-pos.z*.019).r;
+      float pulp=(fiberA+fiberB)*.5-.5;
+      color*=1.+.16*pulp+.08*(coarse-.5);
+      vec3 nrm=normalize(cross(dFdx(pos),dFdy(pos)));
+      float flatTop=smoothstep(.65,.95,abs(nrm.y));
+      color+=vec3(.025,.02,.015)*flatTop*(.5+pulp);
+    `,
   }[course.theme]
   if(!finish)return
   material.customProgramCacheKey=()=>volcanic?'basalt':course.theme

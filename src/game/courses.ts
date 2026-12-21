@@ -2,6 +2,8 @@ import { buildCourse, type Layout } from './courseBuilder'
 import { cloudLayout } from './cloud'
 import { groveLayout } from './grove'
 import { venice } from './venice'
+import { goldenFields } from './goldenFields'
+import { paperWorld } from './paperWorld'
 import type { Course } from './types'
 
 // Keys are [distance, heading in degrees, elevation, bank in %, half-width].
@@ -328,5 +330,5 @@ const layouts: Layout[] = [
 
 // One order for the picker, menu arrows, results and spectator playlist.
 const rank = { Easy:0, Medium:1, Hard:2 }
-export const courses: Course[] = [...layouts,cloudLayout,groveLayout,venice]
+export const courses: Course[] = [...layouts,cloudLayout,groveLayout,venice,goldenFields,paperWorld]
   .sort((a,b)=>rank[a.grade]-rank[b.grade]).map(buildCourse)

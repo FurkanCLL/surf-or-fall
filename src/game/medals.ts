@@ -22,6 +22,8 @@ const targets: Record<string, [silver: number, gold: number]> = {
   cloudspire: [114, 97],
   moonveil: [115, 97],
   venice: [72,61],
+  'golden-fields': [76, 65],
+  'paper-world': [74, 62],
 }
 
 export function medal(id: string, elapsed: number) {

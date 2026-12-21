@@ -31,7 +31,7 @@ try {
       return {index:courses.indexOf(course),name:course.name,high,turn}
     }))
   })
-  assert.equal(rows.length,21)
+  assert.equal(rows.length,23)
   mkdirSync('test-results',{recursive:true})
   const grid=await browser.newPage()
   const modes=process.argv.slice(2)
@@ -56,8 +56,8 @@ try {
       frames.push('<section><img src="data:image/jpeg;base64,'+data.toString('base64')+'"><b>'+entry.name+'</b></section>')
     }
     await phone?.close()
-    const columns=portrait?7:3
-    await grid.setViewportSize({width:columns*width,height:frames.length/columns*height})
+    const columns=portrait?8:3
+    await grid.setViewportSize({width:columns*width,height:Math.ceil(frames.length/columns)*height})
     await grid.setContent(`<style>body{display:grid;grid-template-columns:repeat(${columns},1fr);margin:0}section{position:relative}img{display:block}b{position:absolute;bottom:0;left:0;right:0;padding:17px 12px 9px;color:white;font:italic 900 17px Arial;background:linear-gradient(transparent,#071529bc)}</style>`+frames.join(''))
     if(phone) {
       await grid.addStyleTag({content:'b{display:none}body{zoom:.5}'})

@@ -1,4 +1,13 @@
-# Course art review · 0.7.0
+# Course art review · 0.8.0
+
+Two new themes join the playlist: **Golden Fields** (Medium, 2,860 m) and **Paper World** (Hard, 3,080 m). Both were captured across 15 ordered route frames, full-size hero/high/low views, consecutive animation frames and 390 x 844 portraits, then audited by an independent reviewer before polish.
+
+| Map | Landmark sequence and review follow-up |
+| --- | --- |
+| Golden Fields | Spinning stone windmill, Tuscan farmhouses, five-arch Roman stone aqueduct, Giant Tree Grove, sunken harvest valley channel with covered timber bridge, cobblestone Harvest Village, Windmill Ridge and the twin-tower Harvest Abbey + Great Golden World-Tree finale. Polish grounded all hilltop terraces with full retaining-wall skirts, replaced blocky wheat clusters with slender GPU-swaying wheat stalks blanketing the valley floor around a winding millbrook, separated the World-Tree from the abbey spires with real Romanesque belfry arches and bells, articulated bridge piers, refined aqueduct ivy tendrils and hanging lanterns, moved checkpoint 1 clear of the aqueduct and centered the windmill in portrait. |
+| Paper World | Folded cream, kraft and indigo seigaiha origami mountains, terraced pleated hills, Paper Harbor with folded paper boats, covered Washi Pavilion Bridge in curved channel 1, banking paper airplanes, Pinwheel Terrace and Origami Lotus Garden, Pop-Up Book Citadel with Die-Cut Cathedral Bridge in channel 2 and the Grand Pop-Up Origami Palace + hovering Golden Sun-Crane finale. Polish relocated finish pinwheels clear of flanking mountains onto freestanding plinths, shifted the opening pinwheel out of the track sightline, removed the bunting pole from the 1,670 m jump landing, enlarged the lotus garden clusters, replaced bare bridge piers with framed washi pavilion arches and glowing vellum windows, softened paper deck glare in sunlit channels, upgraded clouds to crisp cut-paper puffs, added zigzag folded snow-cap collars and raised the finish Sun-Crane clear of the spire. |
+
+## Archived review · 0.7.0
 
 The 0.6 review concentrated on a handful of views. It missed how often landmarks repeated over a whole ride, the empty backdrops at several finish gates and the static waterfall strips. This pass reviews the course as a sequence.
 
