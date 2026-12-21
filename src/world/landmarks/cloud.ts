@@ -1,3 +1,4 @@
+import { windHarp } from './relics'
 import { Mesh } from 'three'
 import { add, Landscape, mix, radial, TAU, type P } from './kit'
 import { flock, mound } from './island'
@@ -495,7 +496,7 @@ export function cloud(b: Landscape) {
   garden(374,-1,22,-9,false,true)
   spire(b,garden(453,-1,21,15),6.5,26,blue,true)
   garden(529,1,24,-19,true)
-  airship(b,beside(541,-1,23,19),.9,-.47,cherry)
+  flock(b,beside(541,-1,23,19),8)
   mist(580,1,38,0)
   outskirts(b,355,572)
   b.section()
@@ -524,8 +525,8 @@ export function cloud(b: Landscape) {
   outskirts(b,1130,1401)
   b.section()
   spire(b,garden(1462,1,24,8),6.5,31,blue,true)
-  orrery(b,garden(1556,-1,32,-11,true),21)
-  airship(b,beside(1617,1,24,12),.9,.61,teal)
+  windHarp(b,garden(1556,-1,32,-11,true),1.24)
+  flock(b,beside(1617,1,24,12),6)
   garden(1661,1,18,-19,false,true)
   garden(1712,-1,24,6,true)
   outskirts(b,1419,1725)
@@ -577,7 +578,7 @@ export function cloud(b: Landscape) {
   mist(3021,1,36,-16)
   outskirts(b,2802,3056)
   b.section()
-  mill(b,garden(3133,-1,31,-16,true,true),20)
+  windHarp(b,garden(3133,-1,31,-16,true,true),.78)
   garden(3142,1,25,6,true,true)
   garden(3240,-1,30,-24,false,true)
   const islandTree = garden(3302,1,30,-18,true,true)
@@ -588,8 +589,8 @@ export function cloud(b: Landscape) {
   spire(b,garden(3435,1,23,-2),5.4,28,teal,true)
   sunGate(b,3472,31)
   garden(3536,-1,25,-20,true)
-  airship(b,beside(3564,1,29,18),1.1,.69,cherry)
-  palace(b,garden(3663,-1,40,-27,true),33)
+  flock(b,beside(3564,1,29,18),7)
+  spire(b,garden(3663,-1,40,-27,true),12,45,cherry,true)
   outskirts(b,3383,3669)
   b.section()
   spire(b,garden(3707,1,26,7),6.8,31,teal,true)
@@ -602,7 +603,7 @@ export function cloud(b: Landscape) {
   garden(4021,-1,33,-12,true)
   sunGate(b,4090,34)
   airship(b,beside(4176,-1,28,10),1,-.38,blue)
-  palace(b,garden(4218,1,42,-13,true),40)
+  tree(b,garden(4218,1,42,-13,true),34,true)
   outskirts(b,3953,4237)
   b.section()
   for (const sign of [-1,1]) {
@@ -614,6 +615,12 @@ export function cloud(b: Landscape) {
   const finale: P = [throne.x,throne.y-13,throne.z]
   island(b,finale,69,true,true)
   palace(b,finale,51)
+  for(const dir of [-1,1]) {
+    const p=up(add(finale,dir*84,0,-94),23)
+    island(b,p,37,true)
+    spire(b,p,8,56,cherry,true)
+    cloudBank(b,up(p,-39),68)
+  }
   outskirts(b,4253,4480)
   b.section()
 }

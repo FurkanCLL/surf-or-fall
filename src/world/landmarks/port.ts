@@ -1,3 +1,4 @@
+import { harbourBridge } from './headlands'
 import { add, mix, type P, type Landscape } from './kit'
 
 const steel=0x20384d, cream=0xfff1cf, orange=0xf4582e
@@ -121,36 +122,98 @@ export function signalTower(b:Landscape,p:P) {
   b.glow.rock(at(62),.65,.85,.66,0xff3926)
 }
 
+// A stepped shipyard dry dock, with yellow safety rails around the pit.
+function dryDock(b:Landscape,p:P) {
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++)b.box(add(p,side*(15+2*i),i*1.67,0),3,5,93,i%2?steel:0x4d6370)
+    for(let j=-4;j<=4;j++) {
+      const q=add(p,side*25,12,j*10)
+      b.pole(q,add(q,0,3,0),.14,0xffb334)
+      b.pole(add(q,0,3,0),add(q,0,3,10),.17,0xffb334)
+    }
+  }
+  ship(b,p,true)
+}
+
 export function port(b:Landscape) {
-  for(let i=0,d=38;d<b.end+140;d+=113,i++){
+  for(let i=0,d=38;d<b.end-30;d+=113,i++){
     for(const side of [-1,1]) {
       const quay=b.shore(side,d,52,21)
       // A city beyond the sheds keeps the port connected to land.
       for(let j=0;j<4;j++){
-        const point=add(quay,side*(129+j%2*34),0,27*j-46)
+        const point=add(quay,side*(127+j%2*34+8*Math.sin(i+j)),0,27*j-46)
         const high=24+40*(.5+.5*Math.sin(i*9+j*2))
         b.box(point,22,high,22,j%2?0x508090:0x879aab)
         for(let y=5;y<high-3;y+=10)b.box(add(point,0,y,0),22.22,2.5,22.2,0x2a4257)
       }
+      if(i===5 && side===1) {
+        dryDock(b,quay)
+        continue
+      }
       const wharf=add(quay,side*32,-1,0)
       b.box(wharf,107,4,112,0xa58e74)
-      for(let j=-1;j<=1;j++) warehouse(b,add(quay,side*61,3,36*j),side)
+      if(i<3||i===8)for(let j=-1;j<=1;j++)warehouse(b,add(quay,side*61,3,36*j),side)
+      else {
+        for(let j=0;j<5;j++) {
+          const base=add(quay,side*(38+j%2*20),3,21*j-44)
+          const h=b.rand(18,65)
+          b.box(base,22,h,21,b.pick([0xbf7e54,0x627181,0x8da3aa]))
+          b.box(add(base,0,h,0),23,1,22,cream)
+          if((i+j)%3===1){
+            b.cone(add(base,0,h+1,0),5,7,5,steel,12)
+            b.cone(add(base,0,h+8,0),5.48,2,1.3,orange,12)
+          }
+          for(let y=6;y<h-2;y+=12)b.box(add(base,0,y,0),22.61,.64,21.62,cream)
+          for(let y=4;y<h-2;y+=5)for(let z=-8;z<=8;z+=4) {
+            b.box(add(base,-side*11,y,z),.4,2.8,2.91,steel)
+            b.box(add(base,z,y,10.56),2.8,2.8,.4,steel)
+          }
+        }
+      }
       const at=(x:number,y:number,z:number)=>add(quay,side*x,3+y,z)
-      for(let r=0;r<3;r++)for(let col=-2;col<3;col++) {
+      if(i<=2||i===7)for(let r=0;r<3;r++)for(let col=-2;col<3;col++) {
         const height=Math.ceil(b.rand(1,3))
         for(let level=0;level<height;level++)container(b,at(18+6*r,level*5.4,col*13))
       }
-      if((i%3===0 && side===-1) || (i%3===2 && side===1)){
+      if((i===0 && side===-1) || (i===2 && side===1) || (i===7 && side===-1)){
         gantry(b,at(-4,0,9),side,1.38)
         ship(b,b.shore(side,d+12,36))
-      } else {
+      } else if(i===0||i===3||i===8) {
         for(const z of [-27,21]) {
           b.cone(at(0,0,z),14,33,14,cream,16)
           for(const y of [5,23,31])b.cone(at(0,y,z),14.12,1.6,14.12,orange,16)
           b.cone(at(0,33,z),14,3,3,steel,16)
         }
+      } else if(i===4 && side===1 || i===10 && side===-1) {
+        // Pipe galleries connect the boiler houses to the chimneys.
+        for(let j=-1;j<=1;j++) {
+          const h=35+(1+j)*13
+          b.cone(at(2,0,j*31),5,h,2.8,0x985446,12)
+          for(let q=1;q<=3;q++)b.cone(at(2,h-q*5,j*31),3.12+q*.17,2,2.99+q*.17,cream,12)
+          b.glow.rock(at(2,h,j*31),.88,.84,.88,0xff4821)
+          b.pole(at(0,h*.42,j*31),at(43,h*.42,j*31),2.3,steel)
+        }
+      } else if(i>7 && side===1 || i===6) {
+        // A ferry concourse with bowed glass canopies and a sheltered quay.
+        for(let z=-42;z<=42;z+=21){
+          for(let n=0;n<14;n++){
+            const pt=(j:number,x:number)=>at(x,8+14*Math.sin(Math.PI*j/14),z+10*Math.cos(Math.PI*j/14))
+            b.quad(pt(n,-12),pt(n,16),pt(n+1,16),pt(n+1,-12),n%3===1?0x65b9cc:cream)
+            b.pole(pt(n,-12),pt(n+1,-12),.44,steel)
+          }
+          for(const j of [-10,10])b.pole(at(-12,0,z+j),at(-12,8,z+j),.58,steel)
+          b.box(at(0,0,z),18,7.8,18,0x275877)
+          b.box(at(0,1,z),18.6,.65,19,orange)
+        }
+      } else {
+        for(let j=-3;j<=3;j++) {
+          const pos=at(0,0,j*15)
+          b.box(pos,23,b.rand(5,12),11,j%2?0xb65436:0x286986)
+          for(let z=-3;z<=3;z+=3)b.box(add(pos,-side*11.6,2,z),.38,2.7,2.2,cream)
+        }
       }
     }
     if(i%3===1)b.section()
   }
+  harbourBridge(b)
 }

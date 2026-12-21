@@ -1,3 +1,4 @@
+import { destination, ropeCrossing } from './headlands'
 import { badlands, desertTown } from './basins'
 import { add, Landscape, radial, TAU, type P } from './kit'
 import { flock, mound } from './island'
@@ -124,6 +125,7 @@ export function desert(b: Landscape) {
   if(b.variant===1)return desertTown(b)
   if(b.variant===2)return badlands(b)
   const side = -1
+  ropeCrossing(b,508)
   const intro = mesa(b, b.shore(side, 102, 47), 47, 33)
   arch(b,intro,1.09,side*.52)
   windpump(b,b.shore(1,153,23),53)
@@ -131,12 +133,12 @@ export function desert(b: Landscape) {
   const corner = mesa(b, b.shore(-side, 33, 22), 22, 43)
   cactus(b, corner, 17, -side * 0.52)
 
-  for (let d = 13, i = 0; d < b.end + 115; d += 81, i++) {
+  for (let d = 13, i = 0; d < b.end - 12; d += 81, i++) {
     for (const sign of [-1, 1]) {
       const back = b.shore(sign, d + 47, 64, b.rand(29, 95))
       const h = b.rand(49,115)
       const crown = mesa(b, back, 65, h)
-      if (i % 3 === 0) {
+      if (i===0 || i===9) {
         // Narrow, eroded sandstone spires above the skyline.
         for (const x of [-1, 1]) {
           const base = add(crown, x * 14, 0, x * 7)
@@ -152,13 +154,27 @@ export function desert(b: Landscape) {
       const r = b.rand(28, 43)
       const close = b.shore(sign, d + sign * 21, r, b.rand(0, 6))
       const ledge = mesa(b,close,r,b.rand(12,52))
-      if (i%5===1 && sign===side)stack(b,ledge,.78)
-      if (i % 5 === 3 && sign === -side) {
-        if(i%2===0)windpump(b,ledge,26)
-        else arch(b,ledge,.62,sign*.75)
+      if (i===6 && sign===side)stack(b,ledge,.78)
+      if (i===8 && sign===-side) {
+        // Split the canyon into an abandoned mining stretch and open river.
+        for(let n=-2;n<=2;n++) {
+          const q=add(ledge,n*4,0,0)
+          b.pole(q,add(q,0,15,0),.45,0x6a3929)
+          b.pole(q,add(q,4,15,0),.34,0x754028)
+        }
+        b.box(add(ledge,0,15,0),24,2,9,0x914524)
+        b.box(add(ledge,0,17,0),15,9,8,0xc35736)
+        for(let x=-5;x<=5;x+=2.5)b.box(add(ledge,x,19,4),1.6,4,.27,0x331d22)
         flock(b, add(ledge, -sign * 18, 41, 0), 5)
       }
     }
     if (i % 3 === 2) b.section()
   }
+  const end=destination(b)
+  for(const side of [-1,1]) {
+    const p=mesa(b,end(side*93,0,117),66,side>0?76:49)
+    stack(b,p,side>0?1.38:.79)
+  }
+  arch(b,end(0,0,148),2.14,.08)
+  for(let j=-3;j<=3;j++)mesa(b,end(j*62,0,253),54,b.rand(60,125))
 }

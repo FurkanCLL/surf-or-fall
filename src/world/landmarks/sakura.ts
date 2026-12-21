@@ -1,3 +1,4 @@
+import { destination } from './headlands'
 import { kyoto, parasol } from './kyoto'
 import { add, Landscape, radial, TAU, type P } from './kit'
 import { flock, mound } from './island'
@@ -63,7 +64,19 @@ function bridge(b: Landscape, p: P, k: number, angle: number) {
       side * k * 3, 0, angle + Math.PI / 2)
   for (const sign of [-1, 1]) {
     const pier = radial(p, sign * k * 29, 0, angle)
-    b.rock(pier, 10 * k, 6.46 * k, 10 * k, 0x735e6e)
+    // Carry the bridge onto a planted stone landing on both banks.
+    b.rock(pier,14*k,6.1*k,14*k,0x735e6e)
+    b.cone(add(pier,0,4.9*k,0),13*k,1.16*k,11*k,0x709445,12)
+    for(let i=0;i<5;i++){
+      const q=radial(pier,sign*k*(i*1.7),6.1*k,angle)
+      b.box(q,2.1*k,.19*k,2.3*k,0xb4a28f)
+    }
+    for(const dir of [-1,1]){
+      const root=radial(pier,7*k*dir,5.98*k,angle+Math.PI/2)
+      b.pole(root,add(root,0,6*k,0),.46*k,umber)
+      for(let j=0;j<6;j++)b.rock(radial(root,2*k,6*k+k*Math.sin(j),j*1.7),2.6*k,2.23*k,2.71*k,
+        b.variant===0?petals[j%4]:j%2?0xc34a2b:0xec8d32)
+    }
     for (let j = -9; j < 9; j++) {
       const base = at(j, 0, sign), next = at(j + 1, 0, sign)
       b.quad(base, next, at(j + 1, -2.37, sign), at(j, -2.37, sign), umber)
@@ -152,14 +165,63 @@ function shrineApproach(b:Landscape,d:number,side:number) {
   pagoda(b,at(0,25,-17),1.55,4)
 }
 
+function gardenEnd(b:Landscape) {
+  const end=destination(b)
+  for(let i=-5;i<=5;i++){
+    const p=end(i*43,0,221+27*Math.sin(i))
+    mound(b,p,64,[[1,-2,0,.4],[.86,37,0x563e59,.8],[.44,b.rand(76,127),0x526455,1]])
+  }
+  const bank=mound(b,end(0,0,150),92,[[1,-3,0,.6],[.81,10,0x73516a,1],[.65,24,0x759849,.96]],20)
+  if(b.variant===0) {
+    // A single ancient cherry with low, spreading branches above the lake.
+    b.cone(bank,8,24,5,umber,11,-8)
+    const fork=add(bank,-8,22,0)
+    for(let i=0;i<18;i++){
+      const elbow=radial(fork,b.rand(12,21),b.rand(8,21),i*2.39)
+      const tip=radial(elbow,b.rand(14,32),b.rand(3,18),i*2.39+.34)
+      b.pole(fork,elbow,4.7,umber,.54)
+      b.pole(elbow,tip,2.7,umber,.32)
+      for(let j=0;j<12;j++){
+        const point=radial(tip,b.rand(0,14),b.rand(-6,7),j*2.4)
+        b.rock(point,b.rand(7,15),b.rand(6,11),10,b.pick(petals))
+        if(j%4===0)b.glow.pole(point,add(point,0,-13,0),.21,0xffbd9d)
+      }
+    }
+  } else {
+    // A long worship hall with a pair of flared roofs, gold ridge caps
+    // and a deep colonnade, unique to the plaza after the last jump.
+    for(let j=0;j<2;j++) {
+      const w=57-j*12, y=24+22*j
+      b.box(end(0,y,151),w*1.53,18,33,0x6a2a27)
+      for(let n=-6;n<=6;n++){
+        const x=n*w*.132
+        b.cone(end(x,y,129),1.11,21,.94,coral,8)
+        b.glow.box(end(x,y+3,134),w*.1,11,1.3,0xffba57)
+        for(let l=0;l<3;l++)b.box(end(x,y+l*5,130),w*.16,1,1,umber)
+      }
+      for(const dir of [-1,1]) for(let n=-15;n<15;n++){
+        const at=(i:number,u:number)=>end(i*w/15,y+18+13*u*u+6*(i/15)**4,151+dir*(32-32*u))
+        for(let v=0;v<4;v++) b.quad(at(n,v/4),at(n+1,v/4),at(n+1,(v+1)/4),at(n,(v+1)/4),tile)
+        b.pole(at(n,0),at(n+1,0),.56,gold)
+        b.pole(at(n,1),at(n+1,1),.68,gold)
+      }
+    }
+  }
+  for(const side of [-1,1]) {
+    const p=garden(b,end(83*side,0,103),39,33)
+    cherry(b,p,2.44)
+  }
+}
+
 function temples(b:Landscape) {
-  for(let i=0,d=96;d<b.end+116;i++,d+=104) {
+  for(let i=0,d=96;d<b.end-14;i++,d+=104) {
     const side=i%2===0 ? -1 : 1
-    if(i%3===0)shrineApproach(b,d-16,side)
+    if(i===0||i===8)shrineApproach(b,d-16,side)
     else {
       const top=garden(b,b.shore(side,d,40),39,b.rand(15,35))
-      if(i%3===1)pagoda(b,top,1.2,3)
-      else torii(b,top,1.23)
+      if(i===4 || i===10)pagoda(b,top,1.48,5)
+      else if(i===7 || i===11) torii(b,top,1.42)
+      else for(let j=0;j<5;j++)cherry(b,radial(top,10,0,1.25*j),1.62)
     }
     const p=b.shore(-side,d,45,34)
     const top=garden(b,p,47,b.rand(25,49))
@@ -170,7 +232,7 @@ function temples(b:Landscape) {
       b.cone(q,.78,h,.24,umber,6)
       for(let j=0;j<4;j++) b.cone(add(q,0,h*(.18+j*.18),0),6-j,h*.46,0,j%2?0x306657:0x154b48,7)
     }
-    if(i%2===0)bridge(b,b.shore(-side,d,29),.72,1.04)
+    if(i===0 || i===7)bridge(b,b.shore(-side,d,29),.72,1.04)
     if(i%3===1)b.section()
   }
 }
@@ -203,7 +265,7 @@ function streamers(b:Landscape,p:P) {
 }
 
 export function sakura(b: Landscape) {
-  if(b.variant===1)return temples(b)
+  if(b.variant===1){temples(b);gardenEnd(b);return}
   if(b.variant===2)return kyoto(b,pagoda,bridge)
   const sign=1
   streamers(b,b.shore(-1,66,21))
@@ -214,21 +276,21 @@ export function sakura(b: Landscape) {
   torii(b,b.shore(-sign,88,27),2.24)
   flock(b, add(hill, -sign * 23, 47, 9), 5)
 
-  for (let d = 193, i = 0; d < b.end + 100; d += 84, i++) {
+  for (let d = 193, i = 0; d < b.end - 15; d += 84, i++) {
     const side = i % 2 ? sign : -sign
     const p = b.shore(side, d, 34)
     const crest = garden(b, p, 34, b.rand(14, 53))
-    if (i % 5 === 2) pagoda(b,crest,.97,3)
+    if (i===6) pagoda(b,crest,.97,3)
     const q = b.shore(-side, d + 45, 39, b.rand(29, 98))
     garden(b, q, 42, b.rand(34, 86))
     if (i%4===2) bridge(b, b.shore(-side, d, 29), 0.86, -side * 0.73)
-    if(i%4===0)streamers(b,add(crest,-8,0,3))
-    if(i%3!==2)for(let n=-1;n<=1;n++){
+    if(i===6)streamers(b,add(crest,-8,0,3))
+    if(i===3 || i===8)for(let n=-1;n<=1;n++){
       const place=add(crest,8*n,.2,4*Math.cos(n*4))
       parasol(b,place,1.06,b.pick([0xed454e,0xf5a445,0xad3761]))
       b.box(add(place,0,.28,1),6,.75,2.3,umber)
     }
-    if (i%4===0)torii(b, b.shore(-side, d, 18), b.rand(0.84, 1.48))
+    if (i===5)torii(b, b.shore(-side, d, 18), b.rand(0.84, 1.48))
 
     // Keep the inlet dotted with a bed of floating leaves.
     for(let n=0;n<22;n++){
@@ -246,6 +308,11 @@ export function sakura(b: Landscape) {
       b.glow.cone(pos, 0.87, 2.81, 1.24, b.pick([0xffae38, 0xffda73, 0xff7c39]))
       b.cone(pos, 0.97, 0.38, 0.91, umber)
     }
+    if(i===1 || i===4 || i===9){
+      const rock=garden(b,b.shore(side,d+48,25,51),28,22)
+      for(let n=-2;n<=2;n++)cherry(b,add(rock,n*5,0,6*Math.cos(n)),1.6)
+    }
     if (i % 3 === 2) b.section()
   }
+  gardenEnd(b)
 }

@@ -1,3 +1,4 @@
+import { fireflyBloom } from './relics'
 import {
   AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Mesh, ShaderMaterial,
 } from 'three'
@@ -604,8 +605,8 @@ function backwoods(b: Landscape, glow:Glimmers, d:number, reach:number) {
 
 function forest(b: Landscape, glow: Glimmers) {
   // The footbridges mark distinct crossings over the village channel.
-  const bridges = [645,810,963,2280,2560,3710]
-  const rings = [1280,1460,1580,1970,3650,4120,4380,4640]
+  const bridges = [645,963,2560,3710]
+  const rings = [1280,1970,3650,4640]
   for (let d=220,i=0; d<b.end+115; d+=166,i++) {
     backwoods(b,glow,d,166)
     for (const cross of bridges) {
@@ -654,7 +655,8 @@ function forest(b: Landscape, glow: Glimmers) {
         }
       } else {
         const hill = islet(b,b.shore(dir,distance,35,setback),32,b.rand(9,19))
-        if (j===0) shrine(b,glow,hill,1.5,dir*.87)
+        if(j===0 && i%2)shrine(b,glow,hill,1.5,dir*.87)
+        else if(j===0)fireflyBloom(b,hill,32)
         if (j===1) willow(b,glow,hill,71,true)
         if (j===2) mushrooms(b,glow,hill,42)
       }
@@ -667,5 +669,15 @@ export function grove(b: Landscape) {
   const glow = new Glimmers()
   lanternPath(b,glow)
   forest(b,glow)
+  const final=b.course.frame(b.course.length+147)
+  const root=islet(b,[final.x,0,final.z],71,17)
+  fireflyBloom(b,root,54)
+  moonDial(b,glow,add(root,0,65,0),30,0)
+  for(const side of [-1,1]) {
+    const bank=add(root,side*76,-17,-26)
+    const hill=islet(b,bank,41,20)
+    toadstool(b,glow,hill,87,side===1?0xff5186:0x9664ff,true)
+    for(let i=0;i<8;i++)fir(b,add(bank,side*i*17,0,-54),74+19*Math.sin(i))
+  }
   glow.flush(b)
 }

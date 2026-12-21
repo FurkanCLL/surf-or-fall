@@ -1,3 +1,4 @@
+import { carnival } from './relics'
 import { add, radial, TAU, type P, type Landscape } from './kit'
 import { Palazzi } from './palazzi'
 import { flock } from './island'
@@ -186,14 +187,23 @@ function bridge(b:Landscape,s:number,covered:boolean) {
   const f=b.course.frame(s)
   const at=basis([f.x,0,f.z],f.heading)
   const top=f.y+26+(f.bowl ?? 0)+Math.abs(f.bank)*f.width
-  const y=(x:number)=>top-11*(x/24)**2
+  const woodSpan=s===905 || s===2620
+  const y=(x:number)=>top-(woodSpan?4:11)*(x/24)**2
   const depth=covered ? 7 : 3.2
   for(let x=-24;x<24;x+=2) {
     const a=y(x), d=y(x+2)
     for(const dir of [-1,1]) {
       const z=dir*depth
-      b.quad(at(x,a,z),at(x+2,d,z),at(x+2,d+4,z),at(x,a+4,z),covered?0xd89a79:stone)
-      b.quad(at(x,a,z+dir*.09),at(x+2,d,z+dir*.09),at(x+2,d+1.5,z+dir*.09),at(x,a+1.5,z+dir*.09),x%4?alabaster:0xe8c097)
+      if(woodSpan){
+        // The small market crossings use a timber truss with open sides.
+        b.pole(at(x,a,z),at(x+2,d,z),.38,oak)
+        b.pole(at(x,a,z),at(x+2,d+4,z),.26,oak)
+        b.pole(at(x,a+4,z),at(x+2,d,z),.24,copper)
+        if(x%6===0)b.glow.rock(at(x,a+6.6,z),.54,.87,.54,0xffbb39)
+      } else {
+        b.quad(at(x,a,z),at(x+2,d,z),at(x+2,d+4,z),at(x,a+4,z),covered?0xd89a79:stone)
+        b.quad(at(x,a,z+dir*.09),at(x+2,d,z+dir*.09),at(x+2,d+1.5,z+dir*.09),at(x,a+1.5,z+dir*.09),x%4?alabaster:0xe8c097)
+      }
       b.pole(at(x,a+4,z),at(x+2,d+4,z),.38,alabaster)
       b.pole(at(x,a+6,z),at(x+2,d+6,z),.26,stone)
       b.pole(at(x,a+4,z),at(x,a+6,z),.26,stone)
@@ -206,7 +216,7 @@ function bridge(b:Landscape,s:number,covered:boolean) {
     b.quad(at(x,a+4,-depth),at(x,a+4,depth),at(x+2,d+4,depth),at(x+2,d+4,-depth),stone)
   }
   for(const dir of [-1,1]) {
-    block(b,at,dir*27,0,0,7,top-5,depth*2+2,stone)
+    block(b,at,dir*27,0,0,7,top-(woodSpan?0:5),depth*2+2,stone)
     // Rusticated piers and a darker tide line frame each vault from below.
     block(b,at,dir*27,-.2,0,7.7,3.8,depth*2+2.7,0x897362)
     for(let i=0;i<5;i++) {
@@ -387,10 +397,11 @@ export function venice(b:Landscape) {
 
   // Different districts open and close around the rider at different heights.
   for(const crossing of bridges) bridge(b,crossing.s,crossing.covered)
-  for(const s of [265,292,780,844,1875,1918,1969]) festival(b,s)
+  for(const s of [265,292,1875,1969]) festival(b,s)
+  const ball=b.course.frame(815)
+  carnival(b,[ball.x,47,ball.z])
   for (const s of [2575,2601,2654,2677]) laundry(b,s)
-  for (const [s,side,kind] of [[443,-1,0],[618,1,1],[968,-1,2],[1194,1,0],[1437,-1,1],[1705,1,2],
-      [1810,1,0],[1960,-1,1],[2110,1,2],[2294,-1,0],[2494,1,1],[2731,1,2],[2890,-1,0]]) {
+  for (const [s,side,kind] of [[443,-1,0],[968,-1,2],[1437,-1,1],[1810,1,0],[2110,1,2],[2731,1,2]]) {
     const f=b.course.frame(s)
     const p=b.shore(side,-f.z,kind===1?36:20,6)
     b.box(p,49,1.8,54,stone)

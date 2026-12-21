@@ -1,3 +1,4 @@
+import { cityFinale, riversideStage } from './cityFinale'
 import { lightbox, midway, stationHall } from './nightlife'
 import { add, Landscape, mix, radial, TAU, type P } from './kit'
 import { Windows } from './cityGlass'
@@ -124,12 +125,14 @@ function harbour(b: Landscape, glass: Windows) {
 export function city(b: Landscape) {
   const glass = new Windows()
   // Keep the new landmarks in front of the second line of towers.
-  const piers=[68,264,670,1025]
-  const halls=[250,772,1200,1640,1944]
+  const piers=[68,285,645]
+  const halls=[250,1510]
   if(b.variant===0) {
     for(const [i,d] of piers.entries()){
       const side=i%2?1:-1
-      midway(b,b.shore(side,d,34),side)
+      if(i===0)midway(b,b.shore(side,d,34),side)
+      else if(i===1)riversideStage(b,b.shore(side,d,29))
+      else needle(b,b.shore(side,d,36),.61)
     }
   } else if(b.variant===1){
     lightbox(b,[46,72,-44],1.28,1)
@@ -140,9 +143,9 @@ export function city(b: Landscape) {
   }
   b.section()
   harbour(b,glass)
-  const trains = [128,528,917,1375,1870]
-  const stalls = [362,775,1303]
-  const bridges = [384,904]
+  const trains = [128,714,1785]
+  const stalls = [362,1284]
+  const bridges = [477]
   // Keep the horizon open at the preview camera, including roofs one or
   // two blocks back. Angles are measured in the same frame as the sky.
   const heading = [-.07,.16,-.3][b.variant]
@@ -151,23 +154,24 @@ export function city(b: Landscape) {
   for (let d=18,i=0;d<b.end+235;d+=block,i++) {
     for (const side of [-1,1]) {
       const z = d+side*7
-      let special = z<202
+      let special = z<202 || z>b.end+60
       if (b.variant===0) {
         if (bridges.some(s=>Math.abs(s-z)<30) || piers.some(s=>Math.abs(s-z)<53)) special=true
-        if (side===1 && i===13) {
-          wheel(b,b.shore(side,z,42),side)
+        if (side===1 && i===17) {
+          station(b,b.shore(side,z,40),71)
           special=true
         }
       } else if (b.variant===1) {
         if (stalls.some(s=>Math.abs(s-z)<37)) special=true
         if (side===1 && i===21) {
-          radio(b,b.shore(side,z,30),1.12)
+          wheel(b,b.shore(side,z,44),side)
           special=true
         }
       } else {
+        if (side===1 && d>750 && d<1050) special=true
         if (trains.some(s=>Math.abs(s-z)<28) || halls.some(s=>Math.abs(s-z)<52)) special=true
-        if ((i===9 || i===27 || i===37) && side===(i===27 ? 1 : -1)) {
-          station(b,b.shore(side,z,28),b.rand(65,102))
+        if (i===24 && side===-1) {
+          suspension(b,z)
           special=true
         }
       }
@@ -177,6 +181,11 @@ export function city(b: Landscape) {
         const r = layer===0 ? b.rand(10,14) : b.rand(12,18)
         const offset = layer===0 ? b.rand(0,7) : 42*layer+b.rand(1,8)
         const p = b.shore(side,z+layer*11,r*1.46+3,offset)
+        // Keep the sightline to the station clock open beyond the last gate.
+        if(b.variant===2 && z>b.end-42) {
+          const x=b.course.frame(b.course.length).x
+          p[0]=x+side*Math.max(67+layer*27,side*(p[0]-x))
+        }
         const horizon = -Math.sign(camera.bank)*20+heading*(19-p[2])
         const nearSun = Math.abs(p[0]-horizon)<(19-p[2])*.1+24
         let height = layer===0 ? b.rand(34,90) : b.rand(46,102)+layer*b.rand(5,23)
@@ -187,7 +196,7 @@ export function city(b: Landscape) {
           if (style===0) style=3
         }
         tower(b,glass,p,r,height,side,layer,style)
-        if(b.variant===1 && layer===0 && height>42 && i%4!==0) {
+        if(b.variant===1 && layer===0 && height>42 && ((side===1 && [6,12,17,23].includes(i)) || (side===-1 && [8,14,20].includes(i)))) {
           const index=(i+(side===1?2:1))%4
           lightbox(b,add(p,-side*r*.28,height*.64,r+2),.98,index)
         }
@@ -198,10 +207,36 @@ export function city(b: Landscape) {
     if (b.variant===0) bridges.filter(here).forEach(s=>suspension(b,s))
     if (b.variant===1) stalls.filter(here).forEach(s=>market(b,s))
     if (b.variant===2) trains.slice(1).filter(here).forEach(s=>skytrain(b,s,94))
+    if(b.variant===2 && d>750 && d<1050) {
+      // The service line parallels the platform on a row of tapered pylons.
+      const a=b.shore(1,d-block/2,24)
+      const c=b.shore(1,d+block/2,24)
+      const at=(x:number,y:number,t:number)=>add(mix(a,c,t),x,y,0)
+      b.cone(a,4.2,34,2,ink)
+      if(d+block>=1050)b.cone(c,4.2,34,2,ink)
+      b.quad(at(-6,35,0),at(6,35,0),at(6,35,1),at(-6,35,1),0x423e62)
+      for(const x of [-5,5]){
+        b.quad(at(x,35,0),at(x,33,0),at(x,33,1),at(x,35,1),0x593553)
+        b.glow.pole(at(x,35,0),at(x,35,1),.36,0xff9135)
+      }
+      if(d>810 && d<960)for(const t of [.02,.52]){
+        const v=t+.46
+        b.quad(at(-4,42,t),at(4,42,t),at(4,42,v),at(-4,42,v),0xb7bac4)
+        for(const x of [-4,4]){
+          b.quad(at(x,35,t),at(x,42,t),at(x,42,v),at(x,35,v),0x87333c)
+          for(let n=0;n<8;n++){
+            const l=t+.012+n*.055,w=x*1.04
+            b.glow.quad(at(w,37,l),at(w,40,l),at(w,40,l+.04),at(w,37,l+.04),n%3?0xffdd97:0x6799bc)
+          }
+        }
+        for(const end of [t,v]) b.quad(at(-4,35,end),at(4,35,end),at(4,42,end),at(-4,42,end),ink)
+      }
+    }
     if (i%5===4) {
       b.section()
       glass.flush(b.group)
     }
   }
   glass.flush(b.group)
+  cityFinale(b)
 }

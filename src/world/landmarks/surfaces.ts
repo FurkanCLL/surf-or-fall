@@ -27,6 +27,11 @@ export function finishSurfaces(material: MeshLambertMaterial, course:Course, gra
     `,
     coast:`
       float green=smoothstep(.01,.19,color.g-color.r);
+      // A broken bedding plane in the cliff face, cut by pale mineral veins.
+      float rock=(1.-green)*(1.-smoothstep(.15,.55,abs(color.r-color.b)));
+      float fault=pos.y*.53+pos.x*.059+pos.z*.08+coarse*.78;
+      float beds=smoothstep(.52,.98,cos(fault*3.1))*.24+sin(fault*.75)*.14;
+      color*=1.+rock*(beds+fine*.19-.12);
       color*=1.+.36*green*(fine-.5);
       color+=green*vec3(.09,.12,.021)*smoothstep(.56,.85,coarse);
       color+=vec3(.01,.066,.074)*exp(-abs(pos.y-1.6)*.32);

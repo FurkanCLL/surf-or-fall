@@ -1,3 +1,4 @@
+import { destination } from './headlands'
 import { add, mix, radial, TAU, type Landscape, type P } from './kit'
 import { mound } from './island'
 
@@ -88,13 +89,13 @@ export function desertTown(b:Landscape) {
   b.cone(add(oasis,0,-1,0),30,1.32,28,0x179ba2,21)
   b.cone(add(oasis,0,.32,0),25,.09,25,0x007e98,21)
   for(let n=0;n<9;n++) datePalm(b,radial(oasis,28,0,1.3+n*.46),b.rand(14,32))
-  for(let d=0,i=0;d<b.end+194;d+=82,i++){
+  for(let d=0,i=0;d<b.end+16;d+=82,i++){
     for(const side of [-1,1]) {
-      dune(b,b.shore(side,d,151,b.rand(65,118)),95,b.rand(43,91))
+      dune(b,b.shore(side,d,151,b.rand(111,157)),95,b.rand(43,91))
       // A low medina follows the dunes. Flat, sandy rooftops leave the
       // tall blue domes visible from the other side of the valley.
-      for(let j=0;j<6;j++){
-        const pos=b.shore(side,d+j*14,22,82+22*Math.sin(d))
+      for(let j=0;j<(d>700 && d<1100?2:6);j++){
+        const pos=b.shore(side,d+j*14,22,100+9*Math.sin(d))
         const h=b.rand(9,24)
         const tint=b.pick([0xbd6640,0xffb965,0xf5c587,0xffeca3])
         b.box(pos,17,h,14,tint)
@@ -106,15 +107,35 @@ export function desertTown(b:Landscape) {
         if(j%3===0)cupola(b,add(pos,0,h+.5,0),5)
       }
       if(d<184)continue
-      if((i+(side===1?2:0))%4===0) kasbah(b,b.shore(side,d,47),b.rand(1,1.43),i%8===0)
+      if(i===7 && side===-1)kasbah(b,b.shore(side,d,47),1.08,false)
+      else if((i===4 || i===10) && side===1) {
+        // An excavation and its avenue of broken columns.
+        const p=b.shore(side,d,38)
+        for(let x=-2;x<=2;x++)for(let j=-1;j<=1;j++){
+          const q=add(p,x*11,0,j*15),h=b.rand(9,43)
+          b.cone(q,3.8,h,2.52,0xc17a40,9)
+          b.box(add(q,0,h,0),7,1.72,7,lime)
+          for(let t=0;t<h-4;t+=5)b.cone(add(q,0,t,0),3.94-t/h,1,3.9-t/h,0x885334,9)
+        }
+      }
       else {
-        dune(b,b.shore(side,d,64),35,b.rand(18,46))
+        dune(b,b.shore(side,d,61),27,b.rand(18,46))
         if(i%3===0) for(let j=0;j<5;j++)
           datePalm(b,b.shore(side,d-27+j*7,12),b.rand(9,24))
       }
     }
     if(i%3===0)b.section()
   }
+  const end=destination(b)
+  for(const [x,r,d] of [[-16,81,184],[97,57,152],[-134,53,140]]){
+    // Offset cuts between the limestone courses make the pyramid legible in silhouette.
+    for(let n=0;n<26;n++){
+      const radius=r*(1-n/26)
+      b.cone(end(x,n*r*.048,d),radius*1.25,r*.048,radius*1.25-r*.038,n===25?0xffbe40:n%4?0xe8974d:0xfbb760,4)
+    }
+  }
+  for(const side of [-1,1])for(let n=0;n<8;n++)
+    datePalm(b,end(side*(38+5*n),0,78+12*Math.sin(n)),b.rand(17,34))
 }
 
 // A caldera has a hollow rim. The emissive inner wall spills downhill in
@@ -150,7 +171,7 @@ export function badlands(b:Landscape) {
   for(let i=0,d=38;d<b.end+100;d+=62,i++){
     for(const side of [-1,1]) {
       if(side===1 && d<219)continue
-      if(i%10===8 && side===(i%4?1:-1))caldera(b,b.shore(side,d,88,27),90,b.rand(96,158))
+      if(i===18 && side===-1)caldera(b,b.shore(side,d,88,27),90,b.rand(96,158))
       else {
         const p=b.shore(side,d,51,52)
         mound(b,p,64,[[1,-3,0,.74],[.91,23,0x4f2c39,.84],[.53,54,0x462333,.65],
@@ -159,6 +180,25 @@ export function badlands(b:Landscape) {
       for(let n=0;n<12;n++){
         const ember=add(b.shore(side,d+n*3,9),0,b.rand(3,29),0)
         b.glow.pole(ember,add(ember,.23,.8,0),.11,0xff9931,.12)
+      }
+      // A fossil rib cage rises out of the lava in the middle basin.
+      if(d>530 && d<695 || d>1280 && d<1560) {
+        const foot=b.shore(side,d,32)
+        const tall=b.rand(44,91)
+        if(d>1280) {
+          for(let n=0;n<8;n++) {
+            // A cluster spans 56 m. Use the actual bend at each spike's
+            // station, allowing room for its radius and tilted summit.
+            const point=b.shore(side,d+32-n*8,29,b.rand(5,20))
+            const crown=tall*b.rand(.4,1.1)
+            // Lower the teeth inside the hairpin so the far landing stays visible.
+            b.cone(point,8.62,side===1 && d>1400 ? crown*.29 : crown,0,0x502535,5,b.rand(-11,11))
+          }
+        } else for(let n=0;n<3;n++) {
+          const pt=(j:number)=>add(foot,side*(15*Math.sin(j*.42)-j*2),tall*Math.sin(j*.14),n*18-19)
+          for(let j=0;j<12;j++)b.pole(pt(j),pt(j+1),3.7-j*.25,0xe29d6d,.82)
+        }
+        continue
       }
       // Columnar basalt fractures into clusters of hexagonal organ pipes.
       const centre=b.shore(side,d,29)
@@ -172,5 +212,22 @@ export function badlands(b:Landscape) {
       }
     }
     if(i%4===2)b.section()
+  }
+  const end=destination(b)
+  for(let j=-6;j<=6;j++){
+    const p=end(j*31,0,165+6*Math.sin(j))
+    const h=b.rand(66,133)
+    b.cone(p,35,h,9,0x3c2032,7)
+    for(let n=0;n<9;n++){
+      const q=add(p,n*2-8,0,27)
+      b.glow.pole(q,add(q,0,h*.84,-12),1.36,n%2?0xff5508:0xff9d14)
+    }
+  }
+  // An obsidian eclipse at the basin rim.
+  for(let i=0;i<64;i++){
+    const rim=(j:number,r:number)=>end(r*Math.cos(j*TAU/64),46+r*Math.sin(j*TAU/64),105)
+    b.glow.tri(end(0,46,105),rim(i,38),rim(i+1,38),0x241527)
+    b.glow.pole(rim(i,38),rim(i+1,38),1.4,0xffcf4d)
+    b.glow.tri(rim(i,39),rim(i+1,39),rim(i,42+7*Math.sin(i*53)),0xff500a)
   }
 }

@@ -12,6 +12,9 @@ const districts = [
   { walls: [0x503358,0x42294e,0x313262,0x633455], windows: [0xffb454,0xffa4aa,0xffd0a6,0x867aff], tubes: [0xff6639,0xffb944,0xfa43cb] },
 ]
 
+// Each neighbourhood has a sequence of storefronts. Never roll the same
+// neon sign twice on opposite banks of the same canal.
+const nextShop=new WeakMap<Landscape,number>()
 // A short sequence of pen strokes for projecting vertical marquees.
 const neonLetters: Record<string,string> = {
   H:'06 28 35', O:'02860', T:'02 17', E:'2068 34', L:'068',
@@ -172,7 +175,12 @@ export function tower(b: Landscape, glass: Windows, p: P, r: number, height: num
   }
   if (layer<2 && kind!==2) roofDeck(b,roof,radius,kind,interior)
   if (detail && foot-lower>32 && b.rand()<.57) {
-    const words = b.variant===0 ? ['HOTEL','CAFE','CLUB'] : b.variant===1 ? ['RAMEN','CLUB','CAFE'] : ['PIT','FUEL','MIX']
-    marquee(b,add(p,-side*(r+3.33),foot-31,r*.21),side,words[Math.floor(b.rand(0,words.length))],tubes)
+    const words = b.variant===0 ? ['CAFE','HOTEL','CLUB','PIER','DISCO','DOME','PALM'] :
+      b.variant===1 ? ['RAMEN','CLUB','CAFE','SUSHI','TEA','MOON','BAR'] :
+        ['RAIL','MIX','FUEL','LINE','STOP','EXP','PORT','MOTEL','HUB','PIT','METRO']
+    const index=nextShop.get(b)??0
+    nextShop.set(b,index+1)
+    const label=words[index%words.length]
+    marquee(b,add(p,-side*(r+3.33),foot-31,r*.21),side,label,tubes)
   }
 }
