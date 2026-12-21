@@ -1,8 +1,8 @@
-# Surf or Fall · 0.6.0 checks
+# Surf or Fall · 0.7.0 checks
 
 ## Course tests
 
-Run `npm test` with Node.js 24. All 32 tests passed. Across the 21 routes there are 43,600 metres of track, 219 transfers and 387 boost pads.
+Run `npm test` with Node.js 24. All 34 tests passed. Across the 21 routes there are 43,600 metres of track, 219 transfers and 387 boost pads.
 
 - The six Easy routes use single jumps. Ten transfers on Medium and 38 on Hard require a timed second jump. A single tap still fails on these at 63 m/s, including a late launch within the grace period.
 - All 567 combinations of course, steering, dive or lift and three takeoff times passed. On long transfers the reference rider jumps again 26 m beyond the lip. Pressing twice immediately fails.
@@ -25,9 +25,11 @@ The jump-only reference launches 0.25 seconds before the edge. These are simulat
 
 ## Art and packaging
 
-All 21 covers were rendered in Chrome from the game scenes. See the [art review](ART-REVIEW.md) for the original 18. The Wind Farm test checks the turning blades at 56 points in time per turbine. Inspect Venice at stations 180, 460, 1,612 and 2,350 m for the channel, rooftop skyline, boat basin and wall detail. Its scenery uses 319,563 triangles in 54 batches. Future additions should recover space from unseen faces first.
+All 21 covers were rendered in Chrome from the game scenes. See the [art review](ART-REVIEW.md) for all 21 routes. The Wind Farm test checks the turning blades at 56 points in time per turbine. Inspect Venice at stations 180, 460, 1,612 and 2,350 m for the channel, rooftop skyline, boat basin and wall detail. Its scenery uses 293,163 triangles in 54 batches. Future additions should recover space from unseen faces first.
 
 Run `npm run artwork` to capture a 1200 × 630 JPEG and the icon set. Site tests read the image headers and check the social card, manifest, structured data, sitemap and policy contact. Check both direct policy URLs and the in-game dialogs. The portable copy contains the two WAVs, policy text, license and track credits without requiring a network connection.
+
+Run `npm run routes` for the ordered route comparisons. The 315 views include regular samples, transfers, low stretches and the gate approaches. Inspect 15 additional views spaced four metres apart near each of the four selected sightlines. At a fixed camera the three waterfall surfaces each render six different frames in 0.6 seconds. Unit tests check shared vertices and increasing fall distance, and check that all courses have geometry in multiple viewing directions above and beyond the ramp extension.
 
 ## Browser and audio
 

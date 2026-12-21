@@ -1,4 +1,40 @@
-# Course art review · 0.6.0
+# Course art review · 0.7.0
+
+The 0.6 review concentrated on a handful of views. It missed how often landmarks repeated over a whole ride, the empty backdrops at several finish gates and the static waterfall strips. This pass reviews the course as a sequence.
+
+Run `npm run routes` to capture a numbered sheet per course and a comparison of the view eight metres before each finish. Use `npm run gallery -- phone` for the crest and controls on a narrow phone. All captures use the game renderer in Chrome.
+
+| Map | Landmark sequence and review changes |
+| --- | --- |
+| Islands | The lighthouse and stilt village lead to a stepped hilltop ruin and a tall ship anchored inside the reef. |
+| Mountains | Water follows a curved sheet at the hanging lake. A mill replaces an obstructed waterfall. The twin falls frame the last gate. |
+| Canyon | The sandstone arch, mining lookout and rope crossing replace repeated paired spires. A larger rock span closes the river. |
+| Downtown | The midway gives way to a concert pier, bridge and skyline of illuminated shells. |
+| Cherry Blossoms | Timber bridges meet planted landings. An old flowering tree spreads above the lake beyond the line. |
+| Arctic | One radio dish, an icebreaker, tracked rescue vehicle, expedition camp and beacon lead to the research domes. |
+| Harbor | Cargo and boiler quays, dry dock and ferry canopy separate the two banks. The bridge now ties into both breakwaters. |
+| Ski Resort | Short sections of flags, the inrun, lodge lights and lift cabins lead into the clock village. |
+| Desert | Market, excavated columns, palms and stepped pyramids. Move dunes back from the low houses near the turns. |
+| Tokyo | Picture signs and lantern markets share the waterfront with an illuminated folding fan. Sign names now rotate. |
+| Temples | Tree terraces alternate with stairs, pagodas and a broad worship hall across the last waterway. |
+| Glacier | Ice vaults bracket a survey outpost and broken shelves. The last bend opens onto a fan of ice. |
+| Sky Castle | Suspended harps and orchard islands separate the mill district, whale crossing and airship port. More spires frame the palace. |
+| Wind Farm | Five rotating turbines in place of ten. Heather, chalk, caves, gliders and a fort lead to a weathered sea arch. |
+| Alps | One express crossing, mountain hamlets, a cableway, a hillside shelter and the lakeside abbey. |
+| Badlands | A shorter fossil section, separated basalt spires and an eclipse over the basin. Moved spikes off the inside bend. |
+| Metro | Side tracks follow the bend between stations. The new tower setback keeps the terminal clock clear. |
+| Kyoto | Lantern procession, tea gardens, roof terraces, split curtains and a bamboo district. A tiered keep overlooks the gate. |
+| Observatory | A separate telescope island and orbital lab lead to the rocket gantry. The second satellite was removed. |
+| Mushrooms | Fewer repeated portals. Glowing petals open onto the moon dial between two large caps. |
+| Venice | A carnival mask, two open timber crossings and fewer repeated domes and campaniles distinguish the districts. |
+
+## Independent review and limits
+
+One reviewer examined 21 route sheets twice. The second check called out the Metro clock, a Badlands landing and the projected silhouettes at Observatory. The reviewer rechecked those approaches in frames four metres apart after adjustments. The final sheets showed clear landings and the station clock. The waterfall close-ups showed downward motion across six frames per sheet. They cannot establish smooth playback on all devices.
+
+The tests cover geometry in the ride corridor, sampled rotor motion and the presence of scenery beyond each gate. They cannot detect every visual overlap between background objects. Some architectural and terrain elements repeat intentionally. The long-distance skyline and the visibility of low props while riding high on a bank remain areas to watch on physical phones.
+
+## Archived review · 0.6.0
 
 This pass covers the 18 original routes. The updated Venice is the reference for layered surroundings, recognizable local architecture and detail at riding speed. The simulation, medals and record keys remain unchanged. The separate rename of Forest to Mushrooms keeps the same course and artwork.
 

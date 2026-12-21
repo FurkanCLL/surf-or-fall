@@ -15,16 +15,55 @@ import { pilot } from '../../src/game/pilot'
 const profile = new Profile(null,courses,false)
 const view = new View(document.querySelector('canvas'),profile.settings)
 // Inspect an exact station without a real-time run or any production debug hooks.
-window.frameAt = (index,s=-1) => {
+let active
+let rider
+window.frameAt = (index,s=-1,clock) => {
   const course = courses[index]
   view.resize()
-  view.load(course)
-  const rider = new Ride(course,'view')
+  if(active!==course) {
+    view.load(course)
+    active=course
+    rider=null
+  }
+  if (!rider || s<rider.s) rider = new Ride(course,'view')
   while (rider.s < s && !rider.finished && !rider.falls) rider.step(pilot(rider))
   if (rider.falls) throw new Error('Pilot missed a transfer')
   view.jumpIn()
-  view.draw(rider.elapsed,s < 0 ? undefined : rider)
+  view.draw(clock??rider.elapsed,s < 0 ? undefined : rider)
+  // Avoid serialising a frame unless the route sheet requests one.
+  if(window.collectFrames)return document.querySelector('canvas').toDataURL('image/jpeg',.91)
 }
 window.frameAt(0)
+// Close-up inspection uses the real waterfall geometry and material.
+// Lock the camera so the water movement can be judged against the rock.
+window.waterAt = (index,time) => {
+  const sheets=[]
+  view.scene.traverse(mesh=>{if(mesh.userData.flow)sheets.push(mesh)})
+  const sheet=sheets[index]
+  const vertices=sheet.geometry.getAttribute('position')
+  const uv=sheet.geometry.getAttribute('uv')
+  const {camera}=view
+  const lip=camera.position.clone().set(0,0,0)
+  const base=lip.clone()
+  let u=0,v=0
+  for(let i=0;i<vertices.count;i++){
+    const p=camera.position.clone().fromBufferAttribute(vertices,i)
+    if(uv.getY(i)===0){lip.add(p);u++}
+    if(uv.getY(i)===1){base.add(p);v++}
+  }
+  lip.divideScalar(u)
+  base.divideScalar(v)
+  const height=lip.y-base.y
+  const target=base.clone().lerp(lip,.5)
+  const forward=base.clone().sub(lip).setY(0).normalize()
+  camera.position.copy(target).addScaledVector(forward,height*.86)
+  camera.position.y+=.08*height
+  camera.lookAt(target)
+  camera.fov=76
+  camera.updateProjectionMatrix()
+  for(const item of sheets)item.userData.flow(time)
+  view.renderer.render(view.scene,camera)
+  return document.querySelector('canvas').toDataURL('image/jpeg',.94)
+}
 </script>
 </html>

@@ -134,6 +134,51 @@ test('landmarks clear every ride corridor and stay within the scenery budget', (
   for (const course of courses) inspect(makeScenery(course), course)
 })
 
+test('the runout has a skyline in the forward sightline of every finish', () => {
+  for (const course of courses) {
+    const end=course.frame(course.length)
+    const silhouette=new Set<number>()
+    for (const mesh of makeScenery(course).children) {
+      assert.ok(mesh instanceof Mesh)
+      const positions=mesh.geometry.attributes.position
+      for(let i=0;i<positions.count;i++){
+        const x=positions.getX(i)-end.x, d=end.z-positions.getZ(i)
+        const altitude=positions.getY(i)-end.y
+        // Ignore trackside walls, the sky and anything hidden below deck.
+        if(d>60 && d<280 && altitude>6 && Math.abs(x)<.46*d)
+          silhouette.add(Math.floor(Math.atan2(x,d)*12))
+      }
+    }
+    assert.ok(silhouette.size>=4,course.name+' has little scenery ahead of the finish')
+  }
+})
+
+test('the water stays continuous from the lip to the lake as its texture accelerates',()=>{
+  const scene=makeScenery(courses.find(c=>c.id==='snowline')!)
+  const sheets=scene.children.filter(m=>m.userData.flow)
+  assert.equal(sheets.length,3)
+  for(const sheet of sheets){
+    assert.ok(sheet instanceof Mesh)
+    const {position,uv}=sheet.geometry.attributes
+    // Both sides of every strip must share their boundary vertices.
+    const vertices=new Map<string,number[]>()
+    for(let i=0;i<position.count;i++){
+      const key=uv.getX(i)+','+uv.getY(i)
+      const point=[position.getX(i),position.getY(i),position.getZ(i)]
+      if(vertices.has(key))assert.deepEqual(vertices.get(key),point)
+      vertices.set(key,point)
+    }
+    const height=(t:number)=>vertices.get('0.5,'+t)![1]
+    assert.ok(height(1)<0 && height(0)>0)
+    assert.ok(height(.5)-height(1)>height(0)-height(.5))
+    sheet.userData.flow(0)
+    const phase=sheet.material.uniforms.clock
+    assert.equal(phase.value,0)
+    sheet.userData.flow(1)
+    assert.ok(phase.value>0 && phase.value<1)
+  }
+})
+
 test('revisiting a map reproduces its landscape exactly', () => {
   const reference = courses.map(c => inspect(makeScenery(c)))
   assert.equal(new Set(reference).size, courses.length)

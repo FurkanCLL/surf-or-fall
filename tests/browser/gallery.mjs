@@ -16,7 +16,8 @@ try {
   await page.goto(server.resolvedUrls.local[0]+'tests/browser/world.html',{waitUntil:'networkidle'})
   const rows=await page.evaluate(async()=>{
     const {courses}=await import('/src/game/courses.ts')
-    return courses.slice(0,6).flatMap(first=>courses.filter(c=>c.theme===first.theme).map(course=>{
+    const themes=[...new Set(courses.map(c=>c.theme))]
+    return themes.flatMap(theme=>courses.filter(c=>c.theme===theme).map(course=>{
       const jumps=course.gaps.map(gap=>(gap.start+gap.end)/2)
       const high=jumps.sort((a,b)=>course.frame(b).y-course.frame(a).y)[0]
       let low=Infinity,turn=0
@@ -30,7 +31,7 @@ try {
       return {index:courses.indexOf(course),name:course.name,high,turn}
     }))
   })
-  assert.equal(rows.length,18)
+  assert.equal(rows.length,21)
   mkdirSync('test-results',{recursive:true})
   const grid=await browser.newPage()
   const modes=process.argv.slice(2)
@@ -55,12 +56,12 @@ try {
       frames.push('<section><img src="data:image/jpeg;base64,'+data.toString('base64')+'"><b>'+entry.name+'</b></section>')
     }
     await phone?.close()
-    const columns=portrait?6:3
+    const columns=portrait?7:3
     await grid.setViewportSize({width:columns*width,height:frames.length/columns*height})
     await grid.setContent(`<style>body{display:grid;grid-template-columns:repeat(${columns},1fr);margin:0}section{position:relative}img{display:block}b{position:absolute;bottom:0;left:0;right:0;padding:17px 12px 9px;color:white;font:italic 900 17px Arial;background:linear-gradient(transparent,#071529bc)}</style>`+frames.join(''))
     if(phone) {
       await grid.addStyleTag({content:'b{display:none}body{zoom:.5}'})
-      await grid.setViewportSize({width:width*3,height:Math.round(height*1.5)})
+      await grid.setViewportSize({width:width*columns/2,height:Math.round(height*1.5)})
     }
     await grid.screenshot({path:'test-results/'+mode+'-grid.png'})
     console.log(mode,frames.length)

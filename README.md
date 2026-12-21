@@ -30,6 +30,8 @@ Start on **Islands**. Press Space just before the striped edge. Aim for the pain
 | ![Balloons above a mountain lake](public/maps/snowline.jpg) | ![Blue domes beyond the dunes](public/maps/dry-river.jpg) | ![Venice at sunset](public/maps/venice.jpg) |
 | **Easy** · Follow the waterfalls through the valley. | **Medium** · Ride past the market and watch for your first double jump. | **Hard** · Drop from the roofs into four canals and clear five double jumps. |
 
+If you like exploring, look for the lantern dragon over Kyoto’s night market. The view on the way in is different from the one you get looking down from the next jump.
+
 ## Run it locally
 
 Use Node.js 24 and a browser with WebGL 2.

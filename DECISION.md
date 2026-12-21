@@ -107,3 +107,13 @@ A phone crops the edges of a wide shot. Give each preview a portrait sightline w
 ## 021 · Menu alignment
 
 On phones the crest is centred on the viewport, with Settings positioned independently. Keep help and music on one row above the two policy links. The desktop footer uses a single row. The phone uses the Effects and Music sliders for volume. Only the article body scrolls in the two policy dialogs, keeping the title and close button above it at every scroll position.
+
+## 022 · Review each route from entry through the finish
+
+A cover image cannot show how often a landmark repeats. Inspect 15 views along each route, including the highest jump, a low section and two points on the approach. Add a shorter sequence when a prop appears to hide a landing. Test scenery beyond the last gate separately from the ride clearance test. The spectator still advances as soon as the timer ends.
+
+Use the real grade, seed and course geometry in the browser fixture. Avoid reloading the same scene for each frame. Render waterfall motion with a fixed camera and different shader times. The flight time along a continuous sheet of water determines its texture coordinates. Drive these uniforms from the same clock as the rest of the scenery.
+
+## 023 · Kyoto at two scales
+
+Use a seeded local atlas of twelve paper, timber and plaster fronts plus four roofs. Lit paper screens use baked colour so the shutters stay visible at night. Group facades by stretch. Model roof gardens, shop curtains, lanterns and balconies at canal level. Keep the hillside less dense in the bamboo district. All geometry and its UVs are available without a browser. Create the painted texture only in the renderer.

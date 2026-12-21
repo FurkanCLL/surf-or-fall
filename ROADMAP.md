@@ -1,6 +1,13 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.6.0
+## Playable prototype · 0.7.0
+
+- **Depth and pacing.** All 21 routes now have scenery framed beyond the finish. Large landmarks are spaced by district. Inspect the [route notes](docs/ART-REVIEW.md) for what changed and where to look for repetitions.
+- **Kyoto.** Six layers of townhouses and hillside scenery surround the water. Riverside shops, lantern stalls, bamboo, a dragon procession and a keep mark the districts.
+- **Mountains.** Moving water runs over a curved surface with a stone lip, foam and a pair of falls beyond the finish.
+- **Review.** Include a sequence across the entire route, targeted approach frames and checks for scenery in the forward view beyond the gate. Retain the timing and record keys.
+
+## Previous update · 0.6.0
 
 - **Original routes.** All 18 have an art pass. Level geometry, transfers and record keys stay the same. See [the course review](docs/ART-REVIEW.md) for individual landmarks and remaining limits.
 - **Menus.** Centre the crest in portrait and landscape on phones. Show a single line of secondary links on desktop and two aligned rows on phones. Keep the two articles in separate scroll areas. The phone mute switch is gone.
@@ -25,7 +32,7 @@
 
 ## Next playtest
 
-1. Inspect moving blades on Wind Farm, the Metro canopy and Glacier vaults at full speed on a phone. Compare the brightest boost pads with the stripes on Badlands in direct sunlight.
+1. Inspect the Kyoto market, moving water in Mountains and the Atlantic cliffs in Wind Farm at full speed on a phone. Compare the brightest boost pads with the stripes on Badlands in direct sunlight.
 2. Listen through several track changes on headphones and phone speakers. Compare menu, launch, pause and results at the same volume setting.
 3. Measure frame pacing and battery use on physical phones, including idle previews and repeated View transitions. Check portrait steering with the wider view.
 

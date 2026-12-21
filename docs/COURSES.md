@@ -36,7 +36,9 @@ The standard scenery budget is 170,000 triangles and 32 batches. Detailed city b
 
 Use the revised Venice as the minimum level of detail for new work. Landmarks need to be readable from a distance, and nearby walls need visible materials, depth and signs of everyday use. Look at the highest jump and the view from the bottom of the ramp before considering the landscape finished.
 
-Run `npm run gallery` to capture four labelled comparisons of the original six regions in `test-results/`. Each row of the landscape sheets groups courses by setting. For a single view, use `npm run gallery -- portrait` or replace `portrait` with `preview`, `high` or `turn`. The latter two find the highest gap midpoint and the lowest intact section in the interior of a route. Use `capture.mjs` to inspect potential problems at full size.
+Run `npm run routes` to compare each course from entry to the final approach. The numbered sheets in `test-results/routes/` follow the course indices. Review `finish.jpg` separately. The frame at eight metres from the line should show a destination above the ramp. Inspect the sides of each transfer for occlusion as well as physical contact. Pass a list of indices to rerun selected routes, for example `npm run routes -- 5 13 17`.
+
+Run `npm run gallery` to capture four labelled comparisons of all 21 routes in `test-results/`. Each row of the landscape sheets groups courses by setting. For a single view, use `npm run gallery -- portrait` or replace `portrait` with `preview`, `high` or `turn`. The latter two find the highest gap midpoint and the lowest intact section in the interior of a route. Use `capture.mjs` to inspect potential problems at full size.
 
 Have one independent reviewer check every changed course against the captures. Record the view and station behind each finding, verify it in the game and repeat affected checks. Include every new region in future reviews even if its course is outside this comparison set.
 
