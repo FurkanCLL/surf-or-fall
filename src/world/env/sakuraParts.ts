@@ -1,0 +1,181 @@
+import { add, radial, TAU, type Landscape, type P } from './kit'
+import { mound } from './island'
+import { destination } from './headlands'
+
+export const coral = 0xc93425
+export const umber = 0x4a2b36
+export const tile = 0x28304c
+export const gold = 0xffc15a
+export const petals = [0xff94be, 0xffb6cc, 0xffdde3, 0xed639e, 0xffadc3]
+
+export function cherry(b: Landscape, p: P, k: number, autumn = false) {
+  const phase = b.rand(0, TAU)
+  const canopy = autumn ? [0xde5624, 0xe68c21, 0xc73122, 0xffb52c] : petals
+  const fork = radial(p, k * 0.9, k * 4.1, phase)
+  b.cone(p, k * 0.81, k * 4.1, k * 0.42, umber, 6, fork[0] - p[0], fork[2] - p[2])
+  // Branches divide beneath layered clusters of blossoms.
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.4 + phase
+    const branch = radial(fork, (i ? 2 : 0.6) * k, k * b.rand(0.7, 2.6), a)
+    const tip = radial(branch, k * 1.31, k * (i ? 1.7 : 3.36), a - 0.48)
+    b.pole(fork, branch, 0.55 * k, umber, 0.66)
+    b.pole(branch, tip, k * 0.39, umber, 0.32)
+    b.rock(tip, k * 3.3, k * 2.38, k * 3.33, b.pick(canopy))
+    b.rock(radial(tip, k * 1.84, k * 0.95, a), k * 2.54, k * 1.92, k * 2.55, b.pick(canopy))
+    // Small sunlit sprays break up the crown of the cherry tree.
+    for (let j = 0; j < 2; j++) {
+      const spray = radial(tip, 2.32 * k, (1.05 + .43 * Math.cos(i + j)) * k, a + j * 1.95)
+      b.rock(spray, k * .96, k * .62, k * .91, canopy[(i + j) % 3])
+    }
+    if (k > 1.46) {
+      for (let j = 0; j < 5; j++) {
+        const bud = radial(tip, 2.95 * k, k * b.rand(-0.2, 1.26), a + j)
+        b.rock(bud, k * 1.1, k, k, b.pick(canopy))
+      }
+    }
+  }
+}
+
+export function torii(b: Landscape, p: P, k: number) {
+  const pos = (x: number, y: number, z = 0) => add(p, k * x, k * y, k * z)
+  for (const x of [-9, 9]) {
+    const base = pos(x, 0)
+    b.cone(base, k * 1.26, k * 19, k * 0.94, coral, 10, -x * k * 0.12)
+    b.cone(base, k * 1.5, k * 3.8, k * 1.39, tile, 10)
+    b.cone(pos(0.882 * x, 18), 1.45 * k, k * 0.45, k * 1.45, tile)
+  }
+  b.box(pos(0, 14), k * 24, k * 1.24, k * 1.41, coral)
+  b.box(pos(0, 18.4), k * 27, k * 1.32, k * 2.1, coral)
+  b.box(pos(0, 15), k * 2.47, k * 3.41, k, gold)
+  b.box(pos(0, 15.26, 0.51), k * 1.98, k * 2.98, k * 0.16, tile)
+  for (let i = -5; i < 5; i++) {
+    const x = i * 3, y = 19.51 + i * i * 0.054
+    const next = 19.51 + (i + 1) ** 2 * 0.054
+    const a = pos(x, y, 1.7), d = pos(x + 3, next, 1.7)
+    b.quad(a, d, pos(x + 3, next + 1.21, 1.7), pos(x, y + 1.21, 1.7), tile)
+    b.quad(pos(x, y + 1.21, -1.7), pos(x, y + 1.21, 1.7),
+      pos(x + 3, next + 1.21, 1.7), pos(x + 3, next + 1.21, -1.7), tile)
+  }
+}
+
+// Timber garden bridge over a quiet inlet. The buttresses sit on their
+// own islets, so both ends meet land even around sharp bends.
+export function bridge(b: Landscape, p: P, k: number, angle: number, blossom = true) {
+  const at = (i: number, y: number, side: number) =>
+    radial(radial(p, i * k * 3.3, (6 + y + 9 * (1 - (i / 9) ** 2)) * k, angle),
+      side * k * 3, 0, angle + Math.PI / 2)
+  for (const sign of [-1, 1]) {
+    const pier = radial(p, sign * k * 29, 0, angle)
+    // Carry the bridge onto a planted stone landing on both banks.
+    b.rock(pier, 14 * k, 6.1 * k, 14 * k, 0x735e6e)
+    b.cone(add(pier, 0, 4.9 * k, 0), 13 * k, 1.16 * k, 11 * k, 0x709445, 12)
+    for (let i = 0; i < 5; i++) {
+      const q = radial(pier, sign * k * (i * 1.7), 6.1 * k, angle)
+      b.box(q, 2.1 * k, .19 * k, 2.3 * k, 0xb4a28f)
+    }
+    for (const dir of [-1, 1]) {
+      const root = radial(pier, 7 * k * dir, 5.98 * k, angle + Math.PI / 2)
+      b.pole(root, add(root, 0, 6 * k, 0), .46 * k, umber)
+      for (let j = 0; j < 6; j++) b.rock(radial(root, 2 * k, 6 * k + k * Math.sin(j), j * 1.7), 2.6 * k, 2.23 * k, 2.71 * k,
+        blossom ? petals[j % 4] : j % 2 ? 0xc34a2b : 0xec8d32)
+    }
+    for (let j = -9; j < 9; j++) {
+      const base = at(j, 0, sign), next = at(j + 1, 0, sign)
+      b.quad(base, next, at(j + 1, -2.37, sign), at(j, -2.37, sign), umber)
+      if (sign > 0) b.quad(base, next, at(j + 1, 0, -sign), at(j, 0, -sign), coral)
+      b.pole(base, at(j, 3.23, sign), k * 0.34, coral)
+      b.pole(at(j, 2.67, sign), at(j + 1, 2.67, sign), k * 0.38, coral)
+      if (j % 4 === 0) {
+        b.pole(base, add(base, 0, -16 * k, 0), 0.68 * k, umber)
+        b.glow.rock(at(j, 3.7, sign), 0.63 * k, 1.09 * k, 0.63 * k, 0xffc15a)
+      }
+    }
+  }
+}
+
+export function pagoda(b: Landscape, p: P, k: number, floors: number) {
+  const at = (x: number, y: number, z: number) => add(p, k * x, k * y, k * z)
+  b.box(p, k * 16, k * 2, k * 16, 0x736376)
+  for (let i = 0; i < floors; i++) {
+    const r = 6 - i * 0.63, y = 2 + i * 6.4
+    b.box(at(0, y, 0), 2 * r * k, 4.6 * k, 2 * r * k, coral)
+    b.box(at(0, y + 0.7, 0), (r + 0.12) * 2 * k, 2.36 * k, (r + 0.12) * 2 * k, 0xffcb97)
+    b.box(at(0, y - 0.2, 0), (2 * r + 2.2) * k, 0.58 * k, (2 * r + 2.2) * k, umber)
+    for (let j = -2; j <= 2; j++) {
+      for (const side of [-1, 1]) {
+        b.box(at(j * r * 0.5, y, r * side), 0.47 * k, 4 * k, 0.53 * k, umber)
+        if (Math.abs(j) !== 2) b.box(at(r * side, y, j * r * 0.5), 0.53 * k, 4 * k, 0.47 * k, umber)
+      }
+    }
+    // Upturned eaves flare at the corners, with a bright trim underneath.
+    for (let face = 0; face < 4; face++) {
+      const row = (width: number, j: number, h: number, bend: number) => {
+        const u = j / 3, v = width * u, z = width
+        const rise = h + bend * u ** 4
+        if (face === 0) return at(v, rise, z)
+        if (face === 1) return at(z, rise, -v)
+        if (face === 2) return at(-v, rise, -z)
+        return at(-z, rise, v)
+      }
+      for (let j = -3; j < 3; j++) {
+        const eave = row(r + 3.32, j, y + 4.1, 1.37), next = row(r + 3.32, j + 1, y + 4.1, 1.37)
+        const mid = row(r + 0.8, j, y + 4.53, 0.6), end = row(r + 0.8, j + 1, y + 4.53, 0.6)
+        const top = i === floors - 1 ? 0.35 : r - 1.58
+        b.quad(eave, next, end, mid, tile, 1.43, 1.22)
+        b.quad(mid, end, row(top, j + 1, y + 6.4, 0), row(top, j, y + 6.4, 0), tile, 1.2, 0.67)
+        b.quad(eave, next, add(next, 0, -0.5 * k, 0), add(eave, 0, -0.5 * k, 0), coral)
+        b.pole(eave, next, k * 0.114, gold)
+      }
+    }
+  }
+  const cap = 2 + 6.4 * floors
+  b.cone(at(0, cap, 0), 0.67 * k, k * 8, 0, gold)
+  for (let j = 0; j < 5; j++) b.cone(at(0, cap + j, 0), k * (1.3 - j * 0.15), k * 0.4, k * 0.5, gold)
+}
+
+export function garden(b: Landscape, p: P, r: number, h: number, hero = false, autumn = false) {
+  const top = mound(b, p, r, [
+    [1, -3, 0, 0.61], [0.85, h * 0.35, 0x61405b, 0.95],
+    [0.71, h * 0.92, 0x866974, 0.81], [0.64, h, 0x879851, 1],
+  ])
+  for (let j = 0; j < 16; j++) {
+    const foot = radial(p, r * 0.82, h * 0.27, j * 2.4)
+    b.rock(foot, r * 0.18, h * b.rand(0.42, 0.72), r * 0.16, b.pick([0x6a5565, 0x5d4352, 0x897783]))
+    const root = radial(top, r * b.rand(0.37, 0.51), -0.58, j * 2.4)
+    if (j % 4 === 1) cherry(b, root, hero ? b.rand(1.47, 2.33) : b.rand(0.8, 1.37), autumn)
+    else b.rock(root, 3.6, 2.45, 3.7, b.pick([0x43623d, 0x869b5b, 0x394147]))
+  }
+  return top
+}
+
+// The ribs meet slightly below the crown, so light catches the paper folds.
+export function parasol(b: Landscape, p: P, k: number, tint: number) {
+  const wood = 0x502538
+  const peak = add(p, 0, k * 6, 0)
+  b.pole(p, add(peak, 0, .4, 0), k * .13, wood)
+  for (let n = 0; n < 18; n++) {
+    const at = (i: number, r: number, h: number) => radial(peak, r * k, h * k, i * TAU / 18)
+    const a = at(n, 4, -1.23), c = at(n + 1, 4, -1.23)
+    b.tri(peak, a, c, tint, 1.42, .83, 1)
+    b.pole(peak, a, .042 * k, wood)
+    b.quad(at(n, 3, -.89), at(n + 1, 3, -.89), at(n + 1, 3.32, -.98), at(n, 3.32, -.98), 0xffedbe)
+  }
+}
+
+export function gardenEnd(
+  b: Landscape,
+  autumn: boolean,
+  buildCenter: (end: (x: number, y: number, d: number) => P, bank: P) => void,
+) {
+  const end = destination(b)
+  for (let i = -5; i <= 5; i++) {
+    const p = end(i * 43, 0, 221 + 27 * Math.sin(i))
+    mound(b, p, 64, [[1, -2, 0, .4], [.86, 37, 0x563e59, .8], [.44, b.rand(76, 127), 0x526455, 1]])
+  }
+  const bank = mound(b, end(0, 0, 150), 92, [[1, -3, 0, .6], [.81, 10, 0x73516a, 1], [.65, 24, 0x759849, .96]], 20)
+  buildCenter(end, bank)
+  for (const side of [-1, 1]) {
+    const p = garden(b, end(83 * side, 0, 103), 39, 33, false, autumn)
+    cherry(b, p, 2.44, autumn)
+  }
+}
