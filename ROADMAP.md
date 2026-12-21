@@ -1,6 +1,12 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.8.0
+## Playable prototype · 0.8.1
+
+- **Golden Fields overhaul.** Replaced isolated hill domes and painted valley flats with a seamless continuous heightfield valley (`MeadowValley`) along both banks of a full-quality reflective turquoise river (`oceanShader` + planar `Reflector`). Grounded every hamlet, mill, chapel and abbey on smooth level site pads (`SitePad`), added three distinct multi-building hamlet layouts, riverside timber watermill sheds with flumes and spoked wheels, river piers projecting cleanly over the water, dry-stone walls, hedgerows, hayricks, scaled waist-high GPU-swaying golden wheat and sunflowers carpeting near and upper ridges, hot-air balloons, textured ashlar stone crossings and a framed twin-tower Harvest Abbey + Great Golden World-Tree finale. Dialled ambient seed particles down to subtle sunlit flecks.
+- **Paper World overhaul.** Rebuilt the 3,080 m route into a dramatic five-act rollercoaster (`74 m` start drop, `18 m` low channels, `82 m` sky-ridge, steeper banks, 16 gaps with 5 doubles and 23 boosts) with a versioned `wide2.paper-world` record key so `0.8.0` ghosts stay preserved in storage without drawing off-deck. Added a spatial occupancy guard so no origami mountain clips buildings or docks, a 3D tangent-framed coiling Origami Dragon across Act 2, beveled origami sky-ring gates, lotus water-lanterns, pleated island plinths under hero pinwheels, varied cut-paper clouds and asymmetric origami horizon peaks, a crisp matte folded-paper sea (skipping the unused planar reflection pass) and a reframed Grand Pop-Up Origami Palace + hovering Golden Sun-Crane finale.
+- **Versioning and review.** Routine polish and revision updates now use patch bumps (`0.0.1`), reserving minor bumps (`0.1.0`) for major releases. Both courses went through multi-reviewer Independent Review Council audits and browser verification across route sheets, hero views, animation pairs and phone portraits.
+
+## Previous update · 0.8.0
 
 - **Golden Fields.** New 2,860 m Medium course (`golden-fields`, `meadow` theme) with an animated golden grain floor and winding millbrook, GPU-swaying wheat stalks, drifting dandelion seed plumes, spinning stone windmills, a Roman aqueduct, a timber covered bridge over a sunken valley channel, giant ancient trees and a twin-tower harvest abbey finale.
 - **Paper World.** New 3,080 m Hard course (`paper-world`, `paper` theme) with a tessellated folded-paper sea, cut-paper clouds and pleated origami mountains, a tactile 16-tile washi and kraft paper atlas, GPU-flapping origami crane and swallow flocks, spinning pinwheels, folded paper boats, origami lotus gardens, pop-up book islands and a Grand Pop-Up Origami Palace finale.

@@ -1,6 +1,6 @@
 import type { Layout } from './courseBuilder'
 
-// Folded paper arch bridges and overhead crane garlands stay aligned with deck shade.
+// Folded paper arch bridges and overhead sky-rings stay aligned with deck shade.
 export const paperCrossings = [
   { s: 348, covered: false },
   { s: 1094, covered: true },
@@ -8,8 +8,10 @@ export const paperCrossings = [
   { s: 2776, covered: false },
 ]
 
-// High origami crests, two folded-paper valley troughs and five soaring
-// double jumps leading into the grand pop-up paper palace.
+// Dramatic 5-act rollercoaster: a 74 m opening sky-plunge into Paper Harbor,
+// a deep folded canyon trough beneath the origami dragon, an 82 m high pop-up
+// sky-ridge with floating diamond rings, a steep plunge into the Cathedral
+// channel, and a boost-chained sprint into the Grand Origami Palace.
 export const paperWorld: Layout = {
   id: 'paper-world',
   name: 'Paper World',
@@ -17,41 +19,41 @@ export const paperWorld: Layout = {
   grade: 'Hard',
   seed: 602,
   keys: [
-    [0, 0, 58, -68, 10.5],
-    [96, -42, 34, -76, 9.5],
-    [194, 18, 42, 58, 9.5],
-    [282, 46, 26, 74, 9.5],
-    [348, 14, 24, 16, 9.5],
-    [452, -44, 38, -72, 9],
-    [562, -52, 54, -80, 9.5],
-    [668, 32, 36, 62, 9],
-    [762, 52, 52, 78, 9.5],
-    [892, -32, 30, -64, 9.5],
-    [996, -42, 22, -20, 9.5],
-    [1094, 0, 20, 0, 10],
-    [1184, 30, 28, 44, 9.5],
-    [1264, 48, 46, 76, 9.5],
-    [1386, -44, 32, -74, 9],
-    [1492, -16, 52, -62, 9],
-    [1594, 48, 36, 78, 9.5],
-    [1688, 38, 62, 72, 9.5],
-    [1818, -46, 30, -76, 9],
-    [1918, -54, 46, -68, 9],
-    [2018, 34, 58, 66, 9.5],
-    [2134, 40, 24, 24, 9.5],
-    [2212, -12, 20, 0, 10],
-    [2304, -36, 24, -46, 9.5],
-    [2410, 44, 42, 76, 9],
-    [2510, 52, 60, 80, 9.5],
-    [2640, -40, 32, -72, 9.5],
-    [2776, -12, 25, -24, 9.5],
-    [2880, 38, 42, 66, 9.5],
-    [2984, -18, 28, -48, 10],
+    [0, 0, 74, -68, 10.5],
+    [100, -44, 42, -78, 9.5],
+    [196, 20, 32, 62, 9.5],
+    [284, 48, 24, 74, 9.5],
+    [348, 14, 22, 16, 9.5],
+    [454, -46, 36, -74, 9],
+    [564, -54, 62, -82, 9.5],
+    [668, 34, 40, 68, 9],
+    [762, 54, 64, 80, 9.5],
+    [892, -34, 34, -68, 9.5],
+    [996, -42, 20, -18, 9.5],
+    [1094, 0, 18, 0, 10],
+    [1184, 32, 32, 48, 9.5],
+    [1264, 50, 56, 78, 9.5],
+    [1386, -44, 44, -76, 9],
+    [1492, -14, 74, -66, 9],
+    [1594, 48, 54, 80, 9.5],
+    [1688, 36, 82, 74, 9.5],
+    [1818, -46, 46, -78, 9],
+    [1918, -54, 68, -72, 9],
+    [2018, 36, 76, 70, 9.5],
+    [2134, 40, 28, 22, 9.5],
+    [2212, -12, 18, 0, 10],
+    [2304, -38, 26, -48, 9.5],
+    [2410, 46, 52, 78, 9],
+    [2510, 54, 74, 82, 9.5],
+    [2640, -42, 38, -74, 9.5],
+    [2776, -12, 24, -22, 9.5],
+    [2880, 40, 48, 68, 9.5],
+    [2984, -18, 30, -48, 10],
     [3080, 0, 24, -30, 11],
   ],
   channels: [
-    [990, 1170, 5.0],
-    [2125, 2305, 5.2],
+    [990, 1170, 5.2],
+    [2125, 2305, 5.4],
   ],
   gaps: [
     [122, 162],

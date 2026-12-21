@@ -1,1488 +1,1391 @@
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh,
-  ShaderMaterial, UniformsLib, UniformsUtils,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Mesh,
+  MeshLambertMaterial, ShaderMaterial, UniformsLib, UniformsUtils,
 } from 'three'
-import { add, mix, radial, TAU, type Landscape, type P } from './kit'
-import { flock } from './island'
-import { Pastoral, type At } from './pastoral'
 import { meadowCrossings } from '../../game/goldenFields'
+import { flock, foam } from './island'
+import { add, radial, TAU, type Landscape, type P } from './kit'
+import { paintMeadowGround, Pastoral, type At } from './pastoral'
 
-// High-contrast golden-hour Tuscan countryside palette: cooler cream limestone,
-// deep rust terracotta, dark emerald cypresses and rich sage-olive hills.
-const limestone = 0xeee4cc, cream = 0xfaf4e4, sandstone = 0xcfb993, weathered = 0xa39072, darkStone = 0x7a6a54
-const terracotta = 0xb84622, rust = 0x993419, ochre = 0xdc9b2e
-const oak = 0x5d371e, darkOak = 0x3b2212, cedar = 0x7a4a2a, iron = 0x2d2927, bronze = 0xc49232
-const bark = 0x523620, barkDark = 0x3a2414, oliveBark = 0x6b5f50, gold = 0xffca3a
-const waterTint = 0x2ea8a0, waterLight = 0x74e8db
-const roofTiles = [8, 9, 10]
-const hayTints = [0xe8b942, 0xd9a12c, 0xf2cb5c]
-const buntingColors = [0xd43b26, 0xffc43d, 0xfaf4e2, 0x2b6e39, 0x32659c]
-const wheatPalette = [0xf0c143, 0xe0a52c, 0xf7d665, 0xcf8e20, 0xe8c448, 0xc4821c]
-const reedPalette = [0x386828, 0x4b7b2f, 0x608c35]
-const cypressGreens = [0x13381d, 0x1d4d25, 0x2a612d, 0x3f7835]
-const oliveLeafTints = [0x3f5f2c, 0x57753b, 0x728c50]
-const canopyOliveDark = [0x264b1f, 0x305823, 0x3a6427]
-const canopyOliveMid = [0x4c782b, 0x608b31, 0x769a37]
-const canopyOliveTop = [0x9eb23d, 0xc4a531, 0xddb43a]
-const canopyGoldDark = [0x9a6216, 0xb0751c, 0x7a7e24]
-const canopyGoldMid = [0xd69622, 0xe8ae2e, 0xf2be3a]
-const canopyGoldTop = [0xffd85e, 0xffe47d, 0xf7c948]
+const stone = 0xeee2c8
+const stoneWarm = 0xdccaa8
+const stoneDark = 0x86745f
+const plaster = 0xf7efd9
+const oak = 0x5c3820
+const oakLight = 0x8a5c36
+const roofRed = 0xbc4a28
+const copper = 0x3b7d6f
+const iron = 0x2c3640
+const gold = 0xf4bc3d
+const hayGold = 0xe8b63e
+const hayShade = 0xb98222
 
-type RotorSpec = {
-  hub: P
-  radius: number
-  roll: number
-  speed: number
-}
-
-type HillKind = 'wheat' | 'olive' | 'vineyard'
-
+// Local frame helper: X right/along facade, Y up, Z forward/outward.
 function basis(p: P, yaw: number): At {
   const c = Math.cos(yaw), s = Math.sin(yaw)
-  return (x, y, z) => add(p, c * x - s * z, y, s * x + c * z)
+  return (x, y, z) => add(p, x * c - z * s, y, x * s + z * c)
 }
 
 function block(b: Landscape, at: At, x: number, y: number, z: number, w: number, h: number, d: number, tint: number) {
-  const a = at(x - w * 0.5, y, z - d * 0.5), c = at(x + w * 0.5, y, z - d * 0.5)
-  const e = at(x + w * 0.5, y, z + d * 0.5), f = at(x - w * 0.5, y, z + d * 0.5)
-  const top = (v: P) => add(v, 0, h, 0)
-  for (const [u, v] of [[a, c], [c, e], [e, f], [f, a]]) b.quad(u, v, top(v), top(u), tint, 0.78, 1)
-  b.quad(top(a), top(c), top(e), top(f), tint)
+  const hw = w * 0.5, hd = d * 0.5
+  const a = at(x - hw, y, z - hd), c = at(x + hw, y, z - hd)
+  const e = at(x + hw, y, z + hd), f = at(x - hw, y, z + hd)
+  const up = (v: P) => add(v, 0, h, 0)
+  for (const [u, v] of [[a, c], [c, e], [e, f], [f, a]]) b.quad(u, v, up(v), up(u), tint, 0.78, 1.02)
+  b.quad(up(a), up(c), up(e), up(f), tint, 1.05, 1.05)
 }
 
-function panel(b: Landscape, at: At, x: number, y: number, z: number, w: number, h: number, tint: number) {
-  b.quad(at(x - w * 0.5, y, z), at(x + w * 0.5, y, z), at(x + w * 0.5, y + h, z), at(x - w * 0.5, y + h, z), tint, 0.84, 1)
+function smoothstep(e0: number, e1: number, x: number) {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
+  return t * t * (3 - 2 * t)
 }
 
-// Matches the winding country millbrook center in atmosphere.ts (p.y is world Z).
-function creekCenter(z: number) {
-  return Math.sin(z * 0.0075) * 34 + Math.cos(z * 0.019) * 14
-}
+type SitePad = { x: number; z: number; radius: number; blend: number; y: number }
 
-// Verify a world point plus its footprint radius stays clear of every track bend.
-function isClear(b: Landscape, p: P, radius: number) {
-  for (const f of b.route) {
-    const span = f.width + radius + 4.5
-    const dx = p[0] - f.x, dz = p[2] - f.z
-    if (dx * dx + dz * dz < span * span) return false
-  }
-  return true
-}
+// Seamless continuous heightfield valley on both banks of the reflective river.
+// Every hamlet, mill and landmark registers a smooth level pad so buildings sit
+// flush on sculpted natural terraces with zero slope clipping or floating corners.
+class MeadowValley {
+  private pads: SitePad[] = []
+  private shoreLeft: number[] = []
+  private shoreRight: number[] = []
+  private readonly zStart = 110
+  private readonly zStep = 14
+  private readonly rows: number
+  private readonly endD: number
+  private readonly endX: number
 
-// Lookup nearest course X along a given world Z (distance = -Z) for valley floor placement.
-function routeXAt(b: Landscape, d: number) {
-  const z = -d
-  let bestX = 0
-  let bestDz = Infinity
-  for (const f of b.route) {
-    const dz = Math.abs(f.z - z)
-    if (dz < bestDz) {
-      bestDz = dz
-      bestX = f.x
+  constructor(private b: Landscape) {
+    this.endD = b.end + 420
+    this.endX = b.course.frame(b.course.length).x
+    this.rows = Math.ceil((this.zStart + this.endD) / this.zStep) + 1
+
+    const rawL: number[] = []
+    const rawR: number[] = []
+    for (let i = 0; i < this.rows; i++) {
+      const d = i * this.zStep - this.zStart
+      const leftEdge = b.shore(-1, d, 11, 5)[0]
+      const rightEdge = b.shore(1, d, 11, 5)[0]
+      const lakeOpen = d > b.end - 30 ? smoothstep(b.end - 30, b.end + 110, d) * 34 : 0
+      rawL.push(leftEdge - lakeOpen)
+      rawR.push(rightEdge + lakeOpen)
+    }
+
+    // Smooth shoreline along the valley while never stepping inward toward the ride corridor.
+    for (let i = 0; i < this.rows; i++) {
+      let sumL = 0, sumR = 0, cnt = 0
+      for (let k = -2; k <= 2; k++) {
+        const idx = Math.max(0, Math.min(this.rows - 1, i + k))
+        sumL += rawL[idx]
+        sumR += rawR[idx]
+        cnt++
+      }
+      this.shoreLeft.push(Math.min(rawL[i], sumL / cnt))
+      this.shoreRight.push(Math.max(rawR[i], sumR / cnt))
     }
   }
-  return bestX
-}
 
-// Broad, multi-ridge Tuscan hillside with 10-14 radial facets, gentle shoulders
-// and elliptical planform so hills read as sweeping agricultural ridges rather
-// than steep isolated hemispheres.
-function ridgeHill(
-  b: Landscape, p: P, rx: number, h: number, kind: HillKind = 'wheat',
-  n = 12, aspectZ = 1, yaw = 0,
-): P {
-  const strata: Record<HillKind, [number, number, number]> = {
-    wheat: [0x9c671a, 0xcf9426, 0xebc049],
-    olive: [0x3d5e24, 0x577c2c, 0x7b9838],
-    vineyard: [0x5d4a29, 0x426d27, 0x6f8e34],
+  shoreX(side: number, d: number) {
+    const f = (d + this.zStart) / this.zStep
+    const i = Math.max(0, Math.min(this.rows - 2, Math.floor(f)))
+    const t = Math.max(0, Math.min(1, f - i))
+    const arr = side < 0 ? this.shoreLeft : this.shoreRight
+    return arr[i] + (arr[i + 1] - arr[i]) * t
   }
-  const [baseTint, midTint, topTint] = strata[kind]
-  const profile: Array<[number, number, number, number]> = [
-    [1.0, -2.8, 0, 0.56],
-    [0.92, h * 0.26, baseTint, 0.84],
-    [0.78, h * 0.62, midTint, 0.96],
-    [0.64, h * 0.90, topTint, 1.06],
-    [0.50, h, topTint, 1.13],
-  ]
 
-  const phase = b.rand(0, TAU)
-  const cosY = Math.cos(yaw), sinY = Math.sin(yaw)
-  const rz = rx * aspectZ
-  const shape = Array.from({ length: n }, (_, i) => ({
-    radius: b.rand(0.88, 1.06),
-    angle: phase + TAU / n * (i + b.rand(-0.12, 0.12)),
-    facet: b.rand(0.86, 1.08),
-  }))
+  rawHeight(x: number, z: number, side: number): number {
+    const d = -z
+    const sx = this.shoreX(side, d)
+    const lat = (x - sx) * side
+    if (lat <= -6) return -2.6
+    if (lat < 0) return -2.6 + (lat + 6) / 6 * 2.6
 
-  let previous: P[] = []
-  for (let j = 0; j < profile.length; j++) {
-    const [rad, y, tint, brightness] = profile[j]
-    const ring = shape.map(v => {
-      const a = v.angle + b.rand(-0.035, 0.035)
-      const rScale = rad * (v.radius + b.rand(-0.024, 0.024))
-      const lx = Math.cos(a) * rx * rScale
-      const lz = Math.sin(a) * rz * rScale
-      const dy = j === profile.length - 1 ? 0 : b.rand(-0.04, 0.04) * Math.max(y, 0)
-      return add(p, lx * cosY - lz * sinY, y + dy, lx * sinY + lz * cosY)
+    const shelf = smoothstep(0, 20, lat) * 5.0
+    const rollA = Math.sin(d * 0.0085 + side * 0.9) * Math.cos(lat * 0.015 + 0.4)
+    const rollB = Math.sin(d * 0.0185 - lat * 0.019 + side * 1.7) * 0.55
+    const rollC = Math.cos(d * 0.0046 + lat * 0.008) * 0.72
+    const hills = smoothstep(10, 155, lat) * (21 + 13 * rollA + 8 * rollB + 9 * rollC)
+    const horizon = smoothstep(125, 440, lat) * (58 + 24 * Math.sin(d * 0.0061 + side * 2.1) + 14 * Math.cos(d * 0.013))
+    const channelEase = 1 - 0.28 * Math.exp(-(((d - 1250) / 140) ** 2)) * (1 - smoothstep(45, 160, lat))
+    return Math.max(0.15, (shelf + hills) * channelEase + horizon)
+  }
+
+  height(x: number, z: number, side: number): number {
+    let h = this.rawHeight(x, z, side)
+    for (const pad of this.pads) {
+      const dist = Math.hypot(x - pad.x, z - pad.z)
+      if (dist >= pad.radius + pad.blend) continue
+      const w = 1 - smoothstep(pad.radius, pad.radius + pad.blend, dist)
+      h = h + (pad.y - h) * w
+    }
+    return h
+  }
+
+  addPad(side: number, d: number, inland: number, radius: number, blend = 16, minH = 2.6): P {
+    const x = this.shoreX(side, d) + side * inland
+    const z = -d
+    const y = Math.max(minH, this.rawHeight(x, z, side))
+    this.pads.push({ x, z, radius, blend, y })
+    return [x, y, z]
+  }
+
+  addPadAt(x: number, z: number, radius: number, blend: number, y: number): P {
+    this.pads.push({ x, z, radius, blend, y })
+    return [x, y, z]
+  }
+
+  inPad(x: number, z: number, margin = 1.5) {
+    for (const pad of this.pads) {
+      const r = pad.radius + margin
+      if ((x - pad.x) ** 2 + (z - pad.z) ** 2 < r * r) return true
+    }
+    return false
+  }
+
+  private groundColor(x: number, y: number, z: number, lat: number, out: Color) {
+    if (y < 0.85) {
+      out.setHex(0x6d745c)
+      return
+    }
+    if (y < 3.4 && lat < 17) {
+      const t = smoothstep(0.85, 3.4, y)
+      out.setHex(0x4e7932).lerp(new Color(0x9cb33e), t * 0.65)
+      return
+    }
+    const patch = Math.sin(x * 0.011 + Math.sin(z * 0.008) * 1.4) * Math.cos(z * 0.0095 + x * 0.004)
+    const strip = Math.sin(x * 0.028 + z * 0.015) * 0.5 + 0.5
+    if (patch > 0.44) {
+      out.setHex(0x628533).lerp(new Color(0x88a440), strip * 0.55)
+    } else if (patch < -0.60) {
+      out.setHex(0xc78730).lerp(new Color(0xe4ae46), strip * 0.5)
+    } else {
+      out.setHex(0xdda328).lerp(new Color(0xfcd95e), 0.38 + strip * 0.62)
+    }
+    const crestBoost = 0.91 + smoothstep(10, 85, y) * 0.16
+    out.multiplyScalar(crestBoost)
+  }
+
+  buildMesh() {
+    const material = new MeshLambertMaterial({
+      map: typeof document === 'undefined' ? null : paintMeadowGround(),
+      vertexColors: true,
+      side: DoubleSide,
     })
-    if (j) {
-      const bottom = profile[j - 1][3]
-      for (let i = 0; i < n; i++) {
-        const k = (i + 1) % n, light = shape[i].facet
-        b.quad(previous[i], previous[k], ring[k], ring[i], tint, bottom * light, brightness * light)
+    const lats = [-8, -1.5, 4.5, 13, 25, 42, 66, 98, 138, 186, 245, 320, 420]
+    const cols = lats.length
+    const rowsPerChunk = 32 // 7 terrain chunks to keep total batch count well under 55
+    const tint = new Color()
+
+    for (let startRow = 0; startRow < this.rows - 1; startRow += rowsPerChunk) {
+      const endRow = Math.min(this.rows - 1, startRow + rowsPerChunk)
+      const xyz: number[] = []
+      const uv: number[] = []
+      const rgb: number[] = []
+
+      const pushVert = (x: number, y: number, z: number, lat: number) => {
+        xyz.push(x, y, z)
+        uv.push(x * 0.032, z * 0.032)
+        this.groundColor(x, y, z, lat, tint)
+        rgb.push(tint.r, tint.g, tint.b)
+      }
+
+      for (const side of [-1, 1]) {
+        for (let r = startRow; r < endRow; r++) {
+          const d0 = r * this.zStep - this.zStart
+          const d1 = (r + 1) * this.zStep - this.zStart
+          const sx0 = this.shoreX(side, d0)
+          const sx1 = this.shoreX(side, d1)
+          for (let c = 0; c < cols - 1; c++) {
+            const l0 = lats[c], l1 = lats[c + 1]
+            const x00 = sx0 + side * l0, z00 = -d0, y00 = this.height(x00, z00, side)
+            const x10 = sx0 + side * l1, z10 = -d0, y10 = this.height(x10, z10, side)
+            const x01 = sx1 + side * l0, z01 = -d1, y01 = this.height(x01, z01, side)
+            const x11 = sx1 + side * l1, z11 = -d1, y11 = this.height(x11, z11, side)
+            if (side > 0) {
+              pushVert(x00, y00, z00, l0); pushVert(x10, y10, z10, l1); pushVert(x11, y11, z11, l1)
+              pushVert(x00, y00, z00, l0); pushVert(x11, y11, z11, l1); pushVert(x01, y01, z01, l0)
+            } else {
+              pushVert(x00, y00, z00, l0); pushVert(x11, y11, z11, l1); pushVert(x10, y10, z10, l1)
+              pushVert(x00, y00, z00, l0); pushVert(x01, y01, z01, l0); pushVert(x11, y11, z11, l1)
+            }
+          }
+        }
+      }
+
+      const geo = new BufferGeometry()
+      geo.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+      geo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+      geo.setAttribute('color', new Float32BufferAttribute(rgb, 3))
+      geo.computeVertexNormals()
+      const mesh = new Mesh(geo, material)
+      mesh.name = 'Golden valley terrain'
+      this.b.group.add(mesh)
+    }
+
+    // Broad sculpted finish abbey peninsula and distant golden hills closing the horizon.
+    const xyz: number[] = [], uv: number[] = [], rgb: number[] = []
+    const endZ = -this.b.end
+    const pushEnd = (x: number, y: number, z: number, lat: number) => {
+      xyz.push(x, y, z)
+      uv.push(x * 0.032, z * 0.032)
+      this.groundColor(x, y, z, lat, tint)
+      rgb.push(tint.r, tint.g, tint.b)
+    }
+    const nx = 26, nz = 12
+    const endH = (x: number, z: number) => {
+      const dx = x - this.endX
+      const dz = endZ - z
+      if (dz < 85) return -2.5
+      const rise = smoothstep(88, 128, dz) * 14
+      const radialSlope = Math.exp(-(((dx / 150) ** 2)))
+      const backdrop = smoothstep(175, 420, dz) * (55 + 22 * Math.cos(dx * 0.015) + 12 * Math.sin(dx * 0.031))
+      let h = -2.5 + rise * (0.45 + 0.55 * radialSlope) + backdrop
+      for (const pad of this.pads) {
+        const dist = Math.hypot(x - pad.x, z - pad.z)
+        if (dist < pad.radius + pad.blend) {
+          const w = 1 - smoothstep(pad.radius, pad.radius + pad.blend, dist)
+          h = h + (pad.y - h) * w
+        }
+      }
+      return h
+    }
+    for (let iz = 0; iz < nz; iz++) {
+      const z0 = endZ - (84 + iz * 32)
+      const z1 = endZ - (84 + (iz + 1) * 32)
+      for (let ix = 0; ix < nx; ix++) {
+        const x0 = this.endX - 390 + ix * 30
+        const x1 = this.endX - 390 + (ix + 1) * 30
+        const y00 = endH(x0, z0), y10 = endH(x1, z0), y01 = endH(x0, z1), y11 = endH(x1, z1)
+        const l0 = Math.max(0, y00 * 2.5), l1 = Math.max(0, y11 * 2.5)
+        pushEnd(x0, y00, z0, l0); pushEnd(x1, y10, z0, l0); pushEnd(x1, y11, z1, l1)
+        pushEnd(x0, y00, z0, l0); pushEnd(x1, y11, z1, l1); pushEnd(x0, y01, z1, l0)
       }
     }
-    previous = ring
+    const endGeo = new BufferGeometry()
+    endGeo.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+    endGeo.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    endGeo.setAttribute('color', new Float32BufferAttribute(rgb, 3))
+    endGeo.computeVertexNormals()
+    const endMesh = new Mesh(endGeo, material)
+    endMesh.name = 'Golden valley finale terrain'
+    this.b.group.add(endMesh)
   }
-  const [, height, color, value] = profile.at(-1)!
-  const center = add(p, 0, height, 0)
-  for (let i = 0; i < n; i++) {
-    b.tri(previous[i], previous[(i + 1) % n], center, color, value * shape[i].facet, value, value)
-  }
-  return center
 }
 
-// Refined wrought-iron hanging lantern with thin cord, bronze cap, warm glass core and finial.
-function hangingLantern(b: Landscape, anchor: P, drop: number, scale = 1) {
-  const capTop = add(anchor, 0, -drop, 0)
-  const cordR = Math.min(0.11, Math.max(0.055, 0.055 * scale))
-  b.pole(anchor, capTop, cordR, iron)
-  b.cone(add(capTop, 0, -0.42 * scale, 0), 0.56 * scale, 0.44 * scale, 0.07 * scale, iron, 6)
-  b.glow.cone(add(capTop, 0, -1.24 * scale, 0), 0.28 * scale, 0.84 * scale, 0.34 * scale, 0xffdc78, 6)
-  b.cone(add(capTop, 0, -1.24 * scale, 0), 0.34 * scale, -0.34 * scale, 0.04 * scale, iron, 6)
-}
-
-// GPU-animated slender swaying golden wheat stalks, brookside reeds and wildflowers.
-// Flushed in distance sections so the frustum skips fields behind the rider.
+// Lush GPU-animated swaying golden wheat sheaves, sunlit sunflowers, poppies and reeds.
+// Uses lean crossed curved wheat fans (12 tris per rich sheaf) so thousands of swaying
+// golden clusters blanket the rolling hills like a living harvest ocean.
 class WheatField {
-  private xyz: number[] = []
-  private uv: number[] = []
-  private rgb: number[] = []
-  private tints = new Map<number, Color>()
+  private material: ShaderMaterial
+  private xyz = new Float32Array(131072)
+  private uv = new Float32Array(87384)
+  private rgb = new Float32Array(131072)
+  private vCount = 0
+  private palette = new Map<number, Color>()
 
-  private material = new ShaderMaterial({
-    side: DoubleSide,
-    fog: true,
-    vertexColors: true,
-    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), clock: { value: 0 } },
-    vertexShader: `
-      #include <fog_pars_vertex>
-      uniform float clock;
-      varying vec2 vUv;
-      varying vec3 vTint;
-      varying float vGust;
-      void main() {
-        vUv = uv;
-        vTint = color;
-        float g1 = sin(position.x * 0.048 + position.z * 0.038 - clock * 2.25);
-        float g2 = sin(position.x * 0.11 - position.z * 0.08 - clock * 3.4);
-        float gust = g1 + 0.45 * g2;
-        vGust = gust;
-        float bend = uv.y * uv.y;
-        vec3 pos = position;
-        pos.x += gust * bend * 0.88 + 0.18 * bend;
-        pos.z += (g1 * 0.5 - g2 * 0.32) * bend * 0.64;
-        pos.y -= abs(gust) * bend * 0.22;
-        vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: `
-      #include <fog_pars_fragment>
-      varying vec2 vUv;
-      varying vec3 vTint;
-      varying float vGust;
-      void main() {
-        float root = mix(0.42, 1.0, smoothstep(0.0, 0.32, vUv.y));
-        float ear = smoothstep(0.58, 0.88, vUv.y);
-        float crest = smoothstep(-0.22, 1.15, vGust);
-        vec3 strawBase = mix(vTint * vec3(0.76, 0.84, 0.55), vTint, smoothstep(0.08, 0.48, vUv.y));
-        vec3 col = strawBase * root;
-        vec3 warmEar = max(vTint * 1.22, vec3(0.98, 0.83, 0.36));
-        col = mix(col, warmEar, ear * (0.34 + 0.36 * crest));
-        col += vec3(0.14, 0.09, 0.02) * ear * crest;
-        gl_FragColor = vec4(col, 1.0);
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`,
-  })
-
-  private colorOf(hex: number) {
-    let c = this.tints.get(hex)
-    if (!c) {
-      c = new Color(hex)
-      this.tints.set(hex, c)
-    }
-    return c
+  constructor() {
+    this.material = new ShaderMaterial({
+      side: DoubleSide,
+      fog: true,
+      uniforms: { ...UniformsUtils.clone(UniformsLib.fog), clock: { value: 0 } },
+      vertexShader: `
+        #include <fog_pars_vertex>
+        attribute vec3 color;
+        uniform float clock;
+        varying vec3 vColor;
+        varying float vTip;
+        varying float vWave;
+        void main() {
+          vColor = color;
+          vTip = uv.y;
+          vec3 p = position;
+          float gustA = sin(p.x * .052 + p.z * .038 - clock * 2.1);
+          float gustB = sin(p.x * .115 - p.z * .085 - clock * 3.0 + uv.x * 4.5);
+          float bend = (gustA * .72 + gustB * .28) * (uv.y * uv.y);
+          p.x += bend * .82;
+          p.z += bend * .42;
+          p.y -= abs(bend) * .20 * uv.y;
+          vWave = gustA * .5 + .5;
+          vec4 mvPosition = modelViewMatrix * vec4(p, 1.);
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `
+        #include <fog_pars_fragment>
+        varying vec3 vColor;
+        varying float vTip;
+        varying float vWave;
+        void main() {
+          float rootShade = mix(.56, 1.06, smoothstep(0., .68, vTip));
+          vec3 col = vColor * rootShade;
+          float ear = smoothstep(.55, .96, vTip);
+          col += vec3(.24, .18, .04) * ear * (.38 + .62 * vWave);
+          gl_FragColor = vec4(col, 1.);
+          #include <colorspace_fragment>
+          #include <fog_fragment>
+        }`,
+    })
   }
 
-  private tri(a: P, b: P, c: P, ua: [number, number], ub: [number, number], uc: [number, number], tint: Color) {
-    this.xyz.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
-    this.uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1])
-    this.rgb.push(tint.r, tint.g, tint.b, tint.r, tint.g, tint.b, tint.r, tint.g, tint.b)
+  private ensure(extraVerts: number) {
+    if ((this.vCount + extraVerts) * 3 <= this.xyz.length) return
+    const next = this.xyz.length * 2
+    const nx = new Float32Array(next), nr = new Float32Array(next)
+    const nu = new Float32Array(Math.ceil((next / 3) * 2))
+    nx.set(this.xyz); nr.set(this.rgb); nu.set(this.uv)
+    this.xyz = nx; this.rgb = nr; this.uv = nu
   }
 
-  // Cluster of 5 tall, slender arched wheat stalks with distinct nodding grain ears,
-  // plus an occasional vibrant scarlet poppy or cobalt cornflower bloom.
-  tuft(center: P, scale: number, yaw: number, hex: number, bloomHex = 0, stalks = 5) {
-    const tint = this.colorOf(hex)
-    const earTint = this.colorOf(hex === 0x386828 || hex === 0x4b7b2f || hex === 0x608c35 ? hex : 0xf6ce52)
-
-    for (let i = 0; i < stalks; i++) {
-      const a = yaw + i * (TAU / stalks) + ((i * 19) % 7) * 0.08
-      const ca = Math.cos(a), sa = Math.sin(a)
-      // Spread roots organically in a compact clump so stalks cross gracefully.
-      const spread = (0.28 + (i % 3) * 0.24) * (scale * 0.24)
-      const root = add(center, ca * spread, -0.18, sa * spread)
-      const sh = scale * (0.86 + ((i * 37) % 5) * 0.065)
-      // Slender tapered stem (0.15-0.23 m base -> 0.10-0.16 m grain ear shoulder).
-      const w0 = Math.max(0.14, scale * 0.048)
-      const w1 = Math.max(0.10, scale * 0.036)
-      // Twist each blade slightly so crossing stalks read from every viewing angle.
-      const ba = a + 0.95 + (i % 2) * 0.72
-      const bx = Math.cos(ba), bz = Math.sin(ba)
-      const lean = scale * (0.24 + (i % 3) * 0.08)
-
-      const bL = add(root, -bx * w0, 0, -bz * w0)
-      const bR = add(root, bx * w0, 0, bz * w0)
-      const mL = add(root, -bx * w1 + ca * lean * 0.45, sh * 0.64, -bz * w1 + sa * lean * 0.45)
-      const mR = add(root, bx * w1 + ca * lean * 0.45, sh * 0.64, bz * w1 + sa * lean * 0.45)
-      const earTip = add(root, ca * lean * 1.25, sh, sa * lean * 1.25)
-
-      this.tri(bL, bR, mR, [0, 0], [1, 0], [1, 0.64], tint)
-      this.tri(bL, mR, mL, [0, 0], [1, 0.64], [0, 0.64], tint)
-      this.tri(mL, mR, earTip, [0.15, 0.64], [0.85, 0.64], [0.5, 1], earTint)
+  private push(p: P, u: number, v: number, hex: number, shade: number) {
+    let col = this.palette.get(hex)
+    if (!col) {
+      col = new Color(hex)
+      this.palette.set(hex, col)
     }
-
-    if (bloomHex) {
-      const bc = this.colorOf(bloomHex)
-      const r = Math.min(0.42, scale * 0.105)
-      const by = scale * 0.62
-      const ca = Math.cos(yaw + 0.8), sa = Math.sin(yaw + 0.8)
-      const ox = Math.cos(yaw + 2.1) * scale * 0.14
-      const oz = Math.sin(yaw + 2.1) * scale * 0.14
-      const p0 = add(center, ox - ca * r, by, oz - sa * r)
-      const p1 = add(center, ox + ca * r, by, oz + sa * r)
-      const p2 = add(center, ox, by + r * 1.1, oz)
-      const p3 = add(center, ox, by - r * 0.75, oz)
-      this.tri(p0, p1, p2, [0.2, 0.62], [0.8, 0.62], [0.5, 0.84], bc)
-      this.tri(p0, p3, p1, [0.2, 0.62], [0.5, 0.48], [0.8, 0.62], bc)
-    }
+    const i3 = this.vCount * 3, i2 = this.vCount * 2
+    this.xyz[i3] = p[0]; this.xyz[i3 + 1] = p[1]; this.xyz[i3 + 2] = p[2]
+    this.rgb[i3] = col.r * shade; this.rgb[i3 + 1] = col.g * shade; this.rgb[i3 + 2] = col.b * shade
+    this.uv[i2] = u; this.uv[i2 + 1] = v
+    this.vCount++
   }
 
-  // Blanket a meadow bank or terrace with overlapping wind-swayed wheat clusters.
-  patch(
-    b: Landscape, center: P, spreadX: number, spreadZ: number, count: number,
-    scaleLo: number, scaleHi: number, underRamp = false,
-  ) {
+  // Slender arching blade with sunlit nodding ear (3 tris per stalk).
+  private blade(root: P, angle: number, height: number, width: number, phase: number, stemHex: number, earHex: number) {
+    this.ensure(9)
+    const cx = Math.cos(angle), cz = Math.sin(angle)
+    const leanX = -cz * height * 0.28, leanZ = cx * height * 0.28
+    const hw = width * 0.5, mw = width * 0.42
+    const bL: P = [root[0] - cx * hw, root[1] - 0.25, root[2] - cz * hw]
+    const bR: P = [root[0] + cx * hw, root[1] - 0.25, root[2] + cz * hw]
+    const mL: P = [root[0] - cx * mw + leanX * 0.48, root[1] + height * 0.64, root[2] - cz * mw + leanZ * 0.48]
+    const mR: P = [root[0] + cx * mw + leanX * 0.48, root[1] + height * 0.64, root[2] + cz * mw + leanZ * 0.48]
+    const tip: P = [root[0] + leanX, root[1] + height, root[2] + leanZ]
+
+    this.push(bL, phase, 0, stemHex, 0.80)
+    this.push(bR, phase, 0, stemHex, 0.88)
+    this.push(mR, phase, 0.64, stemHex, 1.0)
+    this.push(bL, phase, 0, stemHex, 0.80)
+    this.push(mR, phase, 0.64, stemHex, 1.0)
+    this.push(mL, phase, 0.64, stemHex, 0.96)
+    this.push(mL, phase, 0.66, earHex, 1.05)
+    this.push(mR, phase, 0.66, earHex, 1.0)
+    this.push(tip, phase, 1.0, earHex, 1.18)
+  }
+
+  // Natural waist-to-shoulder golden wheat sheaf (4 arching stalks + wildflowers or blooming sunflowers).
+  sheaf(b: Landscape, root: P, scale = 1, kind: 'wheat' | 'reed' | 'sunflower' = 'wheat') {
+    const phase = b.rand(0, 1)
+    const a0 = b.rand(0, TAU)
+    const count = kind === 'reed' ? 3 : 4
     for (let i = 0; i < count; i++) {
-      const p = add(center, b.rand(-spreadX, spreadX), 0, b.rand(-spreadZ, spreadZ))
-      const sc = b.rand(scaleLo, scaleHi)
-      if (!underRamp && !isClear(b, p, sc * 0.45 + 2.2)) continue
-      // Respect the winding valley millbrook: skip water, line banks with reeds.
-      const creekDist = Math.abs(p[0] - creekCenter(p[2]))
-      if (p[1] < 1.5 && creekDist < 9.5) continue
-      const isReed = p[1] < 1.5 && creekDist < 16.5
-      const r = b.rand()
-      const bloom = isReed ? 0 : r < 0.18 ? 0xe82a20 : r < 0.29 ? 0x2f6be6 : 0
-      const hex = isReed ? b.pick(reedPalette) : b.pick(wheatPalette)
-      this.tuft(p, sc, b.rand(0, TAU), hex, bloom, 5)
+      const a = a0 + i * (Math.PI / count) + b.rand(-0.25, 0.25)
+      const spread = (kind === 'wheat' ? 1.45 : 0.85) * scale
+      const ox = Math.cos(a + 0.9) * b.rand(0.18, spread)
+      const oz = Math.sin(a + 0.9) * b.rand(0.18, spread)
+      const h = (kind === 'reed' ? b.rand(1.5, 2.3) : kind === 'sunflower' ? b.rand(1.8, 2.6) : b.rand(1.35, 2.25)) * scale
+      const w = (kind === 'reed' ? 0.30 : 0.56) * scale
+      const stem = kind === 'reed' ? (i % 2 ? 0x3a6f35 : 0x52883f)
+        : kind === 'sunflower' ? 0x457332
+          : (i % 2 ? 0xdca428 : 0xc98b1e)
+      const ear = kind === 'reed' ? 0x7aa444
+        : kind === 'sunflower' ? 0xffd22e
+          : (i % 2 ? 0xffe478 : 0xf4c242)
+      this.blade([root[0] + ox, root[1], root[2] + oz], a, h, w, phase + i * 0.16, stem, ear)
     }
-  }
-
-  // Continuous low-lying wheat-field carpet spanning the valley floor right under
-  // the elevated ramp (all stalks stay <= 5.2 m, well below the >= 10.7 m corridor floor).
-  valleySpan(b: Landscape, dStart: number, dEnd: number, step = 19, perSlice = 16) {
-    for (let d = dStart; d <= dEnd; d += step) {
-      const cx = routeXAt(b, d)
-      const inVillage = d > 1220 && d < 1630
-      for (let i = 0; i < perSlice; i++) {
-        const x = cx + b.rand(-40, 40)
-        const z = -(d + b.rand(-step * 0.52, step * 0.52))
-        // Leave cobblestone village lanes open in the village center.
-        if (inVillage && Math.abs(x - cx) < 22) continue
-        const creekDist = Math.abs(x - creekCenter(z))
-        if (creekDist < 9.5) continue
-        const isReed = creekDist < 16.5
-        const sc = isReed ? b.rand(2.8, 4.1) : b.rand(3.0, 4.7)
-        const r = b.rand()
-        const bloom = isReed ? 0 : r < 0.19 ? 0xe82a20 : r < 0.30 ? 0x2f6be6 : 0
-        const hex = isReed ? b.pick(reedPalette) : b.pick(wheatPalette)
-        this.tuft([x, 0, z], sc, b.rand(0, TAU), hex, bloom, 5)
-      }
+    if (kind === 'sunflower') {
+      // Bright golden sunflower head + warm brown center nodding in the breeze.
+      this.ensure(6)
+      const fx = root[0], fz = root[2], fy = root[1] + 2.2 * scale, r = 0.58 * scale
+      this.push([fx - r, fy, fz], phase, 0.85, 0xffd026, 1.12)
+      this.push([fx + r, fy, fz + r * 0.4], phase, 0.85, 0xffd026, 1.05)
+      this.push([fx, fy + r * 1.35, fz - r * 0.2], phase, 0.95, 0xffe768, 1.18)
+      this.push([fx - r * 0.42, fy + r * 0.28, fz + 0.08], phase, 0.88, 0x5a3518, 0.95)
+      this.push([fx + r * 0.42, fy + r * 0.28, fz + 0.14], phase, 0.88, 0x5a3518, 0.95)
+      this.push([fx, fy + r * 0.85, fz + 0.04], phase, 0.92, 0x482710, 0.95)
+    } else if (kind === 'wheat' && b.rand() < 0.34) {
+      // Bright scarlet poppies, cobalt cornflowers and cream daisies peeking through golden grain.
+      this.ensure(3)
+      const fx = root[0] + b.rand(-1.0, 1.0) * scale
+      const fz = root[2] + b.rand(-1.0, 1.0) * scale
+      const fy = root[1] + b.rand(1.15, 1.95) * scale
+      const flower = b.rand() < 0.56 ? 0xe53c28 : b.rand() < 0.82 ? 0x3b7ae6 : 0xfff6dc
+      const sz = 0.34 * scale
+      this.push([fx - sz, fy, fz], phase, 0.72, flower, 1.02)
+      this.push([fx + sz, fy, fz + sz * 0.5], phase, 0.72, flower, 1.06)
+      this.push([fx, fy + sz * 1.3, fz - sz * 0.3], phase, 0.84, flower, 1.14)
     }
   }
 
   flush(b: Landscape) {
-    if (!this.xyz.length) return
+    if (!this.vCount) return
     const geo = new BufferGeometry()
-    geo.setAttribute('position', new Float32BufferAttribute(this.xyz, 3))
-    geo.setAttribute('uv', new Float32BufferAttribute(this.uv, 2))
-    geo.setAttribute('color', new Float32BufferAttribute(this.rgb, 3))
+    geo.setAttribute('position', new BufferAttribute(this.xyz.slice(0, this.vCount * 3), 3))
+    geo.setAttribute('uv', new BufferAttribute(this.uv.slice(0, this.vCount * 2), 2))
+    geo.setAttribute('color', new BufferAttribute(this.rgb.slice(0, this.vCount * 3), 3))
     const mesh = new Mesh(geo, this.material)
-    mesh.name = 'Golden wheat'
+    mesh.name = 'Swaying golden wheat'
     mesh.userData.flow = (time: number) => { this.material.uniforms.clock.value = time }
     b.group.add(mesh)
-    this.xyz = []
-    this.uv = []
-    this.rgb = []
+    this.vCount = 0
   }
 }
 
-// Sculpted colossal ancient oak / world-tree (50 m to 128 m tall) with flared
-// buttress roots, curved fluted trunk, organic multi-scale 3-tone leaf clusters,
-// delicate hanging vines and crafted wrought-iron lanterns on hero trees.
-function giantTree(b: Landscape, p: P, h: number, hero = false, golden = false) {
-  const darkLeaves = golden ? canopyGoldDark : canopyOliveDark
-  const midLeaves = golden ? canopyGoldMid : canopyOliveMid
-  const topLeaves = golden ? canopyGoldTop : canopyOliveTop
-  const baseR = h * (golden ? 0.092 : 0.082)
-  const midR = baseR * 0.62
-  const topR = baseR * 0.42
-  const trunkH = h * (golden ? 0.60 : 0.56)
-  const leanX = b.rand(-h * 0.028, h * 0.028)
-  const leanZ = b.rand(-h * 0.028, h * 0.028)
-
-  // Flared buttress roots gripping the earth.
-  const roots = golden ? 7 : hero ? 6 : 4
-  const rootPhase = b.rand(0, TAU)
-  for (let i = 0; i < roots; i++) {
-    const a = rootPhase + i * TAU / roots + b.rand(-0.2, 0.2)
-    const foot = radial(p, baseR * b.rand(1.5, 2.0), -2.5, a)
-    const knee = radial(p, baseR * 0.62, trunkH * 0.27, a)
-    b.cone(foot, baseR * 0.46, trunkH * 0.34, baseR * 0.18, i % 2 ? bark : barkDark, 5, knee[0] - foot[0], knee[2] - foot[2], false)
-  }
-
-  // Two-stage curved fluted trunk.
-  const s1 = add(p, leanX * 0.4, trunkH * 0.46, leanZ * 0.4)
-  const s2 = add(p, leanX, trunkH, leanZ)
-  const segs = hero || golden ? 8 : 6
-  b.cone(add(p, 0, -2.5, 0), baseR * 1.15, trunkH * 0.46 + 2.5, midR, bark, segs, leanX * 0.4, leanZ * 0.4, false)
-  b.cone(s1, midR, trunkH * 0.54, topR, barkDark, segs, leanX * 0.6, leanZ * 0.6, false)
-
-  // Sweeping arched primary boughs broken into multi-scale organic leaf puffs.
-  const boughs = golden ? 8 : hero ? 7 : 5
-  const boughPhase = b.rand(0, TAU)
-  for (let i = 0; i < boughs; i++) {
-    const a = boughPhase + i * TAU / boughs + b.rand(-0.18, 0.18)
-    const reach = h * b.rand(0.28, golden ? 0.41 : 0.38)
-    const rise = h * b.rand(0.16, 0.28)
-    const start = add(s2, 0, -h * b.rand(0.03, 0.10), 0)
-    const elbow = radial(start, reach * 0.56, rise * 0.72, a)
-    const tip = radial(start, reach, rise, a)
-    b.pole(start, elbow, topR * 0.54, bark, 0.7)
-    b.pole(elbow, tip, topR * 0.36, barkDark, 0.45)
-
-    // Smaller overlapping organic leaf puffs instead of flat hexagonal pancakes.
-    const r = h * b.rand(0.082, 0.118)
-    // Shaded lower foliage base under the outer bough.
-    b.rock(add(tip, 0, -r * 0.18, 0), r * 1.02, r * 0.72, r * 0.96, darkLeaves[i % darkLeaves.length])
-    // Rich mid-canopy lobe offset outward and slightly up.
-    b.rock(radial(tip, r * 0.52, r * 0.32, a + 0.45), r * 0.92, r * 0.74, r * 0.88, midLeaves[i % midLeaves.length])
-    // Sunlit upper crown tuft catching golden-hour light.
-    b.rock(radial(tip, r * 0.24, r * 0.72, a - 0.35), r * 0.74, r * 0.62, r * 0.72, topLeaves[i % topLeaves.length])
-
-    if (hero || golden) {
-      const sub = radial(elbow, reach * 0.32, rise * 0.55, a + 0.52)
-      b.pole(elbow, sub, topR * 0.22, bark, 0.4)
-      b.rock(sub, r * 0.86, r * 0.68, r * 0.84, midLeaves[(i + 1) % midLeaves.length])
-      b.rock(add(sub, 0, r * 0.52, 0), r * 0.64, r * 0.54, r * 0.62, topLeaves[(i + 2) % topLeaves.length])
-
-      // Delicate tapered hanging harvest vines with tiny leaf clusters.
-      const vineTop = add(elbow, 0, -r * 0.12, 0)
-      const vineLen = h * b.rand(0.08, 0.15)
-      const vineMid = add(vineTop, b.rand(-1.2, 1.2), -vineLen * 0.55, b.rand(-1.2, 1.2))
-      const vineEnd = add(vineMid, b.rand(-1.0, 1.0), -vineLen * 0.45, b.rand(-1.0, 1.0))
-      const vineTint = golden ? 0xdfb43c : 0x56822f
-      b.pole(vineTop, vineMid, Math.min(0.14, h * 0.0024), vineTint, 0.7)
-      b.pole(vineMid, vineEnd, Math.min(0.10, h * 0.0017), vineTint, 0.3)
-      b.rock(vineMid, 0.65, 0.75, 0.65, vineTint)
-
-      // Crafted wrought-iron hanging lantern beneath alternate boughs.
-      if (i % 2 === 0) {
-        const lanAnchor = radial(start, reach * 0.62, rise * 0.56, a)
-        hangingLantern(b, lanAnchor, h * 0.042, Math.min(2.2, Math.max(1.15, h * 0.020)))
-      }
-    }
-  }
-
-  // Organic multi-lobe upper sunlit crown dome (cluster of varied puffs).
-  const crown = add(s2, 0, h * 0.25, 0)
-  const cR = h * (golden ? 0.18 : 0.15)
-  b.rock(crown, cR * 1.12, cR * 0.76, cR * 1.08, midLeaves[0])
-  b.rock(add(crown, 0, cR * 0.66, 0), cR * 0.84, cR * 0.64, cR * 0.80, topLeaves[0])
-  const lobes = hero || golden ? 6 : 3
-  for (let i = 0; i < lobes; i++) {
-    const a = boughPhase + i * TAU / lobes + 0.35
-    const lobe = radial(crown, cR * b.rand(0.76, 1.08), cR * b.rand(0.14, 0.58), a)
-    const lr = cR * b.rand(0.56, 0.76)
-    b.rock(lobe, lr, lr * 0.76, lr * 0.96, i % 2 ? topLeaves[i % topLeaves.length] : midLeaves[i % midLeaves.length])
-  }
-}
-
-// Slim Tuscan cypress tree with deep emerald foliage sprays for crisp contrast.
+// Sculpted Mediterranean cypress with slender layered foliage sprays.
 function cypress(b: Landscape, p: P, k: number) {
-  b.cone(add(p, 0, -1.5, 0), 0.48 * k, 4.8 * k, 0.32 * k, darkOak, 5, 0, 0, false)
-  for (let i = 0; i < 4; i++) {
-    const spread = (2.5 - i * 0.44) * k
-    b.rock(add(p, Math.sin(i * 1.7) * 0.3 * k, (3.6 + i * 2.7) * k, Math.cos(i * 1.9) * 0.3 * k),
-      spread, 3.3 * k, spread, cypressGreens[i])
+  b.cone(add(p, 0, -1.6, 0), 0.52 * k, 4.6 * k, 0.36 * k, oak, 6)
+  const tones = [0x1c4532, 0x24563a, 0x2e6840, 0x3f7c44, 0x5d9448]
+  for (let i = 0; i < 5; i++) {
+    const spread = (2.7 - i * 0.42) * k
+    b.rock(add(p, Math.sin(i * 1.4) * 0.3, (3.2 + i * 2.2) * k, Math.cos(i * 1.4) * 0.3), spread, 3.6 * k, spread, tones[i])
   }
 }
 
-// Gnarled Tuscan olive tree with silvery-sage airy foliage puffs.
-function oliveTree(b: Landscape, p: P, k = 1) {
-  const top = add(p, 0.35 * k, 3.6 * k, -0.25 * k)
-  b.cone(add(p, 0, -1.2, 0), 0.75 * k, 4.8 * k, 0.42 * k, oliveBark, 6, 0.35 * k, -0.25 * k, false)
-  for (let i = 0; i < 4; i++) {
-    const a = i * TAU / 4 + 0.4
-    const c = radial(top, 1.9 * k, (1.1 + (i % 2) * 0.9) * k, a)
-    b.pole(top, c, 0.22 * k, oliveBark, 0.5)
-    b.rock(c, 2.3 * k, 1.7 * k, 2.2 * k, oliveLeafTints[i % oliveLeafTints.length])
+// Warm storybook orchard / golden-blossom tree with forked boughs and layered foliage sprays.
+function orchardTree(b: Landscape, p: P, k: number, tint: 'gold' | 'olive' | 'amber') {
+  b.cone(add(p, 0, -1.8, 0), 0.76 * k, 5.8 * k, 0.44 * k, oak, 6)
+  const fork = add(p, 0, 4.4 * k, 0)
+  for (let i = 0; i < 3; i++) {
+    const a = i * TAU / 3 + 0.5
+    b.pole(fork, radial(p, 2.3 * k, 6.8 * k, a), 0.30 * k, oak, 0.5)
   }
-  b.rock(add(top, 0, 2.4 * k, 0), 2.5 * k, 1.8 * k, 2.4 * k, oliveLeafTints[2])
+  const pal = tint === 'gold'
+    ? [0x9e721e, 0xd8a32f, 0xf7cd52, 0xffe482]
+    : tint === 'amber'
+      ? [0x8c441c, 0xc86c28, 0xed9a3a, 0xffbe62]
+      : [0x264c2c, 0x3f6e34, 0x67903d, 0x8fb04c]
+  b.rock(add(p, 0, 6.4 * k, 0), 4.9 * k, 2.1 * k, 4.7 * k, pal[0])
+  b.rock(add(p, 2.2 * k, 7.1 * k, 1.2 * k), 3.6 * k, 1.8 * k, 3.4 * k, pal[1])
+  b.rock(add(p, -2.3 * k, 7.3 * k, -1.0 * k), 3.5 * k, 1.8 * k, 3.3 * k, pal[1])
+  b.rock(add(p, -0.5 * k, 7.9 * k, 2.1 * k), 3.1 * k, 1.7 * k, 3.0 * k, pal[2])
+  b.rock(add(p, 0.6 * k, 8.7 * k, -0.6 * k), 2.8 * k, 1.6 * k, 2.7 * k, pal[3])
 }
 
-// Rolled golden hay bale or stacked countryside hayrick.
-function hayBale(b: Landscape, p: P, yaw: number, radius = 2.1, stacked = false) {
-  const at = basis(p, yaw)
-  const tint = b.pick(hayTints)
-  const drawRoll = (c: P, r: number, len: number) => {
-    const endA = add(c, -Math.sin(yaw) * len * 0.5, r, Math.cos(yaw) * len * 0.5)
-    const endB = add(c, Math.sin(yaw) * len * 0.5, r, -Math.cos(yaw) * len * 0.5)
-    b.pole(endA, endB, r, tint, 1)
-    b.pole(mix(endA, endB, 0.25), mix(endA, endB, 0.31), r * 1.03, 0x9c6a1a, 1)
-    b.pole(mix(endA, endB, 0.69), mix(endA, endB, 0.75), r * 1.03, 0x9c6a1a, 1)
-  }
-  if (stacked) {
-    drawRoll(at(-radius * 1.08, 0, 0), radius, radius * 1.6)
-    drawRoll(at(radius * 1.08, 0, 0), radius, radius * 1.6)
-    drawRoll(at(0, radius * 1.7, 0), radius * 0.96, radius * 1.55)
-  } else {
-    drawRoll(p, radius, radius * 1.55)
-  }
+// Golden harvest hayrick mound with timber pitch-pole, dotting distant and mid rolling ridges.
+function hayrick(b: Landscape, p: P, k = 1) {
+  b.cone(add(p, 0, -1.2, 0), 3.4 * k, 2.6 * k, 3.8 * k, hayShade, 8)
+  b.cone(add(p, 0, 1.4 * k, 0), 3.8 * k, 3.6 * k, 0.35 * k, hayGold, 8)
+  b.pole(add(p, 0, 1.0 * k, 0), add(p, 0.2 * k, 5.8 * k, -0.1 * k), 0.14 * k, oak)
 }
 
-// Wooden harvest hay cart with spoked oak wheels and mounded golden straw load.
+// Rustic wooden harvest hay-wagon for courtyard farmsteads.
 function hayCart(b: Landscape, p: P, yaw: number) {
   const at = basis(p, yaw)
-  block(b, at, 0, 1.5, 0, 3.6, 0.9, 6.2, oak)
-  for (const sx of [-1.85, 1.85]) {
-    for (const sz of [-2.4, 2.4]) b.pole(at(sx, 1.8, sz), at(sx, 3.4, sz), 0.14, darkOak)
-    b.pole(at(sx, 3.3, -2.6), at(sx, 3.3, 2.6), 0.12, darkOak)
-    // Spoked wooden wagon wheels.
-    const hub = at(sx * 1.08, 1.35, 0.2)
-    for (let i = 0; i < 6; i++) {
-      const a0 = i * TAU / 6, a1 = (i + 1) * TAU / 6
-      const r0 = at(sx * 1.08, 1.35 + Math.sin(a0) * 1.35, 0.2 + Math.cos(a0) * 1.35)
-      const r1 = at(sx * 1.08, 1.35 + Math.sin(a1) * 1.35, 0.2 + Math.cos(a1) * 1.35)
-      b.pole(hub, r0, 0.08, darkOak)
-      b.pole(r0, r1, 0.13, cedar)
+  block(b, at, 0, 1.15, 0, 5.4, 0.38, 2.8, oak)
+  block(b, at, 0, 1.55, 0, 4.6, 1.75, 2.4, hayGold)
+  b.rock(at(0, 3.2, 0), 2.4, 0.95, 1.35, 0xf7cf58)
+  for (const sx of [-1.8, 1.8]) {
+    for (const sz of [-1.45, 1.45]) {
+      b.cone(at(sx, 0.95, sz), 0.92, 0.22, 0.92, oakLight, 8)
     }
   }
-  // Pulling shafts extending forward and golden hay mound piled inside.
-  b.pole(at(-0.9, 1.5, 3.1), at(-0.7, 1.1, 6.0), 0.11, darkOak)
-  b.pole(at(0.9, 1.5, 3.1), at(0.7, 1.1, 6.0), 0.11, darkOak)
-  b.rock(at(0, 3.3, -0.2), 2.1, 1.8, 2.9, 0xe8b942)
-  b.rock(at(0.2, 4.2, -0.4), 1.6, 1.2, 2.1, 0xf5d160)
+  b.pole(at(2.7, 1.25, -0.6), at(4.8, 0.55, -0.6), 0.12, oak)
+  b.pole(at(2.7, 1.25, 0.6), at(4.8, 0.55, 0.6), 0.12, oak)
 }
 
-// Rustic split-rail oak fence hugging a roadside field boundary.
-function fence(b: Landscape, start: P, end: P, posts: number) {
-  for (let i = 0; i <= posts; i++) {
-    const q = mix(start, end, i / posts)
-    b.pole(add(q, 0, -0.5, 0), add(q, 0, 2.3, 0), 0.16, darkOak)
-    if (i < posts) {
-      const next = mix(start, end, (i + 1) / posts)
-      b.pole(add(q, 0, 1.05, 0), add(next, 0, 1.05, 0), 0.11, oak)
-      b.pole(add(q, 0, 1.85, 0), add(next, 0, 1.85, 0), 0.11, oak)
-    }
+// Low leafy meadow hedgerow strip following exact terrain contours across rolling ridges.
+function hedgerow(b: Landscape, valley: MeadowValley, side: number, a: [number, number], c: [number, number]) {
+  const dist = Math.hypot(c[0] - a[0], c[1] - a[1])
+  const count = Math.max(4, Math.round(dist / 6.5))
+  for (let i = 0; i <= count; i++) {
+    const t = i / count
+    const x = a[0] + (c[0] - a[0]) * t
+    const z = a[1] + (c[1] - a[1]) * t
+    if (valley.inPad(x, z, 6)) continue
+    const y = valley.height(x, z, side)
+    if (y < 2.2) continue
+    const col = i % 3 === 0 ? 0x356430 : i % 3 === 1 ? 0x4f7f35 : 0x6f943c
+    b.rock([x, y + 1.15, z], 3.4, 1.85, 3.1, col)
   }
 }
 
-// Low connecting dry-stone garden wall with cream limestone coping stones.
-function stoneWall(b: Landscape, start: P, end: P, h = 2.2) {
-  const dx = end[0] - start[0], dz = end[2] - start[2]
-  const len = Math.hypot(dx, dz)
-  if (len < 1) return
-  const yaw = Math.atan2(dx, dz)
-  const mid = mix(start, end, 0.5)
-  const at = basis(mid, yaw)
-  block(b, at, 0, -1.5, 0, 1.25, h + 1.5, len, weathered)
-  block(b, at, 0, h, 0, 1.5, 0.35, len + 0.3, cream)
+// Delicate bronze hanging lantern suspended on a thin iron rod.
+function hangingLantern(b: Landscape, top: P, drop: number, glowHex = 0xffe084) {
+  const lamp = add(top, 0, -drop, 0)
+  b.pole(top, add(lamp, 0, 0.6, 0), 0.055, iron)
+  b.cone(add(lamp, 0, 0.42, 0), 0.62, 0.38, 0.1, iron, 6)
+  b.glow.cone(add(lamp, 0, -0.35, 0), 0.36, 0.78, 0.42, glowHex, 6)
+  b.cone(add(lamp, 0, -0.58, 0), 0.36, 0.24, 0.08, iron, 6)
 }
 
-// Terraced vineyard plot with oak trellises, deep emerald vine rows and purple grape clusters.
-function vineyardPlot(b: Landscape, past: Pastoral, p: P, yaw: number, h: number) {
-  const at = basis(p, yaw)
-  past.terrace(at, 36, 30, h, 14, 15, h + 10)
-  const topAt = basis(add(p, 0, h, 0), yaw)
-  for (let row = -1.5; row <= 1.5; row += 1) {
-    const z = row * 5.8
-    for (let x = -12; x <= 12; x += 6) {
-      b.pole(topAt(x, 0, z), topAt(x, 3.1, z), 0.13, darkOak)
-    }
-    b.pole(topAt(-12, 2.5, z), topAt(12, 2.5, z), 0.08, oak)
-    for (let x = -10; x <= 10; x += 4.0) {
-      b.rock(topAt(x, 2.4, z), 2.1, 1.2, 1.05, Math.abs(x) % 8 < 4 ? 0x285422 : 0x3b6c29)
-      if ((Math.round(x + row * 3)) % 2 === 0) {
-        b.rock(topAt(x + 0.4, 1.6, z + 0.7), 0.42, 0.56, 0.42, 0x582a6b)
-      }
-    }
-  }
-  // Small terracotta-roofed stone vintner hut at the far corner.
-  past.building(basis(topAt(-11, 0, -9), yaw), 7.5, 6.2, 5.4, 3, 2.6, 8)
-  cypress(b, topAt(13.5, 0, -9.5), 1.15)
-}
-
-// Blooming 3D sunflower bed: green stalks and bright golden flower discs.
-function sunflowerBed(b: Landscape, p: P, spreadX: number, spreadZ: number, count: number) {
-  for (let i = 0; i < count; i++) {
-    const q = add(p, b.rand(-spreadX, spreadX), 0, b.rand(-spreadZ, spreadZ))
-    if (!isClear(b, q, 2.8)) continue
-    const h = b.rand(2.3, 3.8)
-    const head = add(q, b.rand(-0.3, 0.3), h, b.rand(-0.3, 0.3))
-    b.pole(add(q, 0, -0.2, 0), head, 0.12, 0x2f5f1e, 0.65)
-    const r = b.rand(0.55, 0.85)
-    b.quad(add(head, -r, -r, 0), add(head, r, -r, 0), add(head, r, r, 0), add(head, -r, r, 0), 0xffc824)
-    b.quad(add(head, -r * 0.46, -r * 0.46, 0.12), add(head, r * 0.46, -r * 0.46, 0.12),
-      add(head, r * 0.46, r * 0.46, 0.12), add(head, -r * 0.46, r * 0.46, 0.12), 0x42210d)
-  }
-}
-
-// Rustic harvest market stall with striped cloth awning and crafted lantern.
-function marketStall(b: Landscape, p: P, yaw: number, cloth: number) {
-  const at = basis(p, yaw)
-  for (const sx of [-3.4, 3.4]) for (const sz of [-2.2, 2.2]) {
-    b.pole(at(sx, -0.6, sz), at(sx, 4.4, sz), 0.14, darkOak)
-  }
-  block(b, at, 0, -0.5, 0.8, 6.6, 2.0, 2.1, cedar)
-  for (let i = 0; i < 4; i++) {
-    const x0 = -3.8 + i * 1.9
-    const tint = i % 2 ? cloth : cream
-    b.quad(at(x0, 4.7, -2.6), at(x0 + 1.9, 4.7, -2.6), at(x0 + 1.9, 3.8, 2.8), at(x0, 3.8, 2.8), tint)
-  }
-  hangingLantern(b, at(0, 4.2, 1.5), 0.45, 0.72)
-}
-
-// Central village stone wellhead with timber gable roof and hanging bucket.
-function villageWell(b: Landscape, p: P) {
-  b.cone(add(p, 0, -0.6, 0), 3.4, 1.1, 3.2, weathered, 8)
-  b.cone(add(p, 0, 0.5, 0), 2.3, 2.1, 2.2, limestone, 8)
-  b.cone(add(p, 0, 2.6, 0), 2.55, 0.35, 2.55, cream, 8)
-  b.cone(add(p, 0, 2.35, 0), 1.75, 0.15, 1.75, waterTint, 8)
-  for (const sx of [-2.1, 2.1]) b.pole(add(p, sx, 2.5, 0), add(p, sx, 6.4, 0), 0.22, darkOak)
-  b.pole(add(p, -2.2, 4.5, 0), add(p, 2.2, 4.5, 0), 0.14, oak)
-  b.pole(add(p, 0, 4.5, 0), add(p, 0, 3.1, 0), 0.06, iron)
-  b.cone(add(p, 0, 2.7, 0), 0.45, 0.65, 0.58, cedar, 6)
-  // Pitched terracotta well canopy.
-  b.quad(add(p, -2.8, 6.1, -2.4), add(p, 2.8, 6.1, -2.4), add(p, 2.8, 7.9, 0), add(p, -2.8, 7.9, 0), terracotta)
-  b.quad(add(p, 2.8, 6.1, 2.4), add(p, -2.8, 6.1, 2.4), add(p, -2.8, 7.9, 0), add(p, 2.8, 7.9, 0), rust)
-}
-
-// Hilltop stone village chapel with twin-arched bell-gable and bronze bells.
-function villageChapel(b: Landscape, past: Pastoral, p: P, yaw: number) {
-  const at = basis(p, yaw)
-  past.building(at, 14, 21, 13, 5, 6.2, 8)
-  // Twin-arched limestone bell-gable rising above the front pediment.
-  block(b, at, -3.4, 17.2, 0.2, 1.6, 7.2, 1.6, limestone)
-  block(b, at, 0, 17.2, 0.2, 1.3, 7.2, 1.5, cream)
-  block(b, at, 3.4, 17.2, 0.2, 1.6, 7.2, 1.6, limestone)
-  block(b, at, 0, 24.4, 0.2, 8.8, 1.5, 1.9, cream)
-  b.tri(at(-4.5, 25.9, 0.2), at(4.5, 25.9, 0.2), at(0, 29.2, 0.2), limestone, 0.9, 0.9, 1.12)
-  b.cone(at(0, 29.2, 0.2), 0.26, 2.4, 0.06, gold, 5)
-  // Hanging bronze bells inside both belfry arches.
-  for (const bx of [-1.7, 1.7]) {
-    b.pole(at(bx, 24.2, 0.2), at(bx, 22.8, 0.2), 0.08, darkOak)
-    b.cone(at(bx, 21.1, 0.2), 0.72, 1.7, 0.25, bronze, 6)
-  }
-  // Recessed dark oculus rose window on the front gable.
-  const oculus = at(0, 14.2, 0.45)
-  b.cone(add(oculus, 0, 0, -0.15), 2.1, 0.3, 2.1, cream, 10)
-  b.glow.cone(oculus, 1.45, 0.25, 1.45, 0xffd56e, 10)
-  cypress(b, at(-9.5, 0, 3.5), 1.45)
-  cypress(b, at(9.5, 0, 3.5), 1.35)
-}
-
-// Cylindrical stone grain silo with conical terracotta roof.
-function silo(b: Landscape, p: P, r: number, h: number) {
-  b.cone(add(p, 0, -3, 0), r * 1.08, 4.5, r, weathered, 10, 0, 0, false)
-  b.cone(add(p, 0, 1.5, 0), r, h, r * 0.96, limestone, 10, 0, 0, false)
-  b.cone(add(p, 0, h + 1.5, 0), r * 1.2, r * 1.15, 0, terracotta, 10)
-}
-
-// Tall Tuscan stone watch-silo / dovecote tower as a distinctive mid-course landmark.
-function watchSilo(b: Landscape, p: P) {
-  b.cone(add(p, 0, -3, 0), 6.4, 7.5, 5.4, weathered, 12, 0, 0, false)
-  b.cone(add(p, 0, 4.5, 0), 5.4, 21, 4.5, limestone, 12, 0, 0, false)
-  // Corbelled limestone cornice gallery with dark recessed dovecote openings.
-  b.cone(add(p, 0, 24.8, 0), 4.6, 1.6, 5.5, cream, 12)
-  b.cone(add(p, 0, 26.4, 0), 5.5, 3.4, 5.5, limestone, 12, 0, 0, false)
-  for (let i = 0; i < 6; i++) {
-    const a = i * TAU / 6
-    const win = radial(p, 5.55, 27.6, a)
-    b.rock(win, 0.62, 0.95, 0.62, 0x2c2017)
-  }
-  b.cone(add(p, 0, 29.8, 0), 6.2, 6.8, 0.25, rust, 12)
-  b.cone(add(p, 0, 36.6, 0), 0.45, 2.0, 0, gold, 6)
-}
-
-// Detailed rustic stone & timber windmill tower. Returns rotor spec so all
-// spinning sail assemblies can be flushed cleanly after static scenery.
-function windmillTower(b: Landscape, p: P, k: number, roll: number): RotorSpec {
-  const towerH = 22 * k
-  const baseR = 6.2 * k
-  const topR = 3.7 * k
-
-  // Deeply grounded fieldstone plinth and tapered cream-limestone tower.
-  b.cone(add(p, 0, -4.5, 0), baseR * 1.18, 6.7 * k, baseR, weathered, 12, 0, 0, false)
-  b.cone(add(p, 0, 2.2 * k, 0), baseR, towerH * 0.55, baseR * 0.78, limestone, 12, 0, 0, false)
-  b.cone(add(p, 0, 2.2 * k + towerH * 0.55, 0), baseR * 0.78, towerH * 0.45, topR, cream, 12, 0, 0, false)
-
-  // Recessed arched timber doorway and warm glowing upper tower window facing +Z.
-  const at = basis(p, 0)
-  panel(b, at, 0, 2.4 * k, baseR * 0.94, 2.4 * k, 4.4 * k, darkOak)
-  panel(b, at, 0, 10.5 * k, baseR * 0.84, 1.7 * k, 2.8 * k, iron)
-  b.glow.quad(
-    at(-0.62 * k, 10.8 * k, baseR * 0.86), at(0.62 * k, 10.8 * k, baseR * 0.86),
-    at(0.62 * k, 12.9 * k, baseR * 0.86), at(-0.62 * k, 12.9 * k, baseR * 0.86), 0xffd572,
-  )
-
-  // Projecting timber gallery balcony circling the tower.
-  const galY = towerH * 0.54
-  const galR = baseR * 1.15
-  b.cone(add(p, 0, galY, 0), galR, 0.7 * k, galR, oak, 12)
-  for (let i = 0; i < 12; i++) {
-    const a = i * TAU / 12
-    const next = (i + 1) * TAU / 12
-    const rim = radial(p, galR * 0.94, galY + 0.6 * k, a)
-    const rimNext = radial(p, galR * 0.94, galY + 0.6 * k, next)
-    b.pole(radial(p, baseR * 0.78, galY - 2.4 * k, a), rim, 0.17 * k, darkOak)
-    b.pole(rim, add(rim, 0, 1.9 * k, 0), 0.13 * k, oak)
-    b.pole(add(rim, 0, 1.85 * k, 0), add(rimNext, 0, 1.85 * k, 0), 0.13 * k, oak)
-  }
-
-  // Conical terracotta/cedar cap with golden finial and rear wooden tailpole.
-  const capY = towerH + 2.1 * k
-  b.cone(add(p, 0, capY - 0.5 * k, 0), topR * 1.24, 5.8 * k, 0.25 * k, rust, 12)
-  b.cone(add(p, 0, capY + 5.1 * k, 0), 0.45 * k, 1.5 * k, 0, gold, 6)
-  b.pole(add(p, 0, capY + 1.1 * k, -topR * 0.8), add(p, 0, galY + 1.4 * k, -baseR * 1.65), 0.26 * k, darkOak)
-  b.pole(add(p, -topR * 0.7, capY + 0.5 * k, -topR * 0.4), add(p, 0, galY + 1.4 * k, -baseR * 1.65), 0.15 * k, oak)
-  b.pole(add(p, topR * 0.7, capY + 0.5 * k, -topR * 0.4), add(p, 0, galY + 1.4 * k, -baseR * 1.65), 0.15 * k, oak)
-
-  const hub: P = add(p, 0, capY + 1.3 * k, topR * 1.18 + 1.35 * k)
-  b.pole(add(p, 0, capY + 1.3 * k, topR * 0.5), hub, 0.52 * k, darkOak)
-  return { hub, radius: 13.5 * k, roll, speed: 0.46 / Math.sqrt(k) }
-}
-
-// Emit 4 wooden-lattice canvas sails pivoting cleanly around the windmill hub.
-function windmillRotor(b: Landscape, spec: RotorSpec) {
-  const { hub, radius, roll, speed } = spec
-  b.rock(hub, radius * 0.085, radius * 0.085, radius * 0.11, darkOak)
-
-  for (let i = 0; i < 4; i++) {
-    const a = roll + i * TAU / 4
-    const ca = Math.cos(a), sa = Math.sin(a)
-    const pt = (along: number, across: number, depth = 0): P =>
-      add(hub, ca * along - sa * across, sa * along + ca * across, depth)
-
-    b.pole(pt(0, 0, 0.18), pt(radius, 0, 0.28), radius * 0.026, darkOak, 0.55)
-    const w = radius * 0.21
-    b.pole(pt(radius * 0.2, w, 0.24), pt(radius * 0.98, w, 0.34), radius * 0.015, oak)
-    for (let j = 0; j <= 4; j++) {
-      const t = 0.2 + j * 0.195
-      b.pole(pt(radius * t, -w * 0.18, 0.24), pt(radius * t, w, 0.28), radius * 0.014, oak)
-    }
-    b.quad(
-      pt(radius * 0.22, 0.04 * w, 0.16), pt(radius * 0.96, 0.04 * w, 0.24),
-      pt(radius * 0.96, w * 0.96, 0.24), pt(radius * 0.22, w * 0.96, 0.16),
-      cream, 0.94, 1.06,
-    )
-    b.quad(
-      pt(radius * 0.82, 0.04 * w, 0.26), pt(radius * 0.96, 0.04 * w, 0.28),
-      pt(radius * 0.96, w * 0.96, 0.28), pt(radius * 0.82, w * 0.96, 0.26),
-      terracotta, 0.95, 1.05,
-    )
-  }
-
-  b.section()
-  const rotor = b.group.children.at(-1)!
-  rotor.name = 'Windmill sails'
-  rotor.userData.spin = (time: number) => {
-    const a = time * speed
-    rotor.rotation.z = a
-    rotor.position.set(
-      hub[0] * (1 - Math.cos(a)) + hub[1] * Math.sin(a),
-      hub[1] * (1 - Math.cos(a)) - hub[0] * Math.sin(a),
-      0,
-    )
-  }
-}
-
-// Rustic waterwheel millhouse beside the Harvest Village valley channel.
-function waterwheelMill(b: Landscape, past: Pastoral, p: P, yaw: number) {
-  const at = basis(p, yaw)
-  past.building(at, 16, 12, 12, 4, 5.2, 9)
-  block(b, at, -5, 14, -8, 2.2, 6, 2.2, sandstone)
-  const hub = at(0, 4.6, 1.4)
-  const r = 4.3
-  for (let i = 0; i < 10; i++) {
-    const a0 = i * TAU / 10, a1 = (i + 1) * TAU / 10
-    const rim0 = at(Math.cos(a0) * r, 4.6 + Math.sin(a0) * r, 1.4)
-    const rim1 = at(Math.cos(a1) * r, 4.6 + Math.sin(a1) * r, 1.4)
-    b.pole(hub, rim0, 0.16, darkOak)
-    b.pole(rim0, rim1, 0.24, oak)
-    b.quad(rim0, rim1, add(rim1, 0, 0, 0.85), add(rim0, 0, 0, 0.85), cedar)
-  }
-  b.quad(at(-5, 8.8, 1.1), at(1.2, 8.2, 1.1), at(1.2, 8.2, 2.3), at(-5, 8.8, 2.3), waterTint)
-  b.pole(at(-5, 8.7, 1.0), at(1.2, 8.1, 1.0), 0.16, darkOak)
-  b.pole(at(-5, 8.7, 2.4), at(1.2, 8.1, 2.4), 0.16, darkOak)
-}
-
-// Delicate cascading ivy tendrils with small dark/mid emerald leaf clusters.
-function ivyTendril(b: Landscape, top: P, length: number, swayX: number, swayZ: number) {
-  const mid1 = add(top, swayX * 0.45, -length * 0.38, swayZ * 0.45)
-  const mid2 = add(top, swayX * 0.9, -length * 0.72, swayZ * 0.8)
-  const end = add(top, swayX * 0.6, -length, swayZ * 0.95)
-  b.pole(top, mid1, 0.095, 0x244d21, 0.85)
-  b.pole(mid1, mid2, 0.08, 0x2f5e27, 0.8)
-  b.pole(mid2, end, 0.065, 0x3b6e2c, 0.35)
-  const stops: Array<[P, number, number]> = [
-    [mix(top, mid1, 0.45), 0.68, 0x234c20],
-    [mid1, 0.76, 0x336629],
-    [mix(mid1, mid2, 0.55), 0.62, 0x4c7e31],
-    [mid2, 0.54, 0x2b5924],
-    [mix(mid2, end, 0.6), 0.42, 0x42742e],
+// Storybook pastoral hot-air balloon drifting serenely high above the golden hills.
+function harvestBalloon(b: Landscape, p: P, scale: number, mainHex: number, stripeHex: number) {
+  const k = scale
+  const rings: Array<[number, number]> = [
+    [0, 1.4], [2.4, 4.4], [5.8, 7.2], [9.6, 8.4], [13.4, 7.5], [16.8, 4.8], [19.0, 0.2],
   ]
-  for (const [pt, r, tint] of stops) {
-    b.rock(pt, r, r * 0.85, r * 0.65, tint)
+  const segs = 12
+  for (let i = 0; i < rings.length - 1; i++) {
+    const [y0, r0] = rings[i], [y1, r1] = rings[i + 1]
+    for (let j = 0; j < segs; j++) {
+      const a0 = j * TAU / segs, a1 = (j + 1) * TAU / segs
+      const col = j % 2 === 0 ? mainHex : i === 2 || i === 3 ? gold : stripeHex
+      b.quad(
+        radial(p, r0 * k, y0 * k, a0), radial(p, r0 * k, y0 * k, a1),
+        radial(p, r1 * k, y1 * k, a1), radial(p, r1 * k, y1 * k, a0),
+        col, 0.85, 1.06,
+      )
+    }
+  }
+  // Glowing warm burner flame inside the balloon throat + suspended wicker basket.
+  b.glow.rock(add(p, 0, 0.2 * k, 0), 0.9 * k, 1.2 * k, 0.9 * k, 0xffd268)
+  const basketY = -4.2 * k
+  b.box(add(p, 0, basketY, 0), 2.8 * k, 2.2 * k, 2.8 * k, oakLight)
+  for (const sx of [-1.2, 1.2]) for (const sz of [-1.2, 1.2]) {
+    b.pole(add(p, sx * k, basketY + 2.2 * k, sz * k), add(p, sx * 0.9 * k, 0.5 * k, sz * 0.9 * k), 0.08 * k, oak)
   }
 }
 
-// s = 382: Grand multi-arch Roman limestone aqueduct with delicate cascading ivy
-// tendrils and sculpted hillside masonry abutments anchoring both ends.
-function aqueductCrossing(b: Landscape, s: number) {
-  const f = b.course.frame(s)
-  const at = basis([f.x, 0, f.z], f.heading)
-  const top = f.y + 28 + Math.abs(f.bank) * (f.width + 2)
-  const depth = 4.6
+// Colossal Ghibli-inspired ancient oak / world-tree with seamless overlapping trunk,
+// curved flared roots, sweeping forked boughs and lush billowing golden-olive canopy.
+function giantTree(b: Landscape, p: P, height: number, golden = true, lanterns = false) {
+  const s = height / 68
+  const base = add(p, 0, -4.5 * s, 0)
+  const midTrunk = add(p, 0.6 * s, height * 0.24, -0.3 * s)
+  const trunkTop = add(p, 1.4 * s, height * 0.48, -0.8 * s)
+  const bark = 0x5a3a23
+  const barkDark = 0x452b19
 
-  const drawArch = (cx: number, span: number) => {
-    const half = span * 0.5
-    const step = span / 12
-    const archY = (x: number) => top - 6.8 * ((x - cx) / half) ** 2
-    for (let i = 0; i < 12; i++) {
-      const x0 = cx - half + i * step
-      const x1 = x0 + step
-      const y0 = archY(x0), y1 = archY(x1)
-      for (const dir of [-1, 1]) {
-        const z = dir * depth
-        b.quad(at(x0, y0, z), at(x1, y1, z), at(x1, top + 4.8, z), at(x0, top + 4.8, z),
-          i % 2 ? limestone : sandstone, 0.84, 1.04)
-        b.quad(at(x0, top + 4.8, z + dir * 0.45), at(x1, top + 4.8, z + dir * 0.45),
-          at(x1, top + 6.4, z + dir * 0.45), at(x0, top + 6.4, z + dir * 0.45), terracotta)
-      }
-      b.quad(at(x0, y0, -depth), at(x0, y0, depth), at(x1, y1, depth), at(x1, y1, -depth), weathered, 0.72, 0.78)
-      b.quad(at(x0, top + 5.7, -depth * 0.65), at(x0, top + 5.7, depth * 0.65),
-        at(x1, top + 5.7, depth * 0.65), at(x1, top + 5.7, -depth * 0.65), i % 2 ? waterTint : waterLight)
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6 + 0.3
+    const rootOut = radial(p, 6.4 * s, -3.0 * s, a)
+    const rootHi = radial(p, 2.2 * s, height * 0.15, a)
+    b.pole(rootOut, rootHi, 1.85 * s, i % 2 ? bark : barkDark, 0.55)
+  }
+
+  // Clean overlapping trunk sections so no seam ever shows.
+  b.cone(base, 4.5 * s, height * 0.24 + 6.5 * s, 3.25 * s, bark, 9, midTrunk[0] - base[0], midTrunk[2] - base[2], false)
+  b.cone(midTrunk, 3.35 * s, height * 0.27, 2.3 * s, bark, 8, trunkTop[0] - midTrunk[0], trunkTop[2] - midTrunk[2], false)
+
+  const deepLeaf = golden ? 0x6c6e26 : 0x2d5830
+  const midLeaf = golden ? 0xc4952b : 0x4e7c38
+  const sunLeaf = golden ? 0xf0be44 : 0x91ad3e
+  const crownLeaf = golden ? 0xfbe070 : 0xc6c84d
+
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6 + 0.42
+    const reach = (14.5 + (i % 2) * 5) * s
+    const lift = height * (0.68 + (i % 3) * 0.06)
+    const elbow = radial(p, reach * 0.56, height * 0.57, a)
+    const tip = radial(p, reach, lift, a + 0.12)
+    b.pole(add(trunkTop, 0, -2.5 * s, 0), elbow, 1.45 * s, bark, 0.62)
+    b.pole(elbow, tip, 0.92 * s, bark, 0.45)
+
+    b.rock(add(tip, 0, -2.2 * s, 0), 10.2 * s, 3.8 * s, 9.6 * s, deepLeaf)
+    b.rock(tip, 11.4 * s, 4.5 * s, 10.6 * s, i % 2 ? midLeaf : sunLeaf)
+    b.rock(add(tip, Math.cos(a) * 3.8 * s, 2.8 * s, Math.sin(a) * 3.8 * s), 8.2 * s, 3.4 * s, 7.6 * s, sunLeaf)
+    b.rock(add(tip, -Math.sin(a) * 3.2 * s, 3.6 * s, Math.cos(a) * 3.2 * s), 6.4 * s, 2.8 * s, 6.0 * s, crownLeaf)
+    b.rock(add(elbow, 0, 4.8 * s, 0), 8.8 * s, 3.8 * s, 8.2 * s, midLeaf)
+
+    if (i % 2 === 0) {
+      const vineTop = radial(p, reach * 0.78, lift - 2.6 * s, a)
+      b.pole(vineTop, add(vineTop, 0, -7.8 * s, 0), 0.14 * s, 0x748a34, 0.25)
+    }
+    if (lanterns && i % 2 === 1) {
+      hangingLantern(b, radial(p, reach * 0.65, height * 0.56, a), 3.6 * s)
     }
   }
 
-  // Main central span over the ride corridor.
-  drawArch(0, 52)
-  for (const dir of [-1, 1]) {
-    // Inner rusticated stone piers cleanly outside the ride corridor (+-28 m).
-    const pierX = dir * 28
-    block(b, at, pierX, -3, 0, 7.6, top + 9.2, depth * 2 + 1.8, limestone)
-    block(b, at, pierX, -3, 0, 9.0, 6.2, depth * 2 + 3.0, weathered)
-    for (let k = 0; k < 4; k++) {
-      block(b, at, pierX, 5.5 + k * (top - 10) / 4, 0, 8.2, 0.58, depth * 2 + 2.3, cream)
-    }
-
-    // Fine hanging ivy tendrils draped from the cornice and upper pier ledges.
-    for (let j = 0; j < 4; j++) {
-      const ivTop = at(pierX + (j - 1.5) * 1.9, top + 4.5 - (j % 2) * 3.5, depth + 1.05)
-      ivyTendril(b, ivTop, 8.5 + (j % 3) * 3.2, (j % 2 ? 0.6 : -0.5), 0.35)
-    }
-
-    // Outer valley arches stepping cleanly into massive hillside masonry abutments.
-    for (const outerX of [56, 84]) {
-      const p = at(dir * outerX, 0, 0)
-      if (!isClear(b, p, 8)) continue
-      drawArch(dir * (outerX - 14), 28)
-      block(b, at, dir * outerX, -3, 0, 6.8, top + 9.0, depth * 2 + 1.4, limestone)
-      block(b, at, dir * outerX, -3, 0, 8.0, 5.6, depth * 2 + 2.4, weathered)
-    }
-
-    // Sculpted hillside masonry bastion & olive/wheat ridge anchoring both aqueduct ends.
-    const abutCenter = at(dir * 95, 0, 0)
-    if (isClear(b, abutCenter, 14)) {
-      block(b, at, dir * 95, -3, 0, 18, top + 9.4, depth * 2 + 3.6, sandstone)
-      block(b, at, dir * 95, top + 5.6, 0, 19.2, 1.4, depth * 2 + 4.4, cream)
-      const hillBase = at(dir * 124, 0, -4)
-      if (isClear(b, hillBase, 42)) {
-        const crest = ridgeHill(b, hillBase, 46, top + 4, dir > 0 ? 'olive' : 'wheat', 12, 1.35, f.heading)
-        cypress(b, add(crest, -dir * 12, -1, 10), 1.45)
-        cypress(b, add(crest, -dir * 4, -1, -8), 1.35)
-        oliveTree(b, add(crest, dir * 10, -1, 6), 1.2)
-      }
-    }
-  }
+  const apex = add(p, 0.8 * s, height * 0.84, -0.5 * s)
+  b.rock(add(apex, 0, -3.2 * s, 0), 15.8 * s, 5.4 * s, 15.0 * s, midLeaf)
+  b.rock(apex, 13.8 * s, 5.6 * s, 13.0 * s, sunLeaf)
+  b.rock(add(apex, -4.0 * s, 3.8 * s, 2.6 * s), 9.2 * s, 3.8 * s, 8.6 * s, crownLeaf)
+  b.rock(add(apex, 4.4 * s, 3.4 * s, -3.0 * s), 8.4 * s, 3.6 * s, 8.0 * s, crownLeaf)
+  b.rock(add(apex, 0.4 * s, 6.2 * s, 0.4 * s), 7.2 * s, 3.2 * s, 6.8 * s, crownLeaf)
 }
 
-// s = 1458: Open-timber covered harvest bridge spanning the curved valley channel,
-// with articulated stone piers (plinths, ashlar bands, arched niches, capitals),
-// exposed oak trusses, terracotta pitched roof and refined hanging lanterns.
-function harvestBridgeCrossing(b: Landscape, s: number) {
-  const f = b.course.frame(s)
-  const at = basis([f.x, 0, f.z], f.heading)
-  const top = f.y + 27 + (f.bowl ?? 0) * 1.4 + Math.abs(f.bank) * (f.width + 2)
-  const depth = 6.2
-  const deckY = (x: number) => top - 3.2 * (x / 27) ** 2
-
-  for (let x = -26; x < 26; x += 4) {
-    const y0 = deckY(x), y1 = deckY(x + 4)
-    b.quad(at(x, y0, -depth), at(x, y0, depth), at(x + 4, y1, depth), at(x + 4, y1, -depth), darkOak, 0.72, 0.85)
-    b.quad(at(x, y0 + 1.2, -depth), at(x, y0 + 1.2, depth), at(x + 4, y1 + 1.2, depth), at(x + 4, y1 + 1.2, -depth), oak)
-
-    for (const dir of [-1, 1]) {
-      const z = dir * depth
-      b.pole(at(x, y0, z), at(x + 4, y1, z), 0.44, darkOak)
-      b.pole(at(x, top + 8.8, z), at(x + 4, top + 8.8, z), 0.42, darkOak)
-      b.pole(at(x, y0, z), at(x, top + 8.8, z), 0.36, oak)
-      b.pole(at(x, y0, z), at(x + 4, y1 + 5.2, z), 0.24, cedar)
-      b.pole(at(x, y0 + 5.2, z), at(x + 4, y1, z), 0.24, cedar)
-      b.glow.tri(at(x + 0.3, top + 8.5, z + dir * 0.55), at(x + 3.7, top + 8.5, z + dir * 0.55),
-        at(x + 2, top + 6.2, z + dir * 0.65), b.pick(buntingColors))
-      if ((x + 26) % 12 === 4) {
-        hangingLantern(b, at(x + 2, y0 - 0.1, z + dir * 0.45), 1.4, 0.88)
-      }
-    }
-  }
-
-  // Overhanging pitched terracotta-shingled timber roof and articulated stone piers.
-  for (const dir of [-1, 1]) {
-    b.quad(at(-30, top + 8.4, dir * (depth + 2.2)), at(30, top + 8.4, dir * (depth + 2.2)),
-      at(30, top + 14.4, 0), at(-30, top + 14.4, 0), terracotta, 0.92, 1.12)
-    b.quad(at(-30, top + 8.4, dir * (depth + 2.2)), at(30, top + 8.4, dir * (depth + 2.2)),
-      at(30, top + 7.7, dir * (depth + 2.2)), at(-30, top + 7.7, dir * (depth + 2.2)), darkOak)
-
-    const px = dir * 28.5
-    // Stepped dark-stone cutwater plinth base.
-    block(b, at, px, -3, 0, 10.2, 4.6, depth * 2 + 4.4, darkStone)
-    block(b, at, px, 1.6, 0, 9.0, 3.8, depth * 2 + 3.4, weathered)
-    // Main limestone pier shaft.
-    block(b, at, px, 5.4, 0, 7.6, top + 2.2, depth * 2 + 2.2, limestone)
-    // Rusticated horizontal ashlar stone bands every ~5.5 m.
-    for (let y = 10.5; y < top - 1; y += 5.5) {
-      block(b, at, px, y, 0, 8.2, 0.62, depth * 2 + 2.7, y % 11 < 5.5 ? cream : weathered)
-    }
-    // Recessed arched stone niches with framing pilasters on both pier faces.
-    const nicheY = Math.max(10, top * 0.34)
-    const nicheH = Math.max(9.5, top * 0.36)
-    for (const oz of [-depth - 1.15, depth + 1.15]) {
-      const nSign = Math.sign(oz)
-      panel(b, at, px, nicheY, oz + nSign * 0.08, 3.6, nicheH, 0x473829)
-      b.tri(at(px - 1.8, nicheY + nicheH, oz + nSign * 0.08), at(px + 1.8, nicheY + nicheH, oz + nSign * 0.08),
-        at(px, nicheY + nicheH + 1.9, oz + nSign * 0.08), 0x3b2d20)
-      block(b, at, px - 2.3, nicheY - 0.6, oz, 1.1, nicheH + 2.8, 0.7, cream)
-      block(b, at, px + 2.3, nicheY - 0.6, oz, 1.1, nicheH + 2.8, 0.7, cream)
-      block(b, at, px, nicheY + nicheH + 1.9, oz, 5.8, 0.85, 0.9, cream)
-      block(b, at, px, nicheY - 0.9, oz, 5.8, 0.75, 0.95, weathered)
-    }
-    // Projecting stepped stone capital supporting the bridge sill beams.
-    block(b, at, px, top + 5.6, 0, 8.8, 1.3, depth * 2 + 3.2, sandstone)
-    block(b, at, px, top + 6.9, 0, 9.6, 1.6, depth * 2 + 4.0, cream)
-    // Stone corbel brackets & heavy diagonal oak timber knee-braces.
-    block(b, at, dir * 24.4, top - 8.6, 0, 1.8, 2.2, depth * 1.65, cream)
-    b.pole(at(dir * 24.6, top - 7.4, depth * 0.72), at(dir * 18.5, deckY(dir * 18.5), depth * 0.72), 0.42, darkOak)
-    b.pole(at(dir * 24.6, top - 7.4, -depth * 0.72), at(dir * 18.5, deckY(dir * 18.5), -depth * 0.72), 0.42, darkOak)
-    b.pole(at(dir * 24.6, top - 3.6, depth * 0.72), at(dir * 21.2, deckY(dir * 21.2), depth * 0.72), 0.28, oak)
-    b.pole(at(dir * 24.6, top - 3.6, -depth * 0.72), at(dir * 21.2, deckY(dir * 21.2), -depth * 0.72), 0.28, oak)
-  }
-
-  // Timber roof cupola with dark recessed louvers, subtle inner glow and golden finial.
-  block(b, at, 0, top + 13.6, 0, 6.2, 4.4, 5.8, cream)
-  b.box(at(0, top + 14.5, 0), 5.2, 2.4, 4.8, 0x2c1f16)
-  b.glow.box(at(0, top + 14.9, 0), 3.4, 1.5, 3.2, 0xffd26e)
-  for (const sx of [-2.8, 2.8]) for (const sz of [-2.6, 2.6]) {
-    b.pole(at(sx, top + 13.8, sz), at(sx, top + 18.0, sz), 0.34, limestone)
-  }
-  b.cone(at(0, top + 18, 0), 5.2, 4.6, 0, rust, 4)
-  b.cone(at(0, top + 22.6, 0), 0.45, 2.2, 0, gold, 6)
-}
-
-// s = 2540: Sunlit limestone Harvest Triumphal Arch anchored cleanly into stepped
-// dry-stone wing walls, stone piers and cypress-lined hillside embankments.
-function harvestArchCrossing(b: Landscape, s: number) {
-  const f = b.course.frame(s)
-  const at = basis([f.x, 0, f.z], f.heading)
-  const top = f.y + 27 + Math.abs(f.bank) * (f.width + 2)
-  const depth = 4.4
-  const archY = (x: number) => top - 6.2 * (x / 25) ** 2
-
-  for (let x = -24; x < 24; x += 3) {
-    const y0 = archY(x), y1 = archY(x + 3)
-    for (const dir of [-1, 1]) {
-      const z = dir * depth
-      b.quad(at(x, y0, z), at(x + 3, y1, z), at(x + 3, top + 7.2, z), at(x, top + 7.2, z), limestone, 0.88, 1.06)
-      b.quad(at(x, y0, z + dir * 0.35), at(x + 3, y1, z + dir * 0.35),
-        at(x + 3, y1 + 1.35, z + dir * 0.35), at(x, y0 + 1.35, z + dir * 0.35), cream)
-      b.quad(at(x, top + 7.2, z + dir * 0.5), at(x + 3, top + 7.2, z + dir * 0.5),
-        at(x + 3, top + 8.8, z + dir * 0.5), at(x, top + 8.8, z + dir * 0.5), cream)
-    }
-    b.quad(at(x, y0, -depth), at(x, y0, depth), at(x + 3, y1, depth), at(x + 3, y1, -depth), sandstone, 0.76, 0.84)
-  }
-
-  // Stepped classical pediment crowned with a golden wheat-sheaf sunburst crest.
-  for (const dir of [-1, 1]) {
-    b.tri(at(-16, top + 8.8, dir * (depth + 0.3)), at(16, top + 8.8, dir * (depth + 0.3)),
-      at(0, top + 15.2, dir * (depth + 0.3)), limestone, 0.95, 0.95, 1.15)
-    b.pole(at(-16.5, top + 8.8, dir * (depth + 0.55)), at(0, top + 15.5, dir * (depth + 0.55)), 0.42, cream)
-    b.pole(at(16.5, top + 8.8, dir * (depth + 0.55)), at(0, top + 15.5, dir * (depth + 0.55)), 0.42, cream)
-    const sun = at(0, top + 11.4, dir * (depth + 0.65))
-    b.glow.rock(sun, 1.75, 1.75, 0.65, 0xffd75e)
-    for (let i = -3; i <= 3; i++) {
-      const a = i * 0.24
-      b.pole(add(sun, 0, -1.6, 0), at(Math.sin(a) * 5.2, top + 11.4 + Math.cos(a) * 3.8, dir * (depth + 0.6)), 0.24, gold, 0.35)
-    }
-  }
-
-  // Monumental limestone pylons + stepped dry-stone wing walls + hillside embankments.
-  for (const dir of [-1, 1]) {
-    const px = dir * 27.5
-    block(b, at, px, -3, 0, 8.8, top + 11.5, depth * 2 + 2.4, limestone)
-    block(b, at, px, -3, 0, 10.4, 6.2, depth * 2 + 3.6, weathered)
-    block(b, at, px, top + 8.5, 0, 10.4, 2.2, depth * 2 + 3.8, cream)
-    for (const oz of [-depth - 1.1, depth + 1.1]) {
-      b.pole(at(px - 3.2, 4, oz), at(px - 3.2, top + 8.4, oz), 0.58, cream)
-      b.pole(at(px + 3.2, 4, oz), at(px + 3.2, top + 8.4, oz), 0.58, cream)
-      panel(b, at, px, top - 9, oz + Math.sign(oz) * 0.25, 3.4, 13.5, terracotta)
-      b.tri(at(px - 1.7, top - 9, oz + Math.sign(oz) * 0.25), at(px + 1.7, top - 9, oz + Math.sign(oz) * 0.25),
-        at(px, top - 12.2, oz + Math.sign(oz) * 0.25), gold)
-    }
-    b.cone(at(px, top + 10.7, 0), 2.2, 1.9, 2.8, iron, 8)
-    b.glow.rock(at(px, top + 13.4, 0), 1.95, 2.2, 1.95, 0xffc64b)
-
-    // Stepped dry-stone wing walls and stone piers anchoring the arch into the valley walls.
-    const w1H = top * 0.68
-    const w2H = top * 0.44
-    block(b, at, dir * 39, -3, 0, 16, w1H + 3, depth * 1.5, sandstone)
-    block(b, at, dir * 39, w1H, 0, 16.8, 1.2, depth * 1.65, cream)
-    block(b, at, dir * 48, -3, 0, 5.2, w1H + 5.2, depth * 1.8, limestone)
-    block(b, at, dir * 48, w1H + 2.2, 0, 6.0, 1.1, depth * 2.0, cream)
-    block(b, at, dir * 58, -3, 0, 16, w2H + 3, depth * 1.35, weathered)
-    block(b, at, dir * 58, w2H, 0, 16.8, 1.1, depth * 1.5, cream)
-
-    // Flanking cypress-lined hillside embankment embracing the outer wing wall.
-    const hillPos = at(dir * 82, 0, -4)
-    if (isClear(b, hillPos, 32)) {
-      const crest = ridgeHill(b, hillPos, 38, w1H + 5, dir > 0 ? 'olive' : 'wheat', 12, 1.3, f.heading)
-      cypress(b, add(crest, -dir * 11, -1, 10), 1.5)
-      cypress(b, add(crest, -dir * 4, -1, -2), 1.38)
-      cypress(b, add(crest, dir * 6, -1, 8), 1.25)
-    }
-  }
-}
-
-// High festive harvest bunting garland strung between wooden posts above the track.
-function harvestGarland(b: Landscape, s: number) {
-  const f = b.course.frame(s)
-  const at = basis([f.x, f.y + 27 + (f.bowl ?? 0) * 1.4 + Math.abs(f.bank) * (f.width + 2), f.z], f.heading)
-  const cable = (x: number) => at(x, 0.009 * x * x, 0)
-  for (const dir of [-1, 1]) {
-    const postFoot = at(dir * 27, -f.y - 28, 0)
-    if (isClear(b, postFoot, 2)) b.pole(postFoot, cable(dir * 27), 0.42, darkOak)
-  }
-  for (let x = -26; x < 26; x += 2.6) {
-    b.pole(cable(x), cable(x + 2.6), 0.08, darkOak)
-    b.glow.tri(cable(x + 0.15), cable(x + 2.45), add(cable(x + 1.3), 0, -2.5, 0), b.pick(buntingColors))
-  }
-}
-
-// Grounded roadside farmstead: broad sloped embankment, deeply anchored battered
-// stone terrace (zero floating corners), textured farmhouse/barn, silo, cypresses & hay.
-function farmstead(
-  b: Landscape, past: Pastoral, wheat: WheatField,
-  p: P, yaw: number, style: number, terraceH: number, withSilo: boolean,
+// Rustic stone and timber countryside windmill with rotating wooden-lattice canvas sails.
+function windmill(
+  b: Landscape, rotorMat: MeshLambertMaterial, p: P, scale: number,
+  yaw: number, speed: number, phase: number,
 ) {
   const at = basis(p, yaw)
-  const fieldTile = 12 + (style % 3)
-  // Broad sloped grass/wheat embankment blending the stone terrace into the hillside.
-  ridgeHill(b, add(p, 0, 0, -2), 25, terraceH * 0.78, style % 2 === 0 ? 'olive' : 'wheat', 10, 0.9, yaw)
-  past.terrace(at, 30, 23, terraceH, fieldTile, 15, terraceH + 8)
-  const topAt = basis(add(p, 0, terraceH, 0), yaw)
-  const w = b.rand(13.5, 18.5), d = b.rand(10, 13.5), h = b.rand(9, 13.5)
-  past.building(topAt, w, d, h, style, b.rand(4.2, 6.0), b.pick(roofTiles))
-  block(b, topAt, w * 0.28, h + 1.5, -d * 0.45, 1.7, 4.6, 1.7, sandstone)
-  if (withSilo) silo(b, topAt(-w * 0.5 - 3.6, 0, -d * 0.5), 3.0, h * 0.92)
-  cypress(b, topAt(w * 0.5 + 3.0, 0, 1.5), b.rand(1.0, 1.4))
-  cypress(b, topAt(-w * 0.5 - 2.6, 0, 2.2), b.rand(0.9, 1.25))
-  hayBale(b, topAt(w * 0.35, 0, 5.0), yaw + 0.4, 1.75, style % 2 === 0)
-  wheat.patch(b, add(p, 0, terraceH, 0), 10, 6.5, 9, 2.8, 4.0)
+  const k = scale
+  const h = 23 * k
+  const hub = at(0, h + 0.9 * k, 4.45 * k)
+
+  b.cone(add(p, 0, -5 * k, 0), 6.8 * k, 6.6 * k, 5.9 * k, stoneDark, 12)
+  b.cone(add(p, 0, 1.4 * k, 0), 5.6 * k, h * 0.88, 3.65 * k, plaster, 12)
+  b.cone(add(p, 0, h * 0.72, 0), 4.65 * k, 0.7 * k, 4.65 * k, oak, 12)
+  for (let i = 0; i < 10; i++) {
+    const a = i * TAU / 10
+    const post = radial(add(p, 0, h * 0.74, 0), 4.45 * k, 0, a)
+    b.pole(post, add(post, 0, 1.6 * k, 0), 0.13 * k, oak)
+    const next = radial(add(p, 0, h * 0.74, 0), 4.45 * k, 1.55 * k, a + TAU / 10)
+    b.pole(add(post, 0, 1.55 * k, 0), next, 0.11 * k, oakLight)
+  }
+  block(b, at, 0, 1.2 * k, 5.1 * k, 2.3 * k, 3.6 * k, 0.7 * k, oak)
+  // Local-oriented recessed warm windows flush with the rotated mill cone.
+  for (const [wy, wz, ww, wh] of [[9.8, 4.82, 0.72, 1.05], [15.2, 4.28, 0.64, 0.92]]) {
+    b.quad(at(-ww * 1.25 * k, (wy - wh * 1.15) * k, wz * k), at(ww * 1.25 * k, (wy - wh * 1.15) * k, wz * k),
+      at(ww * 1.25 * k, (wy + wh * 1.15) * k, wz * k), at(-ww * 1.25 * k, (wy + wh * 1.15) * k, wz * k), oak, 0.85, 0.95)
+    b.glow.quad(at(-ww * k, (wy - wh) * k, (wz + 0.08) * k), at(ww * k, (wy - wh) * k, (wz + 0.08) * k),
+      at(ww * k, (wy + wh) * k, (wz + 0.08) * k), at(-ww * k, (wy + wh) * k, (wz + 0.08) * k), 0xffd87a, 0.96, 1.06)
+  }
+  b.cone(add(p, 0, h * 0.88, 0), 4.25 * k, 5.8 * k, 0.35 * k, roofRed, 12)
+  b.pole(at(0, h * 0.9, -3.5 * k), at(0, 2.8 * k, -9.2 * k), 0.24 * k, oak)
+  b.rock(hub, 0.95 * k, 0.95 * k, 1.15 * k, oak)
+
+  const sailLen = 13.8 * k
+  const xyz: number[] = [], rgb: number[] = []
+  const cWood = new Color(oak), cSail = new Color(0xfaf0d8), cTrim = new Color(roofRed)
+  const pushTri = (a: P, c: P, d: P, col: Color, shade = 1) => {
+    for (const v of [a, c, d]) {
+      xyz.push(v[0], v[1], v[2])
+      rgb.push(col.r * shade, col.g * shade, col.b * shade)
+    }
+  }
+  const pushQuad = (a: P, c: P, d: P, e: P, col: Color, shade = 1) => {
+    pushTri(a, c, d, col, shade)
+    pushTri(a, d, e, col, shade)
+  }
+  for (let i = 0; i < 4; i++) {
+    const a = phase + i * TAU / 4
+    const ca = Math.cos(a), sa = Math.sin(a)
+    const pt = (r: number, t: number, z = 0): P => [r * ca - t * sa, r * sa + t * ca, z]
+    pushQuad(pt(0, -0.22 * k, 0), pt(sailLen, -0.14 * k, 0), pt(sailLen, 0.14 * k, 0), pt(0, 0.22 * k, 0), cWood, 0.95)
+    const r0 = 2.6 * k, r1 = sailLen - 1.9 * k, r2 = sailLen
+    pushQuad(pt(r0, 0.18 * k, 0.08 * k), pt(r1, 0.16 * k, 0.08 * k), pt(r1, 2.35 * k, 0.26 * k), pt(r0, 2.55 * k, 0.26 * k), cSail, 1.04)
+    pushQuad(pt(r1, 0.16 * k, 0.08 * k), pt(r2, 0.14 * k, 0.08 * k), pt(r2, 2.22 * k, 0.26 * k), pt(r1, 2.35 * k, 0.26 * k), cTrim, 1.0)
+    for (let j = 0; j < 5; j++) {
+      const rr = r0 + (j / 4) * (r2 - r0)
+      pushQuad(pt(rr - 0.08 * k, 0.1 * k, 0.1 * k), pt(rr + 0.08 * k, 0.1 * k, 0.1 * k), pt(rr + 0.08 * k, 2.45 * k, 0.28 * k), pt(rr - 0.08 * k, 2.45 * k, 0.28 * k), cWood, 0.85)
+    }
+  }
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(xyz, 3))
+  geo.setAttribute('color', new Float32BufferAttribute(rgb, 3))
+  geo.computeVertexNormals()
+  const rotor = new Mesh(geo, rotorMat)
+  rotor.name = 'Windmill sails'
+  rotor.position.set(hub[0], hub[1], hub[2])
+  rotor.rotation.order = 'YXZ'
+  rotor.rotation.y = -yaw
+  rotor.userData.spin = (time: number) => {
+    rotor.rotation.z = time * speed
+  }
+  b.group.add(rotor)
 }
 
-// Beyond the finish gate: a sunlit Harvest Abbey Citadel with twin articulated
-// Romanesque bell-towers (open arched belfries + bronze bells), cloistered wings,
-// flanking ceremonial windmill and the colossal Great Golden World-Tree set cleanly
-// behind & off-center so both terracotta spires read with crisp sky separation.
-function finishCitadel(b: Landscape, past: Pastoral, wheat: WheatField, rotors: RotorSpec[]) {
-  const end = b.course.frame(b.course.length + 145)
-  const citadel: P = [end.x, 0, end.z]
+// Stone round dovecote / grain silo with conical terracotta roof and flush local window.
+function stoneSilo(b: Landscape, p: P, k = 1, yaw = 0) {
+  const at = basis(p, yaw)
+  b.cone(add(p, 0, -4, 0), 4.4 * k, 18.5 * k, 3.8 * k, stoneWarm, 10)
+  b.cone(add(p, 0, 14.3 * k, 0), 4.6 * k, 5.2 * k, 0.2 * k, roofRed, 10)
+  b.quad(at(-0.72 * k, 9.5 * k, 4.05 * k), at(0.72 * k, 9.5 * k, 4.05 * k),
+    at(0.72 * k, 11.7 * k, 4.05 * k), at(-0.72 * k, 11.7 * k, 4.05 * k), oak, 0.85, 0.95)
+  b.glow.quad(at(-0.55 * k, 9.7 * k, 4.14 * k), at(0.55 * k, 9.7 * k, 4.14 * k),
+    at(0.55 * k, 11.5 * k, 4.14 * k), at(-0.55 * k, 11.5 * k, 4.14 * k), 0xffd87a, 0.96, 1.06)
+}
 
-  // Broad stepped citadel plateau lifting the abbey into the finish sightline.
-  const crest = ridgeHill(b, add(citadel, 0, 0, -18), 118, 18, 'wheat', 14, 0.94, 0)
+// Country stone bell-chapel with arched gable and local-aligned glowing stained-glass lancet.
+function hillChapel(b: Landscape, past: Pastoral, p: P, yaw: number) {
+  const at = basis(p, yaw)
+  past.building(at, 13, 18, 12, 5, 5.5, 8, false)
+  past.boxTile(at, 0, 12, 8.6, 5.4, 9.2, 1.4, 14)
+  block(b, at, 0, 15.2, 8.6, 2.1, 3.4, 1.6, 0x261d19)
+  b.cone(at(0, 15.4, 8.6), 0.72, 1.5, 0.35, 0xc79034, 6)
+  b.pole(at(0, 21.2, 8.6), at(0, 24.4, 8.6), 0.14, gold)
+  b.quad(at(-1.45, 4.8, 9.12), at(1.45, 4.8, 9.12), at(1.45, 9.9, 9.12), at(-1.45, 9.9, 9.12), stone, 0.9, 1.0)
+  b.glow.quad(at(-1.15, 5.1, 9.24), at(1.15, 5.1, 9.24), at(1.15, 9.6, 9.24), at(-1.15, 9.6, 9.24), 0xffd675, 0.96, 1.06)
+  b.pole(at(0, 4.9, 9.32), at(0, 9.8, 9.32), 0.14, oak)
+  b.pole(at(-1.25, 7.35, 9.32), at(1.25, 7.35, 9.32), 0.14, oak)
+}
 
-  // Deeply grounded stone terraced courtyard apron facing the finish gate.
-  const at = basis(add(crest, 0, -1, 16), 0)
-  past.terrace(at, 84, 48, 6.5, 14, 15, 24)
-  const deck = add(crest, 0, 5.5, 16)
-  const dAt = basis(deck, 0)
+// Grounded riverside timber watermill shed with deep stone plinth, flume chute, horizontal axle
+// and spoked wooden waterwheel turning directly beside the millhouse wall in the river edge.
+function waterMillShed(b: Landscape, past: Pastoral, p: P, side: number) {
+  // Local +Z faces toward the river; X runs along the riverbank.
+  const yaw = side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5
+  const at = basis(p, yaw)
+  // Deep ashlar stone river-wall base stepping cleanly down into the water.
+  past.boxTile(at, 0, -3.2, -1.8, 10.5, 6.4, 11.2, 14, 15)
+  // Half-timbered gabled mill shed resting flush on the river wall.
+  past.building(basis(at(0, 3.2, -2.2), yaw), 9.4, 8.6, 6.4, 2, 3.4, 9, false)
+  // Timber water chute/flume feeding water from the hillside onto the wheel crown.
+  block(b, at, 0, 6.8, 4.2, 1.9, 0.65, 5.6, oak)
+  b.pole(at(-0.85, 3.2, 4.2), at(-0.85, 6.8, 4.2), 0.22, oak)
+  b.pole(at(0.85, 3.2, 4.2), at(0.85, 6.8, 4.2), 0.22, oak)
+  // Heavy oak drive axle projecting cleanly out of the stone mill wall to the wheel hub.
+  const axleY = 3.2
+  const wheelZ = 5.4
+  b.pole(at(0, axleY, 2.2), at(0, axleY, wheelZ + 1.1), 0.36, oak)
+  // Spoked timber waterwheel dipping into the reflective river edge with churning whitewater foam.
+  const radius = 3.9
+  for (let i = 0; i < 10; i++) {
+    const a0 = i * TAU / 10, a1 = (i + 1) * TAU / 10
+    const p0 = at(Math.cos(a0) * radius, axleY + Math.sin(a0) * radius, wheelZ)
+    const p1 = at(Math.cos(a1) * radius, axleY + Math.sin(a1) * radius, wheelZ)
+    b.pole(at(0, axleY, wheelZ), p0, 0.16, oak)
+    b.pole(p0, p1, 0.24, oakLight)
+    block(b, at, Math.cos(a0) * radius, axleY + Math.sin(a0) * radius, wheelZ, 0.32, 0.85, 1.55, oak)
+  }
+  foam(b, at(0, 0, wheelZ + 0.6), radius + 1.4, 3, 0xd8fff9)
+}
 
-  // Central Abbey Nave & flanking arched cloister wings (tile 5 abbey limestone).
-  past.building(basis(add(deck, 0, 0, 6), 0), 34, 24, 22, 5, 10, 8)
-  past.building(basis(add(deck, -31, 0, 10), 0.14), 24, 16, 15, 5, 6.5, 8)
-  past.building(basis(add(deck, 31, 0, 10), -0.14), 24, 16, 15, 5, 6.5, 8)
+// Handcrafted wooden countryside rowboat floating gently on the reflective river.
+function rowboat(b: Landscape, p: P, yaw: number, hullHex = oak) {
+  const at = basis(p, yaw)
+  const rail = (x: number, s: number) => at(x, 0.72 + x * x * 0.03, s * (1.55 - x * x * 0.048))
+  for (let x = -4; x < 4; x++) {
+    for (const s of [-1, 1]) {
+      b.quad(rail(x, s), rail(x + 1, s), at(x + 1, -0.25, 0), at(x, -0.25, 0), hullHex, 0.78, 1.0)
+      b.pole(rail(x, s), rail(x + 1, s), 0.08, stoneWarm)
+    }
+    b.quad(rail(x, -1), rail(x, 1), rail(x + 1, 1), rail(x + 1, -1), oakLight, 0.9, 0.9)
+  }
+  for (const x of [-1.4, 1.2]) block(b, at, x, 0.35, 0, 0.55, 0.14, 2.5, stoneWarm)
+  b.pole(at(-0.5, 0.72, 1.4), at(-3.4, 0.15, 2.8), 0.08, oakLight)
+  foam(b, p, 4.2, 2, 0xd8fff9)
+}
 
-  // Recessed rose window with limestone tracery wheel and subtle warm stained-glass core.
-  const rose = dAt(0, 18.5, 6.35)
-  b.cone(add(rose, 0, 0, -0.2), 4.5, 0.45, 4.5, cream, 12)
-  b.cone(add(rose, 0, 0, -0.05), 3.6, 0.3, 3.6, 0x2c2230, 12)
-  b.glow.cone(add(rose, 0, 0, 0.08), 2.8, 0.22, 2.8, 0xffd56e, 12)
-  for (let i = 0; i < 8; i++) {
-    const a = i * TAU / 8
-    b.pole(rose, add(rose, Math.cos(a) * 4.1, Math.sin(a) * 4.1, 0.25), 0.2, cream)
+// Timber riverside landing pier extending from the bank cleanly out over the reflective river.
+// Local +Z runs outward over the water: yaw = -PI/2 on left bank (-1), +PI/2 on right bank (+1).
+function riverPier(b: Landscape, p: P, yaw: number, length = 10.5, lantern = true) {
+  const at = basis(p, yaw)
+  // Stone abutment step grounding the landward end into the grassy slope.
+  block(b, at, 0, -1.5, 0.6, 5.2, 2.8, 3.2, stoneDark)
+  block(b, at, 0, 1.05, length * 0.5, 4.4, 0.42, length, oakLight)
+  for (let z = 1.2; z <= length; z += 3.0) {
+    for (const sx of [-1.85, 1.85]) {
+      b.pole(at(sx, -2.6, z), at(sx, 2.05, z), 0.24, oak)
+    }
+    b.pole(at(-2.0, 1.25, z), at(2.0, 1.25, z), 0.14, oak)
+  }
+  if (lantern) {
+    const post = at(1.85, 1.4, length - 0.8)
+    b.pole(post, add(post, 0, 3.6, 0), 0.14, iron)
+    b.glow.rock(add(post, 0, 4.0, 0), 0.46, 0.62, 0.46, 0xffe08a)
+    b.cone(add(post, 0, 4.5, 0), 0.65, 0.36, 0.08, iron, 6)
+  }
+  foam(b, at(0, 0, length * 0.72), 4.2, 2, 0xd8fff9)
+}
+
+// Low textured dry-stone country wall following terrain contours while skipping all hamlet pads.
+function terrainWall(
+  b: Landscape, past: Pastoral, valley: MeadowValley, side: number,
+  a: [number, number], c: [number, number], minSteps = 6,
+) {
+  const dist = Math.hypot(c[0] - a[0], c[1] - a[1])
+  const steps = Math.max(minSteps, Math.ceil(dist / 7.5))
+  for (let i = 0; i < steps; i++) {
+    const t0 = i / steps, t1 = (i + 1) / steps
+    const x0 = a[0] + (c[0] - a[0]) * t0, z0 = a[1] + (c[1] - a[1]) * t0
+    const x1 = a[0] + (c[0] - a[0]) * t1, z1 = a[1] + (c[1] - a[1]) * t1
+    const xm = (x0 + x1) * 0.5, zm = (z0 + z1) * 0.5
+    if (valley.inPad(x0, z0, 5.5) || valley.inPad(xm, zm, 5.5) || valley.inPad(x1, z1, 5.5)) continue
+    const y0 = valley.height(x0, z0, side), y1 = valley.height(x1, z1, side)
+    if (y0 < 1.8 || y1 < 1.8) continue
+    const h = 1.75
+    past.quadTile(14, [x0, y0 - 1.1, z0], [x1, y1 - 1.1, z1], [x1, y1 + h, z1], [x0, y0 + h, z0], 0.96)
+    b.pole([x0, y0 + h, z0], [x1, y1 + h, z1], 0.32, stone)
+  }
+}
+
+// Detailed Tuscan / pastoral farmhouse with stone chimney, timber porch pergola,
+// hay bales and cypress accents sitting flush on a levelled meadow pad.
+function farmstead(
+  b: Landscape, past: Pastoral, p: P, yaw: number,
+  w: number, d: number, h: number, style: number, roofTile: number, near: boolean,
+) {
+  const at = basis(p, yaw)
+  const rise = 3.2 + (style % 3) * 0.9
+  past.building(at, w, d, h, style, rise, roofTile, style % 3 === 1)
+
+  b.pole(at(-w * 0.48, h + rise, 0), at(w * 0.48, h + rise, 0), 0.24, oak)
+  const ch = at(w * 0.26, h + 0.5, -d * 0.22)
+  b.box(ch, 1.65, rise + 3.1, 1.65, stoneWarm)
+  b.box(add(ch, 0, rise + 3.0, 0), 1.95, 0.34, 1.95, stone)
+  b.cone(add(ch, 0, rise + 3.3, 0), 0.38, 0.72, 0.32, roofRed, 6)
+
+  if (!near) return
+
+  const pw = Math.min(w * 0.55, 8.5)
+  const pz = d * 0.5 + 1.8
+  for (const sx of [-pw * 0.5, 0, pw * 0.5]) {
+    b.pole(at(sx, -1.0, pz), at(sx, 3.8, pz), 0.16, oak)
+    b.pole(at(sx, 3.8, d * 0.5), at(sx, 3.8, pz), 0.14, oak)
+  }
+  b.pole(at(-pw * 0.5, 3.8, pz), at(pw * 0.5, 3.8, pz), 0.18, oak)
+  for (let i = -2; i <= 2; i++) {
+    b.rock(at(i * pw * 0.2, 4.15, pz - 0.6), 1.35, 0.55, 1.25, i % 2 ? 0x4b7d38 : 0x7aa042)
+  }
+  hangingLantern(b, at(0, 3.8, pz - 0.2), 1.1)
+
+  for (let i = 0; i < 3; i++) {
+    const bx = -w * 0.5 - 2.6 - (i === 2 ? 0.9 : i * 2.1)
+    const by = i === 2 ? 1.55 : 0.0
+    b.cone(at(bx, by, d * 0.2), 1.08, 1.65, 1.02, i === 2 ? hayGold : hayShade, 8)
+  }
+  cypress(b, at(w * 0.5 + 2.6, 0, d * 0.25), 0.95)
+  cypress(b, at(w * 0.5 + 4.4, 0, -d * 0.15), 1.18)
+}
+
+// Three distinct multi-building fairytale hamlet layouts so neighbouring villages never read as clones:
+// Variant 0: L-shaped courtyard farmstead + timber granary + round silo + wooden hay-wagon.
+// Variant 1: Hillside stone manor + bell-chapel/dovecote + golden hayricks + olive orchard.
+// Variant 2: Half-timbered farmhouse + steep golden thatched cottage + sunlit orchard + cypresses.
+function hamletCluster(
+  b: Landscape, past: Pastoral, p: P, yaw: number, style: number, near: boolean, withChapel = false,
+) {
+  const variant = style % 3
+  const at = basis(p, yaw)
+  if (variant === 0) {
+    past.plaza(at, 38, 30, 0.3, 15, 9)
+    farmstead(b, past, at(-6.5, 0.3, 2.5), yaw, 16, 12, 11.5 + (style % 3), style, 8, near)
+    farmstead(b, past, at(11.5, 0.3, -4.5), yaw + Math.PI * 0.46, 13.5, 10, 9.5, (style + 2) % 8, 9, false)
+    if (withChapel) hillChapel(b, past, at(-3, 0.3, -11.5), yaw - 0.14)
+    else stoneSilo(b, at(13.5, 0.3, 8.5), 0.86, yaw)
+    if (near) hayCart(b, at(3.5, 0.3, 9.5), yaw + 0.35)
+    orchardTree(b, at(-15.5, 0.3, 8), 0.95, 'gold')
+    orchardTree(b, at(16.5, 0.3, -11), 1.05, 'olive')
+  } else if (variant === 1) {
+    past.plaza(at, 35, 32, 0.3, 15, 9)
+    farmstead(b, past, at(4, 0.3, -1.5), yaw - 0.12, 17, 13, 13 + (style % 2), (style + 1) % 8, 8, near)
+    if (withChapel) {
+      hillChapel(b, past, at(-11, 0.3, -7), yaw + 0.22)
+    } else {
+      farmstead(b, past, at(-11.5, 0.3, 5.5), yaw + 0.28, 11.5, 9.5, 8.8, (style + 4) % 8, 10, false)
+    }
+    hayrick(b, at(13.5, 0.3, 9.5), 0.95)
+    hayrick(b, at(8.2, 0.3, 11.5), 0.78)
+    orchardTree(b, at(-14, 0.3, -10.5), 1.05, 'amber')
+    cypress(b, at(15, 0.3, -9), 1.15)
+    cypress(b, at(13, 0.3, -11.5), 0.92)
+  } else {
+    past.plaza(at, 36, 28, 0.3, 15, 9)
+    farmstead(b, past, at(-4.5, 0.3, -3.5), yaw + 0.1, 15, 11.5, 10.5, 2, 10, near)
+    farmstead(b, past, at(11.5, 0.3, 4.5), yaw - 0.25, 12.5, 10, 9.2, (style + 3) % 8, 9, false)
+    if (withChapel) hillChapel(b, past, at(-12, 0.3, 7.5), yaw + 0.18)
+    else stoneSilo(b, at(-13.5, 0.3, 6.5), 0.82, yaw - 0.3)
+    orchardTree(b, at(14.5, 0.3, -9), 1.0, 'gold')
+    orchardTree(b, at(-2, 0.3, 10.5), 0.88, 'amber')
+  }
+}
+
+function ivyTendril(b: Landscape, top: P, length: number, seed: number) {
+  let prev = top
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 6
+    const next = add(top, Math.sin(seed + t * 4.5) * 0.42, -t * length, Math.cos(seed + t * 3.8) * 0.35)
+    b.pole(prev, next, 0.08, 0x2f592c)
+    b.rock(next, 0.48, 0.38, 0.44, i % 2 ? 0x3b7434 : 0x5c943c)
+    prev = next
+  }
+}
+
+function stoneAqueduct(b: Landscape, past: Pastoral, s: number) {
+  const f = b.course.frame(s)
+  const at = basis([f.x, 0, f.z], f.heading)
+  const top = f.y + 27 + Math.abs(f.bank) * f.width
+  const span = 24
+  const piers = [-84, -54, -span, span, 54, 84]
+
+  for (let i = 0; i < piers.length - 1; i++) {
+    const x0 = piers[i], x1 = piers[i + 1]
+    const mid = (x0 + x1) * 0.5
+    const half = (x1 - x0) * 0.5 - 3.0
+    const archRise = i === 2 ? 9.5 : 8.0
+    const steps = 10
+    for (let j = 0; j < steps; j++) {
+      const a0 = Math.PI * (1 - j / steps)
+      const a1 = Math.PI * (1 - (j + 1) / steps)
+      const px0 = mid + Math.cos(a0) * half
+      const px1 = mid + Math.cos(a1) * half
+      const py0 = top - archRise + Math.sin(a0) * archRise
+      const py1 = top - archRise + Math.sin(a1) * archRise
+      for (const dir of [-1, 1]) {
+        const z = dir * 3.4
+        past.quadTile(14, at(px0, py0, z), at(px1, py1, z), at(px1, top + 4.4, z), at(px0, top + 4.4, z), j % 2 ? 1.04 : 0.96)
+        b.pole(at(px0, py0, z + dir * 0.16), at(px1, py1, z + dir * 0.16), 0.28, plaster)
+      }
+      b.quad(at(px0, py0, -3.4), at(px0, py0, 3.4), at(px1, py1, 3.4), at(px1, py1, -3.4), stoneDark, 0.8, 0.8)
+    }
   }
 
-  // Twin tall Romanesque bell-towers with recessed arched belfries & hanging bronze bells.
+  for (let i = 0; i < piers.length; i++) {
+    const px = piers[i]
+    const pw = i === 0 || i === piers.length - 1 ? 10 : 6.4
+    past.boxTile(at, px, -4, 0, pw + 1.6, 8.5, 9.2, 14)
+    past.boxTile(at, px, 4.5, 0, pw, top - 4.5, 7.2, 14)
+    for (let band = 10; band < top - 5; band += 8.5) {
+      block(b, at, px, band, 0, pw + 0.55, 0.55, 7.8, stoneWarm)
+    }
+    block(b, at, px, top - 9.5, 0, pw + 1.4, 1.2, 8.6, plaster)
+    if (i === 2 || i === 3) {
+      ivyTendril(b, at(px + (i === 2 ? 3.2 : -3.2), top + 2.5, 3.5), 11, i * 2.1)
+      ivyTendril(b, at(px + (i === 2 ? 1.8 : -1.8), top + 2.0, 3.5), 8.5, i * 3.4 + 1)
+    }
+  }
+
+  block(b, at, 0, top + 4.2, 0, 178, 0.9, 8.2, plaster)
+  for (const dir of [-1, 1]) block(b, at, 0, top + 5.0, dir * 3.5, 178, 1.35, 1.0, roofRed)
+  b.glow.quad(at(-86, top + 5.7, -2.8), at(86, top + 5.7, -2.8), at(86, top + 5.7, 2.8), at(-86, top + 5.7, 2.8), 0x5be0d2, 0.95, 1.05)
+}
+
+function coveredBridge(b: Landscape, past: Pastoral, s: number) {
+  const f = b.course.frame(s)
+  const at = basis([f.x, 0, f.z], f.heading)
+  const top = f.y + 25.5 + (f.bowl ?? 0) + Math.abs(f.bank) * f.width
+  const depth = 6.2
+
   for (const dir of [-1, 1]) {
-    const tx = dir * 21
-    const base = dAt(tx, 0, 3)
-    const tAt = basis(base, 0)
-
-    // Plinth & main shaft with projecting horizontal limestone stringcourses.
-    b.box(add(base, 0, -3, 0), 12.6, 6.5, 12.6, weathered)
-    b.box(base, 11.5, 43.5, 11.5, limestone)
-    for (const sy of [14, 28, 42]) {
-      b.box(add(base, 0, sy, 0), 12.6, 1.35, 12.6, cream)
+    const px = dir * 27
+    past.boxTile(at, px, -3.5, 0, 9.6, 8.0, depth * 2 + 4.6, 14)
+    past.boxTile(at, px, 4.5, 0, 7.8, top - 4.5, depth * 2 + 2.4, 14)
+    for (let y = 10; y < top - 4; y += 6.5) {
+      block(b, at, px, y, 0, 8.3, 0.48, depth * 2 + 2.9, stoneWarm)
     }
-    // Tall dark recessed lancet slits on the front tower shaft.
-    for (const lx of [-2.3, 2.3]) {
-      panel(b, tAt, lx, 17, 5.85, 1.35, 8.2, 0x352920)
-      panel(b, tAt, lx, 31, 5.85, 1.35, 7.6, 0x352920)
+    // Recessed arched masonry niche with dressed stone keystone and warm sconce lantern.
+    const nicheH = Math.max(5.5, top - 16)
+    for (const face of [-1, 1]) {
+      const fz = face * (depth + 1.24)
+      b.quad(at(px - 1.5, 8.5, fz), at(px + 1.5, 8.5, fz), at(px + 1.5, 8.5 + nicheH, fz), at(px - 1.5, 8.5 + nicheH, fz), 0x2c221d, 0.72, 0.85)
+      b.tri(at(px - 1.5, 8.5 + nicheH, fz), at(px + 1.5, 8.5 + nicheH, fz), at(px, 8.5 + nicheH + 1.5, fz), 0x2c221d, 0.8)
+      b.pole(at(px - 1.65, 8.5, fz + face * 0.14), at(px - 1.65, 8.5 + nicheH, fz + face * 0.14), 0.24, plaster)
+      b.pole(at(px + 1.65, 8.5, fz + face * 0.14), at(px + 1.65, 8.5 + nicheH, fz + face * 0.14), 0.24, plaster)
+      b.pole(at(px - 1.65, 8.5 + nicheH, fz + face * 0.14), at(px, 8.5 + nicheH + 1.65, fz + face * 0.14), 0.26, plaster)
+      b.pole(at(px + 1.65, 8.5 + nicheH, fz + face * 0.14), at(px, 8.5 + nicheH + 1.65, fz + face * 0.14), 0.26, plaster)
+      b.glow.rock(at(px, 8.5 + nicheH * 0.65, fz + face * 0.3), 0.45, 0.72, 0.45, 0xffe084)
     }
-
-    // Open Romanesque belfry stage (y = 43.5..55.2): 4 corner stone piers, dark recessed
-    // chamber, central stone mullions on all 4 faces, bronze bell & subtle warm inner glow.
-    const belfryY = 43.5
-    const belfryH = 11.2
-    for (const sx of [-4.4, 4.4]) for (const sz of [-4.4, 4.4]) {
-      b.box(add(base, sx, belfryY, sz), 2.5, belfryH, 2.5, limestone)
+    block(b, at, px, top - 1.2, 0, 9.0, 1.3, depth * 2 + 3.4, plaster)
+    for (const z of [-depth + 1.2, depth - 1.2]) {
+      b.pole(at(px - dir * 3.8, top - 7.5, z), at(px - dir * 10.5, top + 0.5, z), 0.52, oak)
     }
-    // Recessed dark shadowed belfry interior & subtle warm lantern core deep inside.
-    b.box(add(base, 0, belfryY + 0.4, 0), 7.6, belfryH - 0.8, 7.6, 0x261b14)
-    b.glow.box(add(base, 0, belfryY + 2.4, 0), 4.8, 4.2, 4.8, 0xffc864)
-    // Slender stone mullion columns & stone spandrel lintels framing twin arched openings on all 4 faces.
-    for (const fz of [-5.2, 5.2]) {
-      b.pole(add(base, 0, belfryY + 0.2, fz), add(base, 0, belfryY + belfryH - 1.4, fz), 0.36, cream)
-      b.box(add(base, 0, belfryY + belfryH - 1.6, fz), 9.4, 1.6, 1.1, cream)
-      b.box(add(base, 0, belfryY, fz), 9.4, 1.1, 1.1, sandstone)
-    }
-    for (const fx of [-5.2, 5.2]) {
-      b.pole(add(base, fx, belfryY + 0.2, 0), add(base, fx, belfryY + belfryH - 1.4, 0), 0.36, cream)
-      b.box(add(base, fx, belfryY + belfryH - 1.6, 0), 1.1, 1.6, 9.4, cream)
-      b.box(add(base, fx, belfryY, 0), 1.1, 1.1, 9.4, sandstone)
-    }
-    // Hanging bronze bell suspended inside the front belfry opening.
-    b.pole(add(base, -4.0, belfryY + 8.6, 4.1), add(base, 4.0, belfryY + 8.6, 4.1), 0.28, darkOak)
-    for (const bx of [-2.1, 2.1]) {
-      b.pole(add(base, bx, belfryY + 8.6, 4.1), add(base, bx, belfryY + 7.2, 4.1), 0.12, iron)
-      b.cone(add(base, bx, belfryY + 4.4, 4.1), 1.25, 2.8, 0.45, bronze, 8)
-    }
-
-    // Projecting stepped stone cornice, steep terracotta spire & golden finial.
-    b.box(add(base, 0, 54.7, 0), 13.4, 1.1, 13.4, sandstone)
-    b.box(add(base, 0, 55.8, 0), 14.2, 1.2, 14.2, cream)
-    b.cone(add(base, 0, 57.0, 0), 8.2, 16.8, 0.32, terracotta, 4)
-    b.cone(add(base, 0, 73.8, 0), 0.68, 4.4, 0, gold, 6)
-
-    // Deep-emerald cypress avenue climbing toward the abbey portal.
-    for (let j = 0; j < 4; j++) {
-      cypress(b, add(citadel, dir * (16 + j * 4.5), 4 + j * 3.5, 58 - j * 13), 1.38)
-    }
+    foam(b, at(px, 0, 0), 8.2, 4, 0xd8fff9)
   }
 
-  // Ceremonial spinning windmill crowning the left sanctuary shoulder.
-  const millBase = ridgeHill(b, add(citadel, -76, 0, 26), 36, 14, 'wheat', 12, 1.0, 0)
-  rotors.push(windmillTower(b, millBase, 1.15, 0.4))
+  for (let x = -24; x < 24; x += 4) {
+    for (const z of [-depth, depth]) {
+      b.pole(at(x, top, z), at(x + 4, top, z), 0.42, oak)
+      b.pole(at(x, top + 8.8, z), at(x + 4, top + 8.8, z), 0.42, oak)
+      b.pole(at(x, top, z), at(x, top + 8.8, z), 0.34, oak)
+      b.pole(at(x, top, z), at(x + 4, top + 8.8, z), 0.24, oakLight)
+      b.pole(at(x + 4, top, z), at(x, top + 8.8, z), 0.24, oakLight)
+    }
+    if (x % 8 === 0 && Math.abs(x) <= 16) {
+      hangingLantern(b, at(x, top, depth - 0.8), 2.8)
+    }
+  }
+  past.quadTile(11, at(-26, top, -depth), at(26, top, -depth), at(26, top, depth), at(-26, top, depth), 0.82)
+  for (const dir of [-1, 1]) {
+    past.quadTile(8, at(-31, top + 8.5, dir * (depth + 1.6)), at(31, top + 8.5, dir * (depth + 1.6)), at(31, top + 14.5, 0), at(-31, top + 14.5, 0), dir > 0 ? 1.06 : 0.90)
+  }
+  block(b, at, 0, top + 13.5, 0, 4.6, 4.0, 4.6, plaster)
+  b.glow.box(at(0, top + 14.8, 0), 4.8, 1.9, 4.8, 0xffde80)
+  b.cone(at(0, top + 17.5, 0), 3.6, 3.0, 0.15, copper, 4)
+}
 
-  // Colossal 126 m Great Golden World-Tree positioned well behind & off-center right
-  // (dz = -98 m behind crest) so its radiant crown frames the skyline with crisp
-  // blue-sky clearance around both Abbey spires and central gable.
-  giantTree(b, add(crest, 54, -2, -98), 126, true, true)
-  // Balancing golden sanctuary oak on the far left ridge behind the windmill.
-  giantTree(b, add(crest, -82, -2, -72), 86, true, true)
+function harvestArch(b: Landscape, past: Pastoral, s: number) {
+  const f = b.course.frame(s)
+  const at = basis([f.x, 0, f.z], f.heading)
+  const top = f.y + 25 + Math.abs(f.bank) * f.width
 
-  // Sunlit wheat carpet blanketing the citadel foreground & soaring victory flock.
-  wheat.patch(b, add(citadel, 0, 0, 62), 46, 24, 64, 3.2, 4.8, true)
-  sunflowerBed(b, add(citadel, 34, 2, 50), 12, 8, 14)
-  flock(b, add(citadel, -12, 82, 18), 11)
-  flock(b, add(citadel, 28, 96, -10), 9)
+  for (const dir of [-1, 1]) {
+    const px = dir * 24
+    past.boxTile(at, px, -3, 0, 7.6, 7.5, 7.8, 14)
+    past.boxTile(at, px, 4.5, 0, 6.2, top - 4.5, 6.2, 14)
+    block(b, at, px, top - 1.5, 0, 7.4, 1.5, 7.2, plaster)
+    past.boxTile(at, px + dir * 13, -3, 0, 21, Math.max(12, top * 0.56), 4.8, 14)
+    past.boxTile(at, px + dir * 28, -3, 0, 16, Math.max(8, top * 0.38), 4.4, 14)
+    b.glow.rock(at(px, top + 2.4, 0), 0.9, 1.3, 0.9, 0xffe07d)
+  }
+
+  for (let i = 0; i < 10; i++) {
+    const a0 = Math.PI * (1 - i / 10), a1 = Math.PI * (1 - (i + 1) / 10)
+    const x0 = Math.cos(a0) * 21, y0 = top - 7.5 + Math.sin(a0) * 7.5
+    const x1 = Math.cos(a1) * 21, y1 = top - 7.5 + Math.sin(a1) * 7.5
+    for (const z of [-2.8, 2.8]) {
+      past.quadTile(14, at(x0, y0, z), at(x1, y1, z), at(x1, top + 3.4, z), at(x0, top + 3.4, z), i % 2 ? 1.04 : 0.95)
+      b.pole(at(x0, y0, z + Math.sign(z) * 0.14), at(x1, y1, z + Math.sign(z) * 0.14), 0.25, plaster)
+    }
+    b.quad(at(x0, y0, -2.8), at(x0, y0, 2.8), at(x1, y1, 2.8), at(x1, y1, -2.8), stoneWarm)
+  }
+  past.boxTile(at, 0, top + 3.3, 0, 56, 1.3, 7.2, 8, 8)
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI * 0.42 + (i / 6) * Math.PI * 0.84
+    b.pole(at(0, top + 4.4, 3.1), at(Math.sin(a) * 5.2, top + 4.4 + Math.cos(a) * 5.2, 3.1), 0.24, gold, 0.3)
+  }
+}
+
+function harvestGarland(b: Landscape, s: number) {
+  const f = b.course.frame(s)
+  const at = basis([f.x, f.y + 26 + Math.abs(f.bank) * f.width, f.z], f.heading)
+  const mastH = f.y + 29 + Math.abs(f.bank) * f.width
+  for (const dir of [-1, 1]) b.pole(at(dir * 25, -mastH - 4, 0), at(dir * 25, 3.5, 0), 0.26, oak)
+  const rope = (x: number) => at(x, (x * x) * 0.0055 - 1.2, 0)
+  const pennants = [0xe84830, 0xf6c343, 0x2a8e62, plaster]
+  for (let x = -24; x < 24; x += 2.4) {
+    b.pole(rope(x), rope(x + 2.4), 0.06, oak)
+    b.glow.tri(rope(x + 0.1), rope(x + 2.1), add(rope(x + 1.1), 0, -2.1, 0), pennants[Math.abs(Math.round(x)) % 4])
+  }
+}
+
+function harvestAbbeyFinale(
+  b: Landscape, valley: MeadowValley, past: Pastoral, rotorMat: MeshLambertMaterial,
+) {
+  const f = b.course.frame(b.course.length + 148)
+  const baseY = 12.5
+  const center = valley.addPadAt(f.x, f.z, 62, 34, baseY)
+  const at = basis(center, f.heading)
+
+  past.plaza(at, 110, 70, 0.6, 15, 16)
+  for (let step = 0; step < 5; step++) {
+    block(b, at, 0, -step * 2.1, 35 + step * 3.8, 44 - step * 3, 2.2, 4.2, step % 2 ? stone : stoneWarm)
+  }
+
+  past.building(basis(at(0, 0.6, -4), f.heading), 34, 28, 22, 5, 9.5, 8, false)
+  for (const dir of [-1, 1]) {
+    past.building(basis(at(dir * 34, 0.6, -2), f.heading), 24, 20, 14.5, 5, 5.5, 8, false)
+  }
+
+  // Projecting dressed-stone gable pediment housing the stained-glass rose window cleanly
+  // in front of the nave so it never overlaps painted tile-5 facade openings.
+  past.boxTile(at, 0, 0.6, 10.6, 14.4, 24.5, 2.6, 14)
+  past.quadTile(14, at(-7.2, 25.1, 11.9), at(7.2, 25.1, 11.9), at(0, 31.2, 11.9), at(0, 31.2, 11.9), 1.04)
+  b.pole(at(-7.6, 25.0, 12.05), at(0, 31.5, 12.05), 0.38, plaster)
+  b.pole(at(7.6, 25.0, 12.05), at(0, 31.5, 12.05), 0.38, plaster)
+  // Arched wooden sanctuary portal at base of the projecting stone bay.
+  b.quad(at(-3.2, 0.8, 12.02), at(3.2, 0.8, 12.02), at(3.2, 8.4, 12.02), at(-3.2, 8.4, 12.02), oak, 0.86, 0.96)
+  b.tri(at(-3.2, 8.4, 12.02), at(3.2, 8.4, 12.02), at(0, 10.8, 12.02), oak, 0.94)
+  b.pole(at(-3.4, 0.8, 12.14), at(-3.4, 8.4, 12.14), 0.32, plaster)
+  b.pole(at(3.4, 0.8, 12.14), at(3.4, 8.4, 12.14), 0.32, plaster)
+  const rose = at(0, 18.2, 12.16)
+  for (let i = 0; i < 12; i++) {
+    const a0 = i * TAU / 12, a1 = (i + 1) * TAU / 12
+    const r0 = at(Math.cos(a0) * 4.4, 18.2 + Math.sin(a0) * 4.4, 12.16)
+    const r1 = at(Math.cos(a1) * 4.4, 18.2 + Math.sin(a1) * 4.4, 12.16)
+    b.glow.tri(rose, r0, r1, 0xffd675)
+    b.pole(rose, r0, 0.14, plaster)
+    b.pole(r0, r1, 0.24, stone)
+  }
+
+  for (const dir of [-1, 1]) {
+    const tx = dir * 20
+    const towerBase = at(tx, 0.6, 5)
+    const tw = 11.4, shaftH = 31, belfryH = 9.5
+    past.boxTile(at, tx, 0.6, 5, tw, shaftH, tw, 14)
+    for (const y of [11, 21, 30.8]) block(b, at, tx, y, 5, tw + 0.9, 0.72, tw + 0.9, plaster)
+    for (const y of [13, 23]) {
+      for (const sx of [-2.2, 2.2]) block(b, at, tx + sx, y, 5 + tw * 0.5 + 0.12, 1.3, 5.4, 0.35, 0x2c2420)
+    }
+    const by = 0.6 + shaftH
+    block(b, at, tx, by + 0.5, 5, tw * 0.58, belfryH - 1.0, tw * 0.58, 0x261d19)
+    b.glow.box(at(tx, by + 2.2, 5), tw * 0.36, 3.8, tw * 0.36, 0xffc864)
+    for (const cx of [-1, 1]) for (const cz of [-1, 1]) {
+      past.boxTile(at, tx + cx * (tw * 0.5 - 1.15), by, 5 + cz * (tw * 0.5 - 1.15), 2.3, belfryH, 2.3, 14)
+    }
+    for (const face of [-1, 1]) {
+      b.pole(at(tx, by, 5 + face * (tw * 0.5 - 0.5)), at(tx, by + belfryH, 5 + face * (tw * 0.5 - 0.5)), 0.36, plaster)
+      b.pole(at(tx + face * (tw * 0.5 - 0.5), by, 5), at(tx + face * (tw * 0.5 - 0.5), by + belfryH, 5), 0.36, plaster)
+    }
+    b.cone(at(tx, by + 3.0, 5 + tw * 0.28), 1.65, 2.8, 0.72, 0xc79034, 8)
+    block(b, at, tx, by + belfryH, 5, tw + 1.4, 1.1, tw + 1.4, plaster)
+    b.cone(add(towerBase, 0, shaftH + belfryH + 1.1, 0), tw * 0.68, 12.5, 0.25, roofRed, 4)
+    b.pole(add(towerBase, 0, shaftH + belfryH + 13.0, 0), add(towerBase, 0, shaftH + belfryH + 17.5, 0), 0.16, gold)
+  }
+
+  for (const dir of [-1, 1]) {
+    for (let i = 0; i < 4; i++) cypress(b, at(dir * (26 + i * 6.5), 0.6, 26 - i * 4), 1.05 + (i % 2) * 0.25)
+  }
+
+  const leftMill = valley.addPadAt(f.x - 74, f.z + 24, 15, 16, 15.5)
+  windmill(b, rotorMat, leftMill, 1.25, 0.25, -0.58, 0.4)
+
+  const worldTreePos = valley.addPadAt(f.x + 68, f.z - 62, 22, 26, 20)
+  giantTree(b, worldTreePos, 118, true, true)
+  const leftOakPos = valley.addPadAt(f.x - 94, f.z - 52, 18, 22, 22)
+  giantTree(b, leftOakPos, 86, true, false)
+
+  // Clothe the backdrop ridges behind the Harvest Abbey with groves, cypresses and hayricks.
+  for (let i = -4; i <= 4; i++) {
+    if (Math.abs(i) < 1) continue
+    const bx = f.x + i * 54 + (i % 2 ? 12 : -10)
+    const bz = f.z - 125 - Math.abs(i) * 14
+    const by = 32 + Math.abs(i) * 4
+    orchardTree(b, [bx, by, bz], 1.35 + (Math.abs(i) % 2) * 0.28, i % 2 === 0 ? 'gold' : 'olive')
+    if (i % 2 !== 0) hayrick(b, [bx + 18, by - 2, bz + 16], 1.15)
+  }
+  for (const [ox, oz, h] of [[-165, -135, 76], [168, -128, 82], [-34, -185, 84], [46, -195, 78], [-225, -45, 78], [-255, 25, 72], [235, -35, 76]]) {
+    giantTree(b, [f.x + ox, 38, f.z + oz], h, ox > 0, false)
+  }
+
+  harvestBalloon(b, [f.x - 56, 74, f.z - 12], 1.15, roofRed, plaster)
+  harvestBalloon(b, [f.x + 86, 82, f.z + 18], 1.0, copper, gold)
+
+  rowboat(b, [f.x - 22, 0, f.z + 64], 0.42, oak)
+  rowboat(b, [f.x + 28, 0, f.z + 72], -0.58, roofRed)
+  flock(b, [f.x + 8, baseY + 62, f.z + 12], 9)
 }
 
 export function meadow(b: Landscape) {
+  const valley = new MeadowValley(b)
   const past = new Pastoral()
   const wheat = new WheatField()
-  const rotors: RotorSpec[] = []
+  const rotorMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
 
-  // --- 1. Opening Vista (d = 0 - 335 m, up to s = 382 Aqueduct) ---
-  // Hero spinning windmill placed at d = 198 on the right curve shoulder so BOTH
-  // landscape (1280x720) and portrait (390x844) frame the entire windmill + sails cleanly.
-  const openMillFoot = b.shore(1, 198, 25, 2)
-  const openMillTop = ridgeHill(b, openMillFoot, 36, 13, 'wheat', 12, 1.12, -0.25)
-  rotors.push(windmillTower(b, openMillTop, 1.22, 0.25))
-  hayBale(b, add(openMillTop, -11, 0, 8), 0.4, 2.0, true)
-  cypress(b, add(openMillTop, 13, 0, 5), 1.48)
-  cypress(b, add(openMillTop, 16, 0, -2), 1.28)
+  // ---------------------------------------------------------------------------
+  // 1. REGISTER LEVEL PADS FOR RICH FAIRYTALE VILLAGES & LANDMARKS
+  // ---------------------------------------------------------------------------
+  // Opening Vista: bustling sunlit riverside mill hamlet on BOTH banks (zero bald hills!).
+  const openMillPad = valley.addPad(1, 196, 30, 14, 18, 12.5)
+  const openLeftHamlet = valley.addPad(-1, 88, 28, 24, 18, 5.2)
+  const openLeftRiverMill = valley.addPad(-1, 182, 18, 14, 15, 4.2)
+  const openLeftRidgeVilla = valley.addPad(-1, 265, 68, 22, 20, 18.0)
+  const openRightHamlet = valley.addPad(1, 108, 42, 25, 18, 11.0)
+  const openRightHillCluster = valley.addPad(1, 165, 84, 24, 22, 22.0)
+  const openRightChapel = valley.addPad(1, 255, 66, 20, 20, 19.0)
 
-  // Grounded foreground right Tuscan villa & sunlit olive shoulder.
-  farmstead(b, past, wheat, b.shore(1, 68, 25, 6), -0.42, 1, 5.2, false)
-  oliveTree(b, b.shore(1, 130, 14, 3), 1.15)
-  oliveTree(b, b.shore(1, 144, 14, 8), 1.05)
+  const routeMills: Array<{ pad: P; scale: number; yaw: number; speed: number; phase: number }> = [
+    { pad: openMillPad, scale: 1.24, yaw: -0.34, speed: 0.56, phase: 0.22 },
+    { pad: valley.addPad(-1, 560, 42, 14, 18, 13.0), scale: 1.15, yaw: 0.48, speed: -0.52, phase: 0.8 },
+    { pad: valley.addPad(1, 1590, 46, 15, 18, 14.5), scale: 1.22, yaw: -0.42, speed: 0.62, phase: 1.3 },
+    { pad: valley.addPad(-1, 1920, 48, 15, 18, 16.0), scale: 1.28, yaw: 0.36, speed: -0.55, phase: 0.5 },
+    { pad: valley.addPad(1, 2145, 44, 14, 18, 14.0), scale: 1.18, yaw: -0.38, speed: 0.60, phase: 1.1 },
+  ]
 
-  // Monumental 92 m Golden Ancient Oak framing the right mid-horizon behind the windmill.
-  const openTreePos = b.shore(1, 266, 66, 10)
-  ridgeHill(b, openTreePos, 46, 18, 'olive', 12, 1.15, 0.2)
-  giantTree(b, add(openTreePos, 0, 16, 0), 92, true, true)
-
-  // Left opening bank: grounded Tuscan farmhouse, granary barn, cypress row & sunflower bed.
-  farmstead(b, past, wheat, b.shore(-1, 74, 25, 6), 0.48, 0, 5.2, true)
-  farmstead(b, past, wheat, b.shore(-1, 162, 25, 9), 0.34, 2, 7.2, false)
-  sunflowerBed(b, b.shore(-1, 118, 11, 2), 9, 12, 16)
-  const leftOpenTree = b.shore(-1, 268, 56, 12)
-  ridgeHill(b, leftOpenTree, 44, 20, 'olive', 12, 1.1, -0.3)
-  giantTree(b, add(leftOpenTree, 0, 18, 0), 78, true, false)
-
-  // Dense foreground swaying wheat blanketing both sides AND the valley floor under the ramp.
-  wheat.valleySpan(b, 8, 336, 18, 18)
-  for (let d = 14; d <= 330; d += 26) {
-    for (const side of [-1, 1]) {
-      wheat.patch(b, b.shore(side, d, 9, 3), 14, 14, 20, 3.0, 4.7)
-      if (d % 52 === 14) {
-        const f0 = b.shore(side, d - 11, 6, 1)
-        const f1 = b.shore(side, d + 12, 6, 1)
-        if (isClear(b, f0, 4) && isClear(b, f1, 4)) fence(b, f0, f1, 4)
-      }
-    }
+  // Dense multi-building riverside hamlets along both banks all the way down the valley.
+  const bankHamlets: Array<{ pad: P; side: number; yaw: number; style: number; pier: boolean; wheel: boolean; chapel: boolean }> = []
+  const hamletStations: Array<[number, number, number, boolean, boolean, boolean]> = [
+    // [d, side, inland, pier, waterwheel, chapel]
+    [435, 1, 26, true, true, false],
+    [495, -1, 30, true, false, false],
+    [590, 1, 32, false, false, true],
+    [665, -1, 28, true, true, false],
+    [765, 1, 30, true, false, false],
+    [890, -1, 32, false, false, false],
+    [1010, 1, 28, true, false, true],
+    [1135, -1, 24, true, true, false],
+    [1205, 1, 24, true, false, false],
+    [1285, -1, 26, true, false, true],
+    [1360, 1, 24, true, true, false],
+    [1435, -1, 26, false, false, false],
+    [1505, -1, 24, true, false, false],
+    [1640, 1, 30, true, false, true],
+    [1730, -1, 28, true, true, false],
+    [1835, 1, 30, false, false, false],
+    [2015, 1, 28, true, false, true],
+    [2110, -1, 30, true, false, false],
+    [2245, -1, 28, true, true, false],
+    [2370, 1, 28, true, false, false],
+    [2480, -1, 30, false, false, true],
+    [2595, 1, 28, true, false, false],
+  ]
+  for (let i = 0; i < hamletStations.length; i++) {
+    const [d, side, inland, pier, wheel, chapel] = hamletStations[i]
+    const pad = valley.addPad(side, d, inland, 21, 16, 4.0)
+    bankHamlets.push({ pad, side, yaw: side < 0 ? 1.15 : -1.15, style: i % 8, pier, wheel, chapel })
   }
-  flock(b, [12, 66, -128], 10)
 
-  // --- 2. Hero Overhead Crossings & Festive Harvest Garlands ---
+  // Row 2 hilltop storybook hamlets crowning the golden rolling hills every ~135 m.
+  const hillHamlets: Array<{ pad: P; yaw: number; style: number; chapel: boolean }> = []
+  for (let d = 290, idx = 0; d < b.end - 90; d += 135, idx++) {
+    const side = idx % 2 === 0 ? -1 : 1
+    const inland = 76 + (idx % 3) * 28
+    const pad = valley.addPad(side, d, inland, 22, 22, 16.0)
+    hillHamlets.push({ pad, yaw: side < 0 ? 0.78 : -0.78, style: (idx * 3) % 8, chapel: idx % 4 === 2 })
+  }
+
+  // Register Finish Abbey & World-Tree pads, then build the seamless golden valley terrain!
+  harvestAbbeyFinale(b, valley, past, rotorMat)
+  valley.buildMesh()
+  b.section()
+  past.flush(b)
+
+  // ---------------------------------------------------------------------------
+  // 2. POPULATE OPENING FAIRYTALE VALLEY & HERO CROSSINGS
+  // ---------------------------------------------------------------------------
+  // Left opening hillside: full riverside mill hamlet, stone quay, rowboats & glowing orchards.
+  hamletCluster(b, past, openLeftHamlet, 0.95, 0, true, false)
+  riverPier(b, [valley.shoreX(-1, 82) - 2.4, 0, -82], -Math.PI * 0.5, 10.5, true)
+  rowboat(b, [valley.shoreX(-1, 64) + 10.5, 0, -64], 0.58, oak)
+  rowboat(b, [valley.shoreX(-1, 118) + 11.5, 0, -118], -0.42, roofRed)
+
+  farmstead(b, past, openLeftRiverMill, 1.3, 15.5, 12, 11, 2, 8, true)
+  waterMillShed(b, past, [valley.shoreX(-1, 198) - 4.0, 0, -198], -1)
+  hamletCluster(b, past, openLeftRidgeVilla, 0.45, 4, false, true)
+
+  // Right opening hillside: bustling hilltop fairytale hamlet, chapel, stone walls & orchards!
+  hamletCluster(b, past, openRightHamlet, -1.05, 6, true, false)
+  hamletCluster(b, past, openRightHillCluster, -0.72, 1, false, false)
+  hamletCluster(b, past, openRightChapel, -0.58, 5, false, true)
+  riverPier(b, [valley.shoreX(1, 106) + 2.4, 0, -106], Math.PI * 0.5, 10.5, true)
+
+  // Dry-stone country walls and meadow hedgerows routed cleanly clear of opening hamlet pads.
+  const sxL = (d: number) => valley.shoreX(-1, d)
+  const sxR = (d: number) => valley.shoreX(1, d)
+  terrainWall(b, past, valley, -1, [sxL(122) - 44, -122], [sxL(176) - 66, -176], 7)
+  terrainWall(b, past, valley, 1, [sxR(52) + 54, -52], [sxR(145) + 84, -145], 7)
+  terrainWall(b, past, valley, 1, [sxR(195) + 72, -195], [sxR(285) + 118, -285], 7)
+  hedgerow(b, valley, -1, [sxL(60) - 68, -60], [sxL(220) - 118, -220])
+  hedgerow(b, valley, 1, [sxR(75) + 92, -75], [sxR(235) + 132, -235])
+
+  // Opening giant fairytale trees & sunlit orchards framing near and far horizon ridges.
+  for (const [side, d, inland, h, golden] of [
+    [1, 245, 76, 86, true],
+    [1, 148, 125, 78, true],
+    [1, 188, 175, 84, false],
+    [1, 295, 165, 88, true],
+    [1, 74, 96, 68, false],
+    [-1, 228, 92, 82, false],
+    [-1, 138, 84, 74, true],
+    [-1, 195, 162, 82, true],
+    [-1, 52, 72, 66, true],
+  ] as Array<[number, number, number, number, boolean]>) {
+    const x = valley.shoreX(side, d) + side * inland
+    const z = -d
+    if (!valley.inPad(x, z, 8)) giantTree(b, [x, valley.height(x, z, side), z], h, golden, d > 160)
+  }
+  // Golden-hour fairytale hot-air balloons drifting peacefully over the opening & mid vistas!
+  harvestBalloon(b, [sxR(285) + 92, 86, -285], 1.25, roofRed, plaster)
+  harvestBalloon(b, [sxL(640) - 72, 92, -640], 1.3, copper, gold)
+  harvestBalloon(b, [sxR(1290) + 68, 84, -1290], 1.2, 0xd8622a, plaster)
+  harvestBalloon(b, [sxL(1990) - 82, 96, -1990], 1.35, 0x2f7d58, gold)
+  flock(b, [12, 54, -155], 8)
+
+  for (const m of routeMills) {
+    windmill(b, rotorMat, m.pad, m.scale, m.yaw, m.speed, m.phase)
+  }
   for (const crossing of meadowCrossings) {
-    if (crossing.kind === 'aqueduct') aqueductCrossing(b, crossing.s)
-    else if (crossing.kind === 'bridge') harvestBridgeCrossing(b, crossing.s)
-    else harvestArchCrossing(b, crossing.s)
+    if (crossing.kind === 'aqueduct') stoneAqueduct(b, past, crossing.s)
+    else if (crossing.kind === 'bridge') coveredBridge(b, past, crossing.s)
+    else harvestArch(b, past, crossing.s)
   }
-  for (const s of [1385, 1530, 2690]) harvestGarland(b, s)
+  for (const s of [1365, 1535, 2475]) harvestGarland(b, s)
+  b.section()
+  past.flush(b)
 
-  // --- 3. Iconic Windmills (Mill Valley + Windmill Ridge Trio) ---
-  const ridgeMills: Array<[d: number, side: number, hillH: number, scale: number, roll: number]> = [
-    [540, -1, 15, 1.15, 0.55],
-    [1690, 1, 22, 1.28, 0.15],
-    [1865, -1, 18, 1.20, 0.72],
-    [2020, 1, 21, 1.24, 0.42],
-  ]
-  for (const [d, side, hillH, scale, roll] of ridgeMills) {
-    const r = 13.5 * scale + 18
-    const foot = b.shore(side, d, r, 8)
-    const top = ridgeHill(b, foot, 38, hillH, 'wheat', 12, 1.15, side * 0.25)
-    rotors.push(windmillTower(b, top, scale, roll))
-    cypress(b, add(top, -side * 12, 0, 7), 1.35)
-    hayBale(b, add(top, side * 11, 0, 9), 0.3, 2.0, true)
-    wheat.patch(b, b.shore(side, d, 10, 4), 14, 14, 18, 3.0, 4.6)
+  // Place all riverside fairytale hamlets, piers, watermill sheds and moored rowboats.
+  for (let i = 0; i < bankHamlets.length; i++) {
+    const h = bankHamlets[i]
+    hamletCluster(b, past, h.pad, h.yaw, h.style, true, h.chapel)
+    const d = -h.pad[2]
+    const sx = valley.shoreX(h.side, d)
+    if (h.pier) {
+      riverPier(b, [sx + h.side * 2.4, 0, -d], h.side < 0 ? -Math.PI * 0.5 : Math.PI * 0.5, 10.5, i % 2 === 0)
+      if (i % 2 === 0) rowboat(b, [sx - h.side * 10.5, 0, -d + 9], h.side * 0.45, i % 4 === 0 ? roofRed : oak)
+    }
+    if (h.wheel) {
+      waterMillShed(b, past, [valley.shoreX(h.side, d + 28) + h.side * 4.0, 0, -(d + 28)], h.side)
+    }
+    if (i % 7 === 6) { b.section(); past.flush(b) }
+  }
+
+  // Place Row 2 hilltop storybook hamlets crowning the golden hills.
+  for (let i = 0; i < hillHamlets.length; i++) {
+    const hh = hillHamlets[i]
+    hamletCluster(b, past, hh.pad, hh.yaw, hh.style, false, hh.chapel)
+    if (i % 8 === 7) { b.section(); past.flush(b) }
   }
   b.section()
-  wheat.flush(b)
+  past.flush(b)
 
-  // --- 4. Giant Tree Grove District (d = 640 - 1,100 m) ---
-  const groveSpecs: Array<[d: number, side: number, h: number, extra: number, goldCrown: boolean]> = [
-    [655, 1, 76, 8, false],
-    [712, -1, 92, 14, true],
-    [770, 1, 106, 16, false],
-    [830, -1, 86, 10, false],
-    [888, 1, 112, 18, true],
-    [946, -1, 104, 16, true],
-    [1002, 1, 94, 12, false],
-    [1054, -1, 82, 10, false],
-    [1098, 1, 74, 10, true],
-  ]
-  for (const [d, side, h, extra, goldCrown] of groveSpecs) {
-    const canopySpan = h * (goldCrown ? 0.68 : 0.62)
-    const foot = b.shore(side, d, canopySpan, extra)
-    const moundTop = ridgeHill(b, foot, 34, b.rand(8, 15), 'olive', 12, 1.18, b.rand(-0.4, 0.4))
-    giantTree(b, add(moundTop, 0, -2, 0), h, true, goldCrown)
-    wheat.patch(b, b.shore(side, d, 9, 2), 15, 16, 22, 2.9, 4.5)
-  }
-  flock(b, add(b.shore(1, 865, 18), 0, 82, 0), 9)
-  b.section()
-  wheat.flush(b)
-
-  // --- 5. District-by-District Roadside Countryside (d = 365 - 2,470 m) ---
-  // Aligned cleanly with actual course Z distances:
-  // 1: Mill Valley & Sunflower Terraces (365 - 640)
-  // 2: Giant Tree Grove Glades (640 - 1120)
-  // 3: Sunken Valley Channel (1137 - 1362) + Connected Harvest Village (1362 - 1640)
-  // 4: Windmill Ridge, Vineyards & Olive Groves (1640 - 2130)
-  // 5: Harvest Arch & Sanctuary Boulevard (2130 - 2470)
-
-  // Waterwheel millhouse nestled right beside the sunken valley channel (s ~ 1400 -> d ~ 1190).
-  const millPos = b.shore(-1, 1190, 15, 4)
-  past.plaza(basis(millPos, 0.45), 24, 18, 0.8, 4)
-  waterwheelMill(b, past, add(millPos, 0, 0.8, 0), 0.55)
-
-  // Continuous cobblestone village lanes & central Piazza with Stone Well (d = 1365 - 1620).
-  for (let d = 1375; d <= 1615; d += 30) {
-    const cx = routeXAt(b, d)
-    past.plaza(basis([cx, 0, -d], 0), 42, 32, 0.55, 2.5)
-  }
-  // Central Village Piazza, Stone Well, Market Stalls & Hay Cart near d = 1480 (s ~ 1720).
-  const piazzaPos = b.shore(1, 1480, 17, 4)
-  past.plaza(basis(piazzaPos, 0.12), 34, 30, 0.9, 4)
-  villageWell(b, add(piazzaPos, 0, 0.9, 0))
-  marketStall(b, add(piazzaPos, -8.5, 0.9, 7.5), 0.42, terracotta)
-  marketStall(b, add(piazzaPos, 9.0, 0.9, -6.5), -0.35, 0x2b6e39)
-  hayCart(b, add(piazzaPos, -9.5, 0.9, -7.5), 0.7)
-  oliveTree(b, add(piazzaPos, 11.5, 0.9, 8.5), 1.1)
-
-  // Hilltop Stone Village Chapel overlooking the Harvest Village around d = 1560 (s ~ 1820).
-  const chapelSpot = b.shore(-1, 1560, 26, 8)
-  const chapelHill = ridgeHill(b, chapelSpot, 34, 11, 'olive', 12, 1.12, 0.2)
-  past.terrace(basis(add(chapelHill, 0, -1, 0), 0.35), 26, 28, 3.0, 15, 15, 15)
-  villageChapel(b, past, add(chapelHill, 0, 2.0, 0), 0.35)
-
-  // Tall Stone Watch-Silo / Dovecote Tower as a mid-course landmark on Windmill Ridge (d = 1790).
-  const siloSpot = b.shore(-1, 1790, 22, 10)
-  const siloHill = ridgeHill(b, siloSpot, 30, 14, 'olive', 12, 1.0, 0)
-  watchSilo(b, add(siloHill, 0, -0.5, 0))
-  oliveTree(b, add(siloHill, 10, 0, 6), 1.15)
-  oliveTree(b, add(siloHill, -11, 0, 4), 1.05)
-
-  // Continuous valley floor swaying wheat carpet along the rest of the course.
-  wheat.valleySpan(b, 355, 1220, 20, 15)
-  wheat.valleySpan(b, 1240, b.end + 40, 20, 15)
-
-  let prevVillageLeft: P | null = null
-  let prevVillageRight: P | null = null
-
-  for (let i = 0, d = 376; d < b.end + 30; d += 38, i++) {
-    const nearCrossing = meadowCrossings.some(c => Math.abs(-b.course.frame(c.s).z - d) < 36)
-    const district = d < 640 ? 1 : d < 1120 ? 2 : d < 1640 ? 3 : d < 2125 ? 4 : 5
-
+  // ---------------------------------------------------------------------------
+  // 3. LUSH FAIRYTALE GROVES, ORCHARDS, CYPRESS AVENUES & STONE WALLS
+  // ---------------------------------------------------------------------------
+  for (let i = 0, d = 15; d < b.end + 95; d += 58, i++) {
+    const inGrove = d >= 660 && d <= 1160
     for (const side of [-1, 1]) {
-      // Dense roadside swaying golden wheat drifts along every district.
-      const bank = b.shore(side, d, 9, 3)
-      wheat.patch(b, bank, 14, 18, district === 2 ? 16 : 22, 3.0, 4.7)
+      // Giant ancient fairytale trees scattered generously across near-grove & mid-horizon ridges.
+      const placeNearTree = (inGrove || i % 3 === 0) && (i + (side > 0 ? 1 : 0)) % 2 === 0
+      const inland = placeNearTree ? b.rand(36, 62) : b.rand(84, 178)
+      const x = valley.shoreX(side, d) + side * inland
+      const z = -d
+      if (!valley.inPad(x, z, 12)) {
+        const y = valley.height(x, z, side)
+        const h = inGrove ? b.rand(66, 98) : b.rand(54, 88)
+        giantTree(b, [x, y, z], h, (i + side) % 3 !== 0, inGrove && placeNearTree)
+      }
 
-      if (nearCrossing) continue
+      // Lush sunlit orchard clusters (golden, amber & olive trees) clothing lower, mid AND upper ridges!
+      for (let k = 0; k < 4; k++) {
+        const oi = k < 3 ? b.rand(14, 78) : b.rand(92, 168)
+        const ox = valley.shoreX(side, d + k * 14) + side * oi
+        const oz = -(d + k * 14)
+        if (valley.inPad(ox, oz, 5.5)) continue
+        const oy = valley.height(ox, oz, side)
+        if (oy < 2.2) continue
+        const kind = (i + k) % 3 === 0 ? 'gold' : (i + k) % 3 === 1 ? 'olive' : 'amber'
+        orchardTree(b, [ox, oy, oz], b.rand(0.9, 1.55), kind)
+      }
 
-      if (district === 1) {
-        // Mill Valley & Sunflower Terraces: grounded farmsteads, vineyard plots & sunflower beds.
-        const spot = b.shore(side, d, 25, 8)
-        if ((i + (side > 0 ? 1 : 0)) % 2 === 0) {
-          farmstead(b, past, wheat, spot, -side * 0.42 + b.rand(-0.18, 0.18), (i + 1) % 8, b.rand(4.5, 9.5), i % 3 === 0)
-        } else {
-          const tH = b.rand(5.5, 10.5)
-          ridgeHill(b, spot, 26, tH * 0.72, 'olive', 10, 1.0, -side * 0.2)
-          past.terrace(basis(spot, -side * 0.25), 32, 26, tH, i % 2 ? 13 : 12, 15, tH + 8)
-          hayBale(b, add(spot, 0, tH, 4), b.rand(0, 2), 2.0, true)
-          cypress(b, add(spot, side * 14, 0, -8), b.rand(1.1, 1.5))
-          sunflowerBed(b, b.shore(side, d, 11, 3), 9, 12, 14)
-        }
-      } else if (district === 2) {
-        // Giant Tree Grove glades: hay bales, olive trees, stone lantern shrines.
-        if (i % 2 === 0) {
-          const spot = b.shore(side, d, 16, 6)
-          hayBale(b, spot, b.rand(0, 3), 2.0, false)
-          if (i % 4 === 0) oliveTree(b, add(spot, side * 8, 0, -5), 1.1)
-          else cypress(b, add(spot, side * 8, 0, -6), b.rand(1.0, 1.4))
-          if (side === 1 && i % 4 === 0) {
-            b.box(add(spot, -4, -1, 3), 2.2, 4.8, 2.2, limestone)
-            b.glow.cone(add(spot, -4, 3.8, 3), 0.65, 1.4, 0.65, 0xffd56e, 6)
-            b.cone(add(spot, -4, 5.2, 3), 1.9, 1.4, 0, terracotta, 4)
-          }
-        }
-      } else if (district === 3) {
-        // Sunken Valley Channel (1137-1362) & Connected Harvest Village (1362-1640).
-        const inChannel = d < 1365
-        if (side === -1 && Math.abs(d - 1190) < 30) continue
-        if (side === 1 && Math.abs(d - 1480) < 30) continue
-        if (side === -1 && Math.abs(d - 1560) < 32) continue
-
-        if (inChannel) {
-          // Warmly enclose both channel flanks with terraced dry-stone walls, olive/wheat
-          // embankments, cypress hedgerows and perched village cottages.
-          const edge = b.shore(side, d, 14, 2)
-          const wallH = b.rand(7.5, 13.5)
-          const yaw = side * Math.PI * 0.5 + b.rand(-0.16, 0.16)
-          ridgeHill(b, add(edge, side * 14, 0, 0), 28, wallH + 6, i % 2 === 0 ? 'olive' : 'wheat', 10, 1.25, 0)
-          past.terrace(basis(edge, yaw), 32, 20, wallH, i % 2 === 0 ? 14 : 12, 15, wallH + 8)
-          if (i % 2 === 0) {
-            const style = [2, 3, 4, 6][(i + (side > 0 ? 1 : 0)) % 4]
-            past.building(basis(add(edge, side * 2, wallH, 0), yaw), b.rand(13, 17), b.rand(10, 13), b.rand(8.5, 12.5), style, b.rand(4.2, 5.8), b.pick(roofTiles))
-          } else {
-            oliveTree(b, add(edge, 0, wallH, -5), 1.1)
-            cypress(b, add(edge, side * 3, wallH, 6), 1.35)
-            hayBale(b, add(edge, -side * 2, wallH, 4), 0.4, 1.8, false)
-          }
-          cypress(b, add(edge, -side * 3, wallH, -11), 1.2)
-        } else {
-          // Connected Harvest Village: stone plazas, linking dry-stone garden walls,
-          // varied cottages, market stalls, hay carts & olive orchard rows.
-          const spot = b.shore(side, d, 19, 5)
-          const vYaw = side * Math.PI * 0.5 + b.rand(-0.24, 0.24)
-          const yardH = b.rand(1.2, 3.2)
-          past.terrace(basis(spot, vYaw), 28, 22, yardH, 15, 15, 8)
-          const cottageAt = basis(add(spot, 0, yardH, 0), vYaw)
-          const style = [0, 2, 3, 4, 6, 7][(i + (side > 0 ? 2 : 0)) % 6]
-          past.building(cottageAt, b.rand(13.5, 19.5), b.rand(10.5, 14.5), b.rand(8.5, 15.0), style, b.rand(4.2, 6.8), b.pick(roofTiles))
-
-          // Connect consecutive village yards with low dry-stone garden walls.
-          const prev = side < 0 ? prevVillageLeft : prevVillageRight
-          const anchor = add(spot, -side * 10, 0, 0)
-          if (prev && Math.hypot(anchor[0] - prev[0], anchor[2] - prev[2]) < 56 && isClear(b, mix(prev, anchor, 0.5), 4)) {
-            stoneWall(b, prev, anchor, 2.3)
-          }
-          if (side < 0) prevVillageLeft = anchor
-          else prevVillageRight = anchor
-
-          const yard = add(spot, -side * 10.5, yardH, 5)
-          if (isClear(b, yard, 5)) {
-            if (i % 3 === 0) marketStall(b, yard, vYaw, b.pick([terracotta, ochre, 0x2b6e39]))
-            else if (i % 3 === 1) hayCart(b, yard, vYaw + 0.5)
-            else {
-              b.pole(yard, add(yard, 0, 6.2, 0), 0.15, darkOak)
-              b.pole(add(yard, 0, 5.9, 0), add(yard, -side * 1.4, 5.9, 0), 0.11, iron)
-              hangingLantern(b, add(yard, -side * 1.3, 5.9, 0), 0.65, 0.82)
-            }
-          }
-          if (i % 2 === 1) oliveTree(b, add(spot, side * 12, 0, -8), 1.12)
-          else cypress(b, add(spot, side * 12, 0, 8), 1.32)
-        }
-      } else if (district === 4) {
-        // Windmill Ridge & Vineyard Terraces: vineyards, olive groves, hay stacks & hilltop barns.
-        const nearMill = ridgeMills.some(([md, ms]) => ms === side && Math.abs(md - d) < 55)
-        if (side === -1 && Math.abs(d - 1790) < 34) continue
-        if (!nearMill) {
-          const spot = b.shore(side, d, 26, 10)
-          const mode = (i + (side > 0 ? 1 : 0)) % 3
-          if (mode === 0) {
-            vineyardPlot(b, past, spot, -side * 0.25, b.rand(5, 9))
-          } else if (mode === 1) {
-            farmstead(b, past, wheat, spot, -side * 0.35, (i + 3) % 8, b.rand(6, 12), i % 4 === 0)
-            const f0 = b.shore(side, d - 14, 7, 1), f1 = b.shore(side, d + 14, 7, 1)
-            if (isClear(b, f0, 4) && isClear(b, f1, 4)) fence(b, f0, f1, 5)
-          } else {
-            // Olive grove ridge with stacked golden hay bales.
-            const top = ridgeHill(b, spot, 32, b.rand(10, 18), 'olive', 12, 1.2, side * 0.2)
-            for (let c = -1; c <= 1; c++) {
-              oliveTree(b, add(top, c * 7.5, -0.5, c * 3.5), b.rand(1.0, 1.3))
-            }
-            hayBale(b, add(top, -side * 8, -0.5, 9), 0.5, 2.0, true)
-          }
-        }
-      } else {
-        // Sunlit Sanctuary Boulevard (2,125 - 2,470 m): formal cypress & lantern promenade.
-        const spot = b.shore(side, d, 11, 4)
-        cypress(b, spot, 1.52)
-        cypress(b, add(spot, side * 5.5, 0, -14), 1.35)
-        const pillar = add(spot, -side * 2.8, 0, 7)
-        if (isClear(b, pillar, 3)) {
-          b.box(add(pillar, 0, -1, 0), 1.8, 5.4, 1.8, limestone)
-          b.box(add(pillar, 0, 4.4, 0), 2.2, 0.4, 2.2, cream)
-          b.glow.cone(add(pillar, 0, 4.8, 0), 0.58, 1.35, 0.58, 0xffd872, 6)
-          b.cone(add(pillar, 0, 6.15, 0), 1.3, 0.9, 0.1, iron, 6)
-        }
-        if (i % 2 === 0) {
-          const back = b.shore(side, d, 24, 20)
-          const tH = b.rand(6, 11)
-          ridgeHill(b, back, 26, tH * 0.72, i % 4 === 0 ? 'olive' : 'wheat', 10, 1.0, 0)
-          past.terrace(basis(back, 0), 32, 26, tH, i % 4 === 0 ? 13 : 12, 15, tH + 8)
+      // Golden harvest hayricks & distant ridge hedgerows so upper slopes feel richly tended.
+      if (i % 2 === 0) {
+        const hx = valley.shoreX(side, d + 12) + side * b.rand(82, 148)
+        const hz = -(d + 12)
+        if (!valley.inPad(hx, hz, 7)) {
+          const hy = valley.height(hx, hz, side)
+          if (hy > 6) hayrick(b, [hx, hy, hz], b.rand(0.95, 1.35))
         }
       }
-    }
+      if (i % 3 === 0) {
+        const xA = valley.shoreX(side, d) + side * b.rand(78, 118)
+        const xB = valley.shoreX(side, d + 52) + side * b.rand(105, 155)
+        hedgerow(b, valley, side, [xA, -d], [xB, -(d + 52)])
+      }
 
-    if (i % 10 === 9) flock(b, add(b.shore(i % 2 ? 1 : -1, d, 24), 0, 68, 0), 8)
-    if (i === 18 || i === 36) {
-      b.section()
-      past.flush(b)
-      wheat.flush(b)
+      // Iconic Tuscan cypress lines marching up the golden ridges.
+      if ((i + (side > 0 ? 1 : 0)) % 2 === 0) {
+        const baseIn = b.rand(18, 56)
+        for (let c = 0; c < 3; c++) {
+          const cx = valley.shoreX(side, d + c * 9) + side * (baseIn + c * 8)
+          const cz = -(d + c * 9)
+          if (valley.inPad(cx, cz, 4.5)) continue
+          const cy = valley.height(cx, cz, side)
+          if (cy > 2.0) cypress(b, [cx, cy, cz], b.rand(0.85, 1.32))
+        }
+      }
+
+      // Winding hillside dry-stone walls connecting fields (skipping hamlet pads).
+      if (i % 4 === 1) {
+        const xA = valley.shoreX(side, d) + side * 34
+        const xB = valley.shoreX(side, d + 48) + side * 82
+        terrainWall(b, past, valley, side, [xA, -d], [xB, -(d + 48)], 6)
+      }
+
+      if (i % 2 === 0) {
+        foam(b, [valley.shoreX(side, d) - side * 2.5, 0, -d], 8.5, 2, 0xd8fff9)
+      }
     }
+    if (i % 12 === 11) { b.section(); past.flush(b) }
   }
   b.section()
   past.flush(b)
-  wheat.flush(b)
 
-  // --- 6. Five-Row Layered Countryside Horizon (overlapping sweeping ridges, zero floating slabs!) ---
-  const rowSpecs = [
-    // [extraOffset, radiusLo, radiusHi, heightLo, heightHi, stepD, sides]
-    [48, 42, 60, 18, 36, 86, 12],     // Row 2: overlapping mid-near ridges & grounded Tuscan hamlets
-    [122, 62, 88, 34, 62, 118, 10],   // Row 3: broad olive & wheat ridges + sentinel ancient oaks
-    [220, 86, 120, 58, 100, 158, 10], // Row 4: sweeping valley foothills
-    [345, 116, 158, 86, 140, 205, 8], // Row 5: distant golden-hour mountain horizon
-  ]
-  const hillKinds: HillKind[] = ['wheat', 'olive', 'wheat', 'vineyard']
-  for (let rIdx = 0; rIdx < rowSpecs.length; rIdx++) {
-    const [extra, rLo, rHi, hLo, hHi, stepD, segs] = rowSpecs[rIdx]
-    for (let d = -120, k = 0; d < b.end + 360; d += stepD, k++) {
+  // ---------------------------------------------------------------------------
+  // 4. DENSE FAIRYTALE SEA OF GPU-SWAYING GOLDEN WHEAT, SUNFLOWERS & REEDS
+  // ---------------------------------------------------------------------------
+  const wheatChunks = 6
+  const totalD = b.end + 110
+  for (let chunk = 0; chunk < wheatChunks; chunk++) {
+    const d0 = -35 + (chunk / wheatChunks) * (totalD + 35)
+    const d1 = -35 + ((chunk + 1) / wheatChunks) * (totalD + 35)
+    for (let d = d0; d < d1; d += 5.8) {
       for (const side of [-1, 1]) {
-        const radius = b.rand(rLo, rHi)
-        const hillH = b.rand(hLo, hHi)
-        const offset = extra + b.rand(-12, 22)
-        const base = b.shore(side, d + b.rand(-16, 16), radius, offset)
-        // Keep the forward finish abbey sightline clear for rows behind the finish.
-        if (d > b.end + 40 && Math.abs(base[0] - b.course.frame(b.course.length).x) < 120) continue
-
-        const kind = hillKinds[(k + rIdx + (side > 0 ? 1 : 0)) % hillKinds.length]
-        const aspect = b.rand(1.15, 1.48)
-        const hYaw = b.rand(-0.42, 0.42)
-        const crest = ridgeHill(b, base, radius, hillH, kind, segs, aspect, hYaw)
-
-        if (rIdx === 0) {
-          // Row 2: Grounded hilltop Tuscan hamlets & embedded stone terraces (skirt plunges to y < -4!).
-          if (k % 2 === 0) {
-            const yaw = b.rand(-0.45, 0.45)
-            const vAt = basis(add(crest, 0, -0.5, 0), yaw)
-            past.building(vAt, b.rand(17, 23), b.rand(12, 16), b.rand(10, 15), (k + (side > 0 ? 1 : 4)) % 8, b.rand(5, 7.2), b.pick(roofTiles))
-            past.building(basis(add(crest, side * 14, -1.2, 6), yaw + 0.25), 12.5, 9.5, 8.5, (k + 2) % 8, 4.2, b.pick(roofTiles))
-            cypress(b, add(crest, -11, -0.5, 5), 1.48)
-            cypress(b, add(crest, 11, -0.5, -5), 1.36)
-          } else {
-            // Sized strictly inside the broad summit plateau & deeply skirted so zero corners ever float.
-            const tW = Math.min(30, radius * 0.56)
-            const tD = Math.min(26, radius * 0.52)
-            past.terrace(basis(add(crest, 0, -1.5, 0), hYaw), tW, tD, 4.8, k % 3 === 0 ? 13 : 12, 15, hillH + 6)
-            oliveTree(b, add(crest, -tW * 0.25, 3.3, 0), 1.15)
-            cypress(b, add(crest, tW * 0.28, 3.3, -2), 1.35)
+        const sx = valley.shoreX(side, d)
+        // Lush riverside emerald reeds along the reflective river edge.
+        if (Math.floor(d) % 10 < 6) {
+          const rx = sx + side * b.rand(0.6, 3.6)
+          const rz = -d + b.rand(-2.2, 2.2)
+          const ry = valley.height(rx, rz, side)
+          if (ry > -0.2 && ry < 2.2 && !valley.inPad(rx, rz, 2.5)) {
+            wheat.sheaf(b, [rx, Math.max(0.05, ry), rz], b.rand(0.85, 1.15), 'reed')
           }
-        } else if (rIdx === 1 && (k + (side > 0 ? 1 : 0)) % 2 === 0) {
-          // Row 3: Sentinel Ancient Oaks framing the horizon from every jump.
-          giantTree(b, add(crest, 0, -3, 0), b.rand(54, 82), false, k % 4 === 0)
-        } else if (rIdx === 2 && k % 3 === 0) {
-          // Row 4: Occasional colossal distant skyline trees crowning the high ridges.
-          giantTree(b, add(crest, 0, -4, 0), b.rand(64, 92), false, k % 6 === 0)
+        }
+        // Ten overlapping bands of swaying golden wheat & sunflowers carpeting both near and upper hills!
+        const sunflowerZone = Math.sin(d * 0.011 + side * 1.6) > 0.62
+        for (const band of [7, 13, 20, 29, 40, 54, 72, 94, 118, 146]) {
+          if (band >= 54 && band < 100 && b.rand() > 0.58) continue
+          if (band >= 100 && b.rand() > 0.42) continue
+          const wx = sx + side * (band + b.rand(-3.4, 3.4))
+          const wz = -d + b.rand(-2.8, 2.8)
+          if (valley.inPad(wx, wz, 2.8)) continue
+          const wy = valley.height(wx, wz, side)
+          if (wy < 1.5) continue
+          const kind = sunflowerZone && band >= 13 && band <= 40 && b.rand() < 0.35 ? 'sunflower' : 'wheat'
+          wheat.sheaf(b, [wx, wy, wz], b.rand(0.85, 1.24), kind)
         }
       }
     }
-    if (rIdx === 1) b.section()
+    wheat.flush(b)
   }
-  b.section()
-
-  // --- 7. Finish Finale: Sunlit Harvest Abbey Citadel & Clear World-Tree Skyline ---
-  finishCitadel(b, past, wheat, rotors)
-  b.section()
-  past.flush(b)
-  wheat.flush(b)
-
-  // --- 8. Animated Windmill Sail Rotors (flushed individually with empty glow) ---
-  for (const spec of rotors) windmillRotor(b, spec)
 }

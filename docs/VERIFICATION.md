@@ -1,13 +1,14 @@
-# Surf or Fall · 0.8.0 checks
+# Surf or Fall · 0.8.1 checks
 
 ## Course tests
 
-Run `npm test` with Node.js 24. All 34 tests passed. Across the 23 routes there are 49,540 metres of track, 248 transfers and 432 boost pads.
+Run `npm test` with Node.js 24. All 35 tests passed (including the `0.8.0` -> `0.8.1` `paper-world` record key migration test in `tests/profile.test.ts`). Across the 23 routes there are 49,540 metres of track, 248 transfers and 432 boost pads.
 
 - The six Easy routes use single jumps. Thirteen transfers on Medium and 43 on Hard require a timed second jump. A single tap still fails on these at 63 m/s, including a late launch within the grace period.
 - All 621 combinations of course, steering, dive or lift and three takeoff times passed. On long transfers the reference rider jumps again 26 m beyond the lip. Pressing twice immediately fails.
 - On 99 longer boosts, speed gain depends on the distance ridden on the paint. Crossing the same pad twice on one pass cannot double the reward.
 - Missing the last gap restores the starting physics state. Only the fall counter survives.
+- Legacy `wide.paper-world` records from `0.8.0` remain preserved in storage while `0.8.1` runs read and write `wide2.paper-world`, preventing old ghosts from drawing off the revised elevations.
 - The View pilot collected all 432 pads and cleared all 56 double jumps. It uses ordinary inputs and never writes a record.
 - Scenery tests check reproducibility and clip triangles against each bank's clearance corridor, plus 56 rotor phases for spinning windmills and origami pinwheels. Each Venetian channel also has a test for opposite slopes on its two walls.
 - Random covers four full rotations, checking previews, backtracking and cycle boundaries.
@@ -18,16 +19,16 @@ Run `npm test` with Node.js 24. All 34 tests passed. Across the 23 routes there 
 | Mountains | 37.086 s | 27.797 s | 9/9 |
 | Downtown | 36.447 s | 25.746 s | 10/10 |
 | Sky Castle | 116.832 s | 80.854 s | 38/38 |
-| Golden Fields | 78.179 s | 55.714 s | 22/22 |
+| Golden Fields | 78.242 s | 55.714 s | 22/22 |
 | Mushrooms | 118.344 s | 84.847 s | 40/40 |
 | Venice | 73.832 s | 53.862 s | 25/25 |
-| Paper World | 75.957 s | 55.090 s | 23/23 |
+| Paper World | 76.171 s | 55.332 s | 23/23 |
 
 The jump-only reference launches 0.25 seconds before the edge. These are simulation times. Real player results will vary.
 
 ## Art and packaging
 
-All 23 covers were rendered in Chrome from the game scenes. See the [art review](ART-REVIEW.md) for Golden Fields, Paper World and all 21 earlier routes. Golden Fields uses 203,835 triangles in 32 batches (6 GPU-animated wheat sections, 6 spinning windmill rotors). Paper World uses 47,110 triangles in 23 batches (GPU-flapping origami crane flocks, 7 spinning washi pinwheels). Consecutive animation frames at 0.0 s and 0.5 s verified swaying wheat, drifting dandelion plumes, flapping origami wings, rotating pinwheels and tumbling paper slips.
+The Golden Fields and Paper World covers were re-rendered in Chrome from the `0.8.1` scenes. See the [art review](ART-REVIEW.md) for the `0.8.1` overhaul, Independent Review Council findings and all 21 earlier routes. Golden Fields uses 285,041 triangles in 50 batches (continuous valley heightfield, 6 GPU-animated wheat sections, 6 spinning windmill rotors, full planar river reflections). Paper World uses 46,923 triangles in 23 batches (GPU-flapping origami crane flocks, 7 spinning washi pinwheels, matte folded-paper sea without planar reflection pass). Consecutive animation frames at `0.0 s` and `1.0 s` verified swaying wheat, rotating windmill sails, flapping origami crane wings and spinning pinwheels.
 
 Run `npm run artwork` to capture a 1200 x 630 JPEG and the icon set. Site tests read the image headers and check the social card, manifest, structured data, sitemap and policy contact. Check both direct policy URLs and the in-game dialogs. The portable copy contains the two WAVs, 23 map covers, policy text, license and track credits without requiring a network connection.
 

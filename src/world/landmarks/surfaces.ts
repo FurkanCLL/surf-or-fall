@@ -48,13 +48,20 @@ export function finishSurfaces(material: MeshLambertMaterial, course:Course, gra
     `,
     venice:'',cloud:'',grove:'',
     meadow:`
-      float goldField=smoothstep(.08,.32,color.r-color.b)*smoothstep(.05,.25,color.g-color.b);
-      float comb=sin(pos.x*.42+pos.z*.18+coarse*5.5)*.5+.5;
-      color*=1.+goldField*(.15*comb-.07+.18*(fine-.5));
-      float stoneFace=(1.-goldField)*smoothstep(.35,.75,color.r)*smoothstep(.35,.75,color.b);
-      float masonry=abs(fract(pos.y*.36+coarse*.12)-.5);
-      color*=1.-stoneFace*(1.-smoothstep(.02,.08,masonry))*.16;
-      color*=1.+.18*(coarse-.5);
+      // Wind-combed golden wheat grain, sunlit field furrows and mossy riverbanks.
+      float goldField=smoothstep(.08,.30,color.r-color.b)*smoothstep(.04,.24,color.g-color.b);
+      float grassField=smoothstep(.03,.18,color.g-color.r);
+      float comb=sin(pos.x*.55+pos.z*.22+coarse*7.2)*.5+.5;
+      float ripple=sin(pos.x*1.4-pos.z*.65+fine*4.5)*.5+.5;
+      color*=1.+goldField*(.16*comb+.08*ripple-.10+.20*(fine-.5));
+      color+=goldField*vec3(.07,.05,.01)*smoothstep(.55,.88,coarse);
+      color*=1.+grassField*(.22*(fine-.5)+.14*(coarse-.5));
+      float stoneFace=(1.-goldField)*(1.-grassField)*smoothstep(.35,.8,color.r)*smoothstep(.3,.78,color.b);
+      float masonry=abs(fract(pos.y*.38+coarse*.10)-.5);
+      color*=1.-stoneFace*(1.-smoothstep(.02,.07,masonry))*.16;
+      float wetBank=exp(-max(0.,pos.y)*.58);
+      color=mix(color,color*vec3(.68,.78,.62),wetBank*.48);
+      color*=1.+.16*(coarse-.5);
     `,
     paper:`
       // Fine cotton-rag pulp texture and crisp deckled fold highlights.

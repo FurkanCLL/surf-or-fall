@@ -61,8 +61,8 @@ export class Profile {
     const selected = read(storage,'selected')
     this.course = courses.find(c => c.id === selected) ?? courses[0]
     for (const course of courses) {
-      // Avoid drawing an old ghost straight through a newly widened gap.
-      // Preserve the earlier records in storage and keep all easy times.
+      // Avoid drawing an old ghost through newly widened gaps or a revised route.
+      // Preserve the earlier records in storage and keep all untouched times.
       const best = read(storage,recordKey(course))
       if (!best || !bounded(best.time,1,3600,0)) continue
       if (!Array.isArray(best.splits) || best.splits.length !== course.checkpoints.length ||
@@ -101,6 +101,7 @@ export class Profile {
 }
 
 function recordKey(course: Course) {
+  if (course.id === 'paper-world') return 'wide2.'+course.id
   return (course.gaps.some(gap=>gap.double) ? 'wide.' : 'play.')+course.id
 }
 

@@ -22,14 +22,14 @@ const palettes: Record<Theme, Palette> = {
     dark:false, elevation:.25, azimuth:-.13,
   },
   meadow: {
-    zenith: 0x2270c2, horizon: 0xffdfa0, haze: 0xf7e1bc, light: 0xfff1cc,
-    deep: 0xa86b1a, shoal: 0xf2c952, accent: 0x1e8458, pad: 0xff5226,
-    dark: false, elevation: .24, azimuth: -.22,
+    zenith: 0x2679c7, horizon: 0xffe2a4, haze: 0xfbe5be, light: 0xfff0c8,
+    deep: 0x0b5c78, shoal: 0x3ec4ba, accent: 0x1a7f56, pad: 0xff5226,
+    dark: false, elevation: .23, azimuth: -.20,
   },
   paper: {
     zenith: 0x3580c2, horizon: 0xfaebd0, haze: 0xf0e4d0, light: 0xfff3d6,
-    deep: 0x2a6191, shoal: 0xc2e2ec, accent: 0xde422f, pad: 0x00b4aa,
-    dark: false, elevation: .34, azimuth: .35,
+    deep: 0x245a8c, shoal: 0xbce0eb, accent: 0xde422f, pad: 0x00b4aa,
+    dark: false, elevation: .33, azimuth: .34,
   },
   cloud: {
     zenith: 0x317bdb, horizon: 0xffdfb0, haze: 0xdeedff, light: 0xffebc5,

@@ -107,6 +107,21 @@ test('a ghost recorded over the old short gaps is preserved outside the new comp
   assert.equal(storage.getItem(key),legacy)
 })
 
+test('a legacy 0.8.0 Paper World ghost is preserved outside the revised 0.8.1 route', () => {
+  const storage = new MemoryStorage()
+  const c = courses.find(course => course.id === 'paper-world')!
+  const { rider, splits, trail } = run(c)
+  const legacyKey = 'surf-or-fall.v1.wide.paper-world'
+  const legacy = JSON.stringify({ time: rider.elapsed, splits, trail })
+  storage.setItem(legacyKey, legacy)
+  const profile = new Profile(storage, courses, false)
+  assert.equal(profile.records.has(c.id), false)
+  profile.select(c)
+  assert.ok(profile.complete(rider, splits, trail))
+  assert.equal(storage.getItem(legacyKey), legacy)
+  assert.ok(storage.getItem('surf-or-fall.v1.wide2.paper-world'))
+})
+
 test('touch devices get a wider default without losing customised FOV', () => {
   const storage = new MemoryStorage()
   assert.equal(new Profile(storage,courses,false).settings.fov,78)

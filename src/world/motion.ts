@@ -47,16 +47,21 @@ export function makeMotion(course: Course) {
         float z=-v.z;
         float dist=length(delta);
         trail=wind;
-        float size=(.036+.035*position.x+.042*petals+.065*seeds+.055*scraps)*resolution;
-        gl_PointSize=clamp(size*(1.+wind*2.)/max(z,.5),1.,44.);
+        float size=(.036+.035*position.x+.042*petals+.032*seeds+.028*scraps)*resolution;
+        gl_PointSize=clamp(size*(1.+wind*2.)/max(z,.5),1.,42.);
         opacity=(1.-smoothstep(20.,36.,dist))*smoothstep(.85,3.,z)*.74;
         if(sparks>.5) {
           gl_PointSize=clamp(size*4./max(z,.5),1.,48.);
           opacity*=.93+.37*sin(time*1.6+position.z*102.);
         }
         if(seeds>.5) {
-          gl_PointSize=clamp(size*1.85/max(z,.5),2.,36.);
-          opacity*=.88+.28*sin(time*2.1+position.z*73.);
+          // Keep floating dandelion seeds gentle and airy, never crowding the rider's view.
+          gl_PointSize=clamp(size*1.15/max(z,.5),1.5,17.);
+          opacity*=.42+.18*sin(time*1.8+position.z*73.);
+        }
+        if(scraps>.5) {
+          gl_PointSize=clamp(size*1.15/max(z,.5),1.5,15.);
+          opacity*=.46;
         }
         if(cameraPosition.y<0.) opacity=0.;
       }`,
@@ -156,7 +161,7 @@ export function makeMotion(course: Course) {
       material.uniforms.time.value = time
       material.uniforms.resolution.value = height
       material.uniforms.wind.value = wind
-      geo.setDrawRange(0,snow ? 900 : bloom || fireflies || seeds || scraps ? 620 : 65+Math.round(wind*190))
+      geo.setDrawRange(0,snow ? 900 : bloom || fireflies ? 620 : seeds || scraps ? 165 : 65+Math.round(wind*190))
     },
     dispose() {
       geo.dispose()

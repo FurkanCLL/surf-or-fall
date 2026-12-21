@@ -3,6 +3,7 @@ import {
   MeshLambertMaterial, ShaderMaterial, UniformsLib, UniformsUtils,
 } from 'three'
 import { paperCrossings } from '../../game/paperWorld'
+import { foam } from './island'
 import { add, mix, radial, TAU, type Landscape, type P } from './kit'
 import { Origami, type At } from './origami'
 
@@ -380,10 +381,10 @@ function paperBoat(b: Landscape, p: P, yaw: number, k: number, hullHex: number, 
     // Folded outer hull skirt with crisp crease contrast.
     b.tri(bow, midGun, keelF, hullHex, s > 0 ? 1.08 : 0.88)
     b.tri(stern, keelB, midGun, hullHex, s > 0 ? 0.96 : 0.82)
-    b.quad(keelF, midGun, keelB, keelF, hullHex, 0.84, 1.0)
+    b.tri(keelF, midGun, keelB, hullHex, s > 0 ? 0.92 : 0.84)
     // Folded collar cuff rim along the gunwale.
-    b.quad(bow, rimF, midGun, bow, trimHex, 1.06, 0.92)
-    b.quad(stern, midGun, rimB, stern, trimHex, 0.92, 1.04)
+    b.tri(bow, rimF, midGun, trimHex, s > 0 ? 1.06 : 0.92)
+    b.tri(stern, midGun, rimB, trimHex, s > 0 ? 0.92 : 1.04)
     // Central triangular folded paper peak rising out of the boat hull.
     b.tri(rimF, sailTop, midGun, hullHex, s > 0 ? 1.14 : 0.9)
     b.tri(midGun, sailTop, rimB, hullHex, s > 0 ? 0.98 : 0.84)
@@ -656,7 +657,7 @@ function paperBridge(b: Landscape, craft: Origami, s: number, covered: boolean) 
       } else {
         // Covered pop-up storybook gallery with die-cut pointed lancet arches.
         const wallTop = top + 12.5
-        craft.quadTile(15, at(x, y0, z), at(x + 4, y1, z), at(x + 4, y1 + 3.2, z), at(x, y0 + 3.2, z), 0.95, 1.08)
+        craft.quadTile(isWashiPavilion ? 15 : 13, at(x, y0, z), at(x + 4, y1, z), at(x + 4, y1 + 3.2, z), at(x, y0 + 3.2, z), 0.95, 1.08)
         b.pole(at(x, y0 + 2.8, z), at(x, wallTop, z), 0.56, ivory)
         const archPeak = at(xm, wallTop - 0.8, z)
         b.tri(at(x, wallTop - 3.6, z), archPeak, at(x, wallTop, z), cream, 1.08)
@@ -965,6 +966,156 @@ function paperDock(b: Landscape, p: P, yaw: number, length: number) {
   }
 }
 
+// Colossal coiling folded-paper origami dragon soaring high across Act 2's canyon.
+// Uses a tangent-perpendicular orthonormal frame at every station so the diamond-folded
+// torso keeps full crisp 3D volume around every coil without collapsing into a flat ribbon.
+function origamiDragon(b: Landscape, sCenter: number) {
+  const f = b.course.frame(sCenter)
+  const baseY = Math.max(f.y, 40) + 23
+  const spine = (t: number): P => [
+    f.x + Math.sin(t * 6.8 + 0.35) * 46,
+    baseY + Math.cos(t * 9.2) * 8 + t * 9,
+    f.z + 44 - t * 196,
+  ]
+  const frameAt = (t: number) => {
+    const p = spine(t)
+    const a = spine(Math.max(0, t - 0.006))
+    const c = spine(Math.min(1, t + 0.006))
+    let tx = c[0] - a[0], ty = c[1] - a[1], tz = c[2] - a[2]
+    const tl = Math.hypot(tx, ty, tz) || 1
+    tx /= tl; ty /= tl; tz /= tl
+    // Horizontal right vector perpendicular to spine tangent.
+    let rx = -tz, ry = 0, rz = tx
+    const rl = Math.hypot(rx, rz) || 1
+    rx /= rl; rz /= rl
+    // True local up vector = cross(R, T) oriented with +Y upward.
+    let ux = ry * tz - rz * ty
+    let uy = rz * tx - rx * tz
+    let uz = rx * ty - ry * tx
+    if (uy < 0) { ux = -ux; uy = -uy; uz = -uz }
+    const ul = Math.hypot(ux, uy, uz) || 1
+    ux /= ul; uy /= ul; uz /= ul
+    const pt = (rOff: number, uOff: number, tOff = 0): P => [
+      p[0] + rx * rOff + ux * uOff + tx * tOff,
+      p[1] + ry * rOff + uy * uOff + ty * tOff,
+      p[2] + rz * rOff + uz * uOff + tz * tOff,
+    ]
+    return { p, pt }
+  }
+
+  const segs = 40
+  for (let i = 0; i < segs; i++) {
+    const t0 = i / segs, t1 = (i + 1) / segs
+    const f0 = frameAt(t0), f1 = frameAt(t1)
+    const r0 = 5.4 * (1 - 0.82 * t0 * t0)
+    const r1 = 5.4 * (1 - 0.82 * t1 * t1)
+    const body = i % 3 === 0 ? vermilion : i % 3 === 1 ? ivory : gold
+    const belly = i % 2 ? cream : saffron
+    const top0 = f0.pt(0, r0), top1 = f1.pt(0, r1)
+    const bot0 = f0.pt(0, -r0 * 0.85), bot1 = f1.pt(0, -r1 * 0.85)
+    const l0 = f0.pt(-r0 * 1.15, 0), l1 = f1.pt(-r1 * 1.15, 0)
+    const rgt0 = f0.pt(r0 * 1.15, 0), rgt1 = f1.pt(r1 * 1.15, 0)
+    // Crisp 4-sided diamond origami torso folds perpendicular to the spine.
+    b.quad(top0, top1, rgt1, rgt0, body, 1.08, 0.96)
+    b.quad(top0, l0, l1, top1, body, 0.90, 1.04)
+    b.quad(bot0, rgt0, rgt1, bot1, belly, 0.82, 0.92)
+    b.quad(bot0, bot1, l1, l0, belly, 0.78, 0.88)
+    // Pleated golden dorsal crest fin leaning back along the tangent.
+    if (i % 2 === 0) {
+      b.glow.tri(top0, top1, f0.pt(0, r0 * 2.45, 2.8), i % 4 === 0 ? gold : vermilion, 1.1)
+    }
+  }
+  // Sculpted angular origami dragon head aligned with the front spine frame (facing toward the rider).
+  const head = frameAt(0)
+  const snout = head.pt(0, -1.4, -14.5)
+  const brow = head.pt(0, 6.0, -4.5)
+  const jaw = head.pt(0, -5.2, -9.2)
+  for (const dir of [-1, 1]) {
+    const cheek = head.pt(dir * 7.6, 0.9, -4.0)
+    b.tri(brow, cheek, snout, vermilion, 1.12)
+    b.tri(cheek, jaw, snout, gold, 0.94)
+    b.tri(brow, head.pt(dir * 5.6, 5.4, 3.2), cheek, ivory, 1.06)
+    // Glowing golden paper eye diamond.
+    b.glow.rock(head.pt(dir * 4.8, 2.5, -6.8), 1.5, 1.25, 1.1, warmGlow)
+    // Swept folded gold antlers & flowing paper whiskers.
+    b.pole(head.pt(dir * 3.6, 5.2, 0.5), head.pt(dir * 12, 16.5, 10.5), 0.76, gold, 0.16)
+    b.pole(head.pt(dir * 7.6, 10.5, 5.2), head.pt(dir * 15, 13.5, 4.2), 0.48, gold, 0.14)
+    let wp = head.pt(dir * 4.4, -1.5, -11.2)
+    for (let k = 1; k <= 8; k++) {
+      const wn = head.pt(dir * (4.4 + k * 2.2), -1.5 + Math.sin(k * 0.7) * 2.4, -11.2 + k * 1.8)
+      b.glow.pole(wp, wn, 0.24, gold)
+      wp = wn
+    }
+  }
+}
+
+// Giant 3D beveled origami diamond sky-ring gate suspended cleanly around the high ridge.
+// Built with true mitered outward offsets and front/back prism thickness so corners stay crisp.
+function origamiRingGate(b: Landscape, s: number, accentHex: number) {
+  const f = b.course.frame(s)
+  const at = basis([f.x, f.y, f.z], f.heading)
+  const clearTop = 28 + Math.abs(f.bank) * f.width + (f.bowl ?? 0)
+  const clearSide = f.width + 13.8
+  const clearBot = -12.0 - Math.abs(f.bank) * f.width
+  const cy = (clearTop + clearBot) * 0.5
+  const raw: Array<[number, number]> = [
+    [0, clearTop],
+    [clearSide, clearTop * 0.36],
+    [clearSide * 0.96, clearBot],
+    [-clearSide * 0.96, clearBot],
+    [-clearSide, clearTop * 0.36],
+  ]
+  const thick = 3.2
+  const depth = 1.65
+  const innerF = raw.map(([x, y]) => at(x, y, depth))
+  const innerB = raw.map(([x, y]) => at(x, y, -depth))
+  const outerMid = raw.map(([x, y]) => {
+    const dx = x, dy = y - cy
+    const len = Math.hypot(dx, dy) || 1
+    return at(x + (dx / len) * thick, y + (dy / len) * thick, 0)
+  })
+  for (let i = 0; i < raw.length; i++) {
+    const k = (i + 1) % raw.length
+    const colA = i % 2 === 0 ? ivory : accentHex
+    const colB = i % 2 === 0 ? cream : kraft
+    // Crisp front & back folded paper bevel faces meeting at the outer ridge crease.
+    b.quad(innerF[i], innerF[k], outerMid[k], outerMid[i], colA, 1.06, 0.94)
+    b.quad(innerB[k], innerB[i], outerMid[i], outerMid[k], colB, 0.84, 0.96)
+    // Inner luminous gold-foil chamfer strip lining the ring aperture.
+    b.quad(innerB[i], innerB[k], innerF[k], innerF[i], gold, 1.02, 1.12)
+    b.pole(outerMid[i], outerMid[k], 0.24, gold)
+  }
+  // Crown diamond jewel and swept origami side-wing pennants.
+  b.glow.rock(at(0, clearTop + thick + 2.4, 0), 1.8, 2.9, 1.4, gold)
+  for (const dir of [-1, 1]) {
+    const wingBase = at(dir * (clearSide + thick), clearTop * 0.36, 0)
+    const tasselX = dir * (clearSide + thick + 4.2)
+    b.tri(wingBase, at(dir * (clearSide + thick + 7.5), clearTop * 0.36 + 3.8, 0), at(dir * (clearSide + thick + 2.2), clearTop * 0.36 - 4.2, 0), accentHex, 1.06)
+    b.pole(at(tasselX, clearTop * 0.36 + 1.4, 0), at(tasselX, clearTop * 0.36 - 6.8, 0), 0.14, gold)
+    b.glow.cone(at(tasselX, clearTop * 0.36 - 9.5, 0), 0.95, 2.8, 0.15, accentHex, 4)
+  }
+}
+
+// Tall pop-up storybook paper clock tower for Act 4's Citadel skyline.
+function paperClockTower(b: Landscape, craft: Origami, p: P, yaw: number, height: number) {
+  const at = basis(p, yaw)
+  craft.building(at, 14, 14, height, 10, 11, 1)
+  // Illuminated circular paper clock dial with golden bezel & crisp hands facing the rider.
+  const dialY = height - 6.5
+  const center = at(0, dialY, 7.35)
+  for (let i = 0; i < 16; i++) {
+    const a0 = i * TAU / 16, a1 = (i + 1) * TAU / 16
+    const p0 = at(Math.cos(a0) * 4.2, dialY + Math.sin(a0) * 4.2, 7.35)
+    const p1 = at(Math.cos(a1) * 4.2, dialY + Math.sin(a1) * 4.2, 7.35)
+    b.glow.tri(center, p0, p1, ivory)
+    b.pole(p0, p1, 0.2, gold)
+  }
+  b.pole(at(0, dialY, 7.55), at(-2.4, dialY + 1.8, 7.55), 0.22, slate)
+  b.pole(at(0, dialY, 7.55), at(0.9, dialY + 3.2, 7.55), 0.18, vermilion)
+  b.cone(at(0, height + 10.5, 0), 1.2, 8.5, 0.12, gold, 4)
+  foam(b, p, 12, 3, 0xe8f6fa)
+}
+
 // Grand Pop-Up Origami Palace and Sun-Crane Sanctuary rising beyond the finish arch.
 function grandPalaceFinale(
   b: Landscape, craft: Origami, flock: OrigamiFlock, rotorMat: MeshLambertMaterial,
@@ -997,27 +1148,40 @@ function grandPalaceFinale(
 
   const deckY = 13.5
   // Symmetrical 3-tier Grand Cut-Paper Palace in ivory, vermilion and gold-foil washi.
-  // Central sanctuary hall with glowing golden vellum arches.
-  craft.building(basis(at(0, deckY, 0), f.heading), 42, 32, 28, 8, 11, 0)
-  // Grand central illuminated vellum rose arch facing the finish line.
-  b.glow.box(at(0, deckY + 4.5, 16.3), 14, 17, 0.8, warmGlow)
+  // Central sanctuary hall with recessed pointed origami arch & delicate muntin tracery.
+  craft.building(basis(at(0, deckY, 0), f.heading), 42, 32, 26, 8, 10, 0)
+  // Recessed pointed sanctuary portal with vermilion pediment and crisp lattice muntins.
+  b.quad(at(-6.8, deckY + 0.5, 16.22), at(6.8, deckY + 0.5, 16.22), at(6.8, deckY + 15.8, 16.22), at(-6.8, deckY + 15.8, 16.22), slate, 0.72, 0.84)
+  b.tri(at(-6.8, deckY + 15.8, 16.22), at(6.8, deckY + 15.8, 16.22), at(0, deckY + 21.8, 16.22), slate, 0.78)
+  b.glow.quad(at(-5.6, deckY + 1.2, 16.38), at(5.6, deckY + 1.2, 16.38), at(5.6, deckY + 15.0, 16.38), at(-5.6, deckY + 15.0, 16.38), warmGlow, 0.94, 1.06)
+  b.glow.tri(at(-5.6, deckY + 15.0, 16.38), at(5.6, deckY + 15.0, 16.38), at(0, deckY + 20.2, 16.38), warmGlow, 1.08)
+  // Ornate vermilion & gold sanctuary tracery bars and gable pediment.
+  b.pole(at(0, deckY + 0.8, 16.58), at(0, deckY + 20.8, 16.58), 0.34, vermilion)
+  for (const my of [deckY + 6.4, deckY + 12.2]) {
+    b.pole(at(-6.0, my, 16.58), at(6.0, my, 16.58), 0.28, vermilion)
+  }
+  b.pole(at(-8.0, deckY + 15.8, 16.75), at(0, deckY + 23.2, 16.75), 0.62, vermilion)
+  b.pole(at(8.0, deckY + 15.8, 16.75), at(0, deckY + 23.2, 16.75), 0.62, vermilion)
+  b.glow.rock(at(0, deckY + 24.4, 16.75), 1.1, 1.6, 0.8, gold)
   for (const sx of [-1, 1]) {
-    b.pole(at(sx * 7.4, deckY, 16.8), at(sx * 7.4, deckY + 22, 16.8), 1.05, vermilion)
-    b.pole(at(sx * 14.5, deckY, 16.8), at(sx * 14.5, deckY + 22, 16.8), 0.9, ivory)
-    b.glow.box(at(sx * 11, deckY + 5, 16.3), 4.6, 12, 0.7, warmGlow)
+    b.pole(at(sx * 7.6, deckY, 16.75), at(sx * 7.6, deckY + 21, 16.75), 0.95, vermilion)
+    b.pole(at(sx * 14.5, deckY, 16.75), at(sx * 14.5, deckY + 21, 16.75), 0.85, ivory)
+    b.quad(at(sx * 11 - 2.3, deckY + 3.2, 16.22), at(sx * 11 + 2.3, deckY + 3.2, 16.22), at(sx * 11 + 2.3, deckY + 14.5, 16.22), at(sx * 11 - 2.3, deckY + 14.5, 16.22), slate, 0.72, 0.82)
+    b.glow.quad(at(sx * 11 - 1.7, deckY + 4.0, 16.38), at(sx * 11 + 1.7, deckY + 4.0, 16.38), at(sx * 11 + 1.7, deckY + 13.7, 16.38), at(sx * 11 - 1.7, deckY + 13.7, 16.38), warmGlow, 0.92, 1.06)
+    b.pole(at(sx * 11, deckY + 3.8, 16.54), at(sx * 11, deckY + 14.0, 16.54), 0.2, vermilion)
   }
 
   // Second and third upper royal tiers culminating in a golden origami crown spire.
-  craft.building(basis(at(0, deckY + 34, -1), f.heading), 27, 23, 20, 9, 10, 2)
-  craft.building(basis(at(0, deckY + 58, -1), f.heading), 15, 15, 14, 10, 12, 0)
-  // Golden origami sunburst halo behind the upper spire.
-  b.cone(at(0, deckY + 83, -1), 1.35, 16, 0.15, gold, 6)
+  craft.building(basis(at(0, deckY + 31, -1), f.heading), 27, 23, 18, 9, 9, 2)
+  craft.building(basis(at(0, deckY + 53, -1), f.heading), 15, 15, 12, 10, 10, 0)
+  // Golden origami sunburst halo set cleanly behind the upper crown spire (zero wall clipping).
+  b.cone(at(0, deckY + 74, -1), 1.3, 12.5, 0.14, gold, 6)
   for (let i = 0; i < 8; i++) {
     const a = i * TAU / 8
-    const hub = at(0, deckY + 72, -1)
-    const tip = at(Math.cos(a) * 14, deckY + 72 + Math.sin(a) * 14, -1)
-    const sideA = at(Math.cos(a - 0.16) * 4.5, deckY + 72 + Math.sin(a - 0.16) * 4.5, -1)
-    const sideB = at(Math.cos(a + 0.16) * 4.5, deckY + 72 + Math.sin(a + 0.16) * 4.5, -1)
+    const hub = at(0, deckY + 78, -5.2)
+    const tip = at(Math.cos(a) * 12.5, deckY + 78 + Math.sin(a) * 12.5, -5.2)
+    const sideA = at(Math.cos(a - 0.16) * 4.2, deckY + 78 + Math.sin(a - 0.16) * 4.2, -5.2)
+    const sideB = at(Math.cos(a + 0.16) * 4.2, deckY + 78 + Math.sin(a + 0.16) * 4.2, -5.2)
     b.glow.tri(sideA, sideB, tip, gold, 1.08)
     b.tri(hub, sideA, sideB, vermilion, 0.95)
   }
@@ -1033,11 +1197,12 @@ function grandPalaceFinale(
     // Twin symmetrical 3-tier washi pagoda wing towers.
     washiPagoda(b, craft, at(s * 48, deckY - 3, 4), 1.48, 3, s < 0)
 
-    // Twin freestanding folded plinth islands forward of the mountains crowned with spinning golden pinwheels.
-    const hillPos = at(s * 66, 0, 54)
-    craft.hill(hillPos, 24, 15, 20, f.heading + s * 0.25, s < 0 ? 3 : 1)
+    // Twin wide-set pleated origami island plinths crowned with spinning golden pinwheels
+    // well clear of the finish gate pylons.
+    const plinthPos = at(s * 82, 0, 46)
+    paperIslandPlinth(b, plinthPos, 17, 13, s < 0 ? vermilion : indigo)
     pinwheel(
-      b, rotorMat, add(hillPos, 0, 13, 0),
+      b, rotorMat, add(plinthPos, 0, 13, 0),
       38, 13.5, gold, s < 0 ? vermilion : indigo,
       s * 0.62, s > 0 ? 0.5 : 0.1,
     )
@@ -1046,19 +1211,19 @@ function grandPalaceFinale(
   // Sweeping crescent amphitheatre of monumental origami mountains behind the palace.
   for (let i = -5; i <= 5; i++) {
     const angle = (i / 5) * 1.12
-    const dist = 128 + Math.abs(i) * 16
-    const mp = at(Math.sin(angle) * dist * 1.52, 0, -Math.cos(angle) * dist - 28)
-    const mh = i === 0 ? 158 : 112 + (5 - Math.abs(i)) * 12 + (Math.abs(i) % 2 ? 16 : -6)
+    const dist = 132 + Math.abs(i) * 16
+    const mp = at(Math.sin(angle) * dist * 1.54, 0, -Math.cos(angle) * dist - 30)
+    const mh = i === 0 ? 150 : 110 + (5 - Math.abs(i)) * 12 + (Math.abs(i) % 2 ? 16 : -6)
     const mr = 52 + (5 - Math.abs(i)) * 5
     const tile = Math.abs(i) % 3 === 0 ? 0 : Math.abs(i) % 3 === 1 ? 2 : 1
     craft.mountain(mp, mr, mh, 14.2 + i * 1.7, tile, 6)
   }
 
-  // Colossal animated flapping Golden Sun-Crane hovering cleanly above the central crown
-  // with clear sky separating its wings from the palace spire.
+  // Colossal animated flapping Golden Sun-Crane framed cleanly inside the finish sightline
+  // with clear sky above its wings and clear air above the palace crown spire.
   flock.addCrane(
-    at(0, deckY + 120, 14),
-    4.6,
+    at(0, deckY + 95, 2),
+    4.0,
     f.heading + Math.PI,
     0.04,
     gold,
@@ -1066,14 +1231,35 @@ function grandPalaceFinale(
     0.18,
   )
   // Honor guard flock of sunlit cream and vermilion cranes circling above the palace wings.
-  flock.vFormation(b, at(-38, deckY + 78, 38), f.heading + 0.55, 5, 1.55, false, [ivory, vermilion, gold])
-  flock.vFormation(b, at(40, deckY + 84, 34), f.heading - 0.55, 5, 1.55, false, [gold, ivory, skyBlue])
+  flock.vFormation(b, at(-40, deckY + 72, 34), f.heading + 0.55, 5, 1.5, false, [ivory, vermilion, gold])
+  flock.vFormation(b, at(42, deckY + 76, 30), f.heading - 0.55, 5, 1.5, false, [gold, ivory, skyBlue])
 }
 
 export function paper(b: Landscape) {
   const craft = new Origami()
   const flock = new OrigamiFlock()
   const rotorMat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
+
+  // Track placed building, dock, book and plinth exclusion circles so no folded mountain
+  // or buttress ever clips through pop-up architecture.
+  const occupied: Array<{ x: number; z: number; r: number }> = []
+  const reserve = (p: P, r: number) => occupied.push({ x: p[0], z: p[2], r })
+  const overlaps = (p: P, r: number) =>
+    occupied.some(o => Math.hypot(p[0] - o.x, p[2] - o.z) < o.r + r)
+  const placeMountainClear = (
+    base: P, side: number, radius: number, height: number, seed: number, tile: number, sides: number,
+  ) => {
+    let p: P = [base[0], base[1], base[2]]
+    const foot = radius * 1.34
+    for (let step = 0; step < 5 && overlaps(p, foot); step++) {
+      p = [p[0] + side * 28, p[1], p[2]]
+    }
+    if (!overlaps(p, foot)) craft.mountain(p, radius, height, seed, tile, sides)
+  }
+
+  // Reserve the Grand Finish Palace footprint upfront so distant rows never intrude on it.
+  const finFrame = b.course.frame(b.course.length + 148)
+  reserve([finFrame.x, 0, finFrame.z], 112)
 
   // ---------------------------------------------------------------------------
   // 1. OPENING VISTA (0 - 360 m)
@@ -1082,13 +1268,16 @@ export function paper(b: Landscape) {
   // ---------------------------------------------------------------------------
   // Left foreground pop-up book island and tall vermilion washi pagoda tower.
   const openBookPos = b.shore(-1, 138, 42, 8)
+  reserve(openBookPos, 44)
   popupBook(b, craft, openBookPos, 0.36, 1.25, indigo, 0)
   const openPagodaPos = b.shore(-1, 206, 26, 6)
+  reserve(openPagodaPos, 36)
   craft.hill(openPagodaPos, 30, 14, 24, 0.25, 3)
   washiPagoda(b, craft, add(openPagodaPos, 0, 10, 0), 1.38, 4, true)
 
   // Left near folded hills and origami pine grove framing the ramp start.
   const openLeftHill = b.shore(-1, 56, 30, 6)
+  reserve(openLeftHill, 34)
   craft.hill(openLeftHill, 28, 22, 22, -0.22, 3)
   for (let i = 0; i < 6; i++) {
     paperPine(b, radial(openLeftHill, 10 + (i % 3) * 4, 8, i * 1.15), 14 + (i % 3) * 3, i % 2 ? jade : pine)
@@ -1096,14 +1285,15 @@ export function paper(b: Landscape) {
 
   // Right foreground giant spinning vermilion/cream pinwheel placed clear of the curving track ribbon.
   const openPinHill = b.shore(1, 136, 40, 34)
+  reserve(openPinHill, 34)
   craft.hill(openPinHill, 28, 17, 22, 0.28, 1)
   pinwheel(b, rotorMat, add(openPinHill, 0, 13, 0), 38, 13.5, vermilion, ivory, -0.68, 0.25)
 
-  // Towering iconic cream and indigo seigaiha origami mountains behind both opening banks.
-  craft.mountain(b.shore(-1, 192, 72, 54), 56, 118, 1.3, 0, 6)
-  craft.mountain(b.shore(-1, 292, 84, 72), 64, 142, 2.7, 2, 6)
-  craft.mountain(b.shore(1, 206, 72, 68), 52, 108, 3.4, 2, 6)
-  craft.mountain(b.shore(1, 294, 80, 74), 62, 134, 4.9, 0, 6)
+  // Towering iconic cream and indigo seigaiha origami mountains placed cleanly behind both opening banks.
+  placeMountainClear(b.shore(-1, 192, 72, 106), -1, 56, 118, 1.3, 0, 6)
+  placeMountainClear(b.shore(-1, 292, 84, 118), -1, 64, 142, 2.7, 2, 6)
+  placeMountainClear(b.shore(1, 206, 72, 102), 1, 52, 108, 3.4, 2, 6)
+  placeMountainClear(b.shore(1, 294, 80, 112), 1, 62, 134, 4.9, 0, 6)
 
   // Fleet of crisp origami paper boats sailing across the folded sea below the opening drop.
   for (const [d, side, scale, yaw, col, trim] of [
@@ -1132,19 +1322,29 @@ export function paper(b: Landscape) {
   for (const crossing of paperCrossings) {
     paperBridge(b, craft, crossing.s, crossing.covered)
   }
-  for (const s of [1510, 2895, 2955]) {
+  // Dramatic Act 2 coiling folded Origami Dragon soaring cleanly across the canyon & DJ #1.
+  origamiDragon(b, 955)
+  // Soaring Floating Origami Diamond Sky-Ring Gates spaced cleanly clear of checkpoint arches.
+  origamiRingGate(b, 1435, vermilion)
+  origamiRingGate(b, 1650, indigo)
+  origamiRingGate(b, 1865, saffron)
+  for (const s of [2895, 2955]) {
     craneGarland(b, s)
   }
 
   // Paper Harbor (360 - 780 m): kraft piers, coastal pop-up cottages, harbor pinwheel & boat regatta.
   for (const [d, side, len] of [[430, 1, 34], [520, -1, 38], [610, 1, 32], [705, -1, 36]] as Array<[number, number, number]>) {
     const dp = b.shore(side, d, 20, 6)
+    reserve(dp, 30)
     paperDock(b, dp, side * 0.28, len)
-    craft.building(basis(add(dp, side * 12, 1.5, -4), side * 0.25), 14, 12, 16 + (d % 7), 4 + (d % 4), 6.5, d % 3)
+    const cot = add(dp, side * 12, 1.5, -4)
+    reserve(cot, 22)
+    craft.building(basis(cot, side * 0.25), 14, 12, 16 + (d % 7), 4 + (d % 4), 6.5, d % 3)
     paperBoat(b, b.shore(side, d - 16, 12, 2), side * 0.4, 1.35, b.pick(boatColors), ivory)
     paperBoat(b, b.shore(-side, d + 12, 11, 4), -side * 0.5, 1.2, b.pick(boatColors), vermilion)
   }
   const harborPinHill = b.shore(-1, 642, 34, 8)
+  reserve(harborPinHill, 34)
   craft.hill(harborPinHill, 28, 17, 22, -0.18, 1)
   pinwheel(b, rotorMat, add(harborPinHill, 0, 13, 0), 40, 13.5, indigo, saffron, 0.72, 0.9)
 
@@ -1171,19 +1371,24 @@ export function paper(b: Landscape) {
     [1795, 1, 15, 45, skyBlue, ivory, -0.7],
   ] as Array<[number, number, number, number, number, number, number]>) {
     const base = b.shore(side, d, rad + 18, 10)
-    craft.hill(base, 32, 18, 25, side * 0.22, 3)
+    reserve(base, 30)
+    paperIslandPlinth(b, base, 19, 14, front)
     pinwheel(b, rotorMat, add(base, 0, 14, 0), h, rad, front, back, spd, d * 0.01)
   }
 
-  // Tranquil folded origami lotus basin and vermilion gold-foil washi pavilions.
+  // Tranquil folded origami lotus basin with glowing paper water-lanterns and washi pavilions.
   for (let d = 1380, idx = 0; d <= 1900; d += 34, idx++) {
     for (const side of [-1, 1]) {
       const lp = b.shore(side, d + b.rand(-10, 10), 8, b.rand(3, 18))
       paperLotus(b, lp, b.rand(1.15, 1.95), idx % 2 === 0 ? blush : petalPink)
+      if ((idx + (side > 0 ? 1 : 0)) % 3 === 0) {
+        waterLantern(b, b.shore(side, d + 15, 6, b.rand(2, 11)), b.rand(0.95, 1.3), b.rand(-0.6, 0.6))
+      }
     }
     if (idx % 3 === 1) {
       const side = idx % 2 === 0 ? -1 : 1
       const pavPos = b.shore(side, d, 26, 12)
+      reserve(pavPos, 28)
       craft.hill(pavPos, 24, 10, 20, side * 0.2, 3)
       washiPagoda(b, craft, add(pavPos, 0, 8, 0), 1.2, 3, idx % 2 === 0)
     }
@@ -1192,14 +1397,23 @@ export function paper(b: Landscape) {
   const dj3 = b.course.frame(1718)
   flock.addCrane([dj3.x - 16, dj3.y + 46, dj3.z - 12], 3.4, dj3.heading + 0.42, 0.14, gold, ivory, 0.71)
 
-  // Pop-Up Book Citadel (1,920 - 2,560 m): giant open storybooks with spires on both banks.
+  // Pop-Up Book Citadel (1,920 - 2,560 m): giant open storybooks and paper clock spires on both banks.
   for (const [d, side, k, yaw, cover, st] of [
     [1985, -1, 1.32, 0.32, indigo, 0],
     [2090, 1, 1.28, -0.36, crimson, 1],
     [2345, -1, 1.35, 0.28, pine, 2],
     [2460, 1, 1.3, -0.3, indigo, 3],
   ] as Array<[number, number, number, number, number, number]>) {
-    popupBook(b, craft, b.shore(side, d, 34 * k, 12), yaw, k, cover, st)
+    const bp = b.shore(side, d, 34 * k, 12)
+    reserve(bp, 40 * k)
+    popupBook(b, craft, bp, yaw, k, cover, st)
+    foam(b, bp, 30 * k, 4, 0xeaf7fb)
+  }
+  for (const [d, side, h] of [[2035, 1, 42], [2295, -1, 48], [2425, 1, 44]] as Array<[number, number, number]>) {
+    const cp = b.shore(side, d, 22, 16)
+    reserve(cp, 24)
+    b.box(add(cp, 0, -2, 0), 22, 4, 22, kraft)
+    paperClockTower(b, craft, add(cp, 0, 2, 0), side < 0 ? 0.55 : -0.55, h)
   }
 
   // Twin pleated origami summit peaks framing the final descent (2,640 - 2,940 m).
@@ -1209,7 +1423,7 @@ export function paper(b: Landscape) {
     [2890, -1, 118, 1],
     [2915, 1, 122, 0],
   ] as Array<[number, number, number, number]>) {
-    craft.mountain(b.shore(side, d, 72, 24), 56, h, d * 0.017, tile, 6)
+    placeMountainClear(b.shore(side, d, 72, 24), side, 56, h, d * 0.017, tile, 6)
   }
 
   b.section()
@@ -1232,75 +1446,96 @@ export function paper(b: Landscape) {
       if (!nearFinish) {
         const nearKind = (row + (side > 0 ? 1 : 0)) % 4
         if (inCanyon) {
-          // Steep sheer faceted canyon peaks hugging both sides of the gorge.
+          // Steep sheer faceted canyon peaks hugging both sides of the gorge, clear of buildings.
           const cr = b.rand(32, 46)
           const ch = b.rand(64, 108)
-          const cp = b.shore(side, d + b.rand(-12, 12), cr * 1.28, b.rand(4, 18))
-          craft.mountain(cp, cr, ch, row * 1.3 + side, (row + (side > 0 ? 2 : 0)) % 3, 5 + (row % 2))
+          const cp = b.shore(side, d + b.rand(-12, 12), cr * 1.28, b.rand(12, 26))
+          placeMountainClear(cp, side, cr, ch, row * 1.3 + side, (row + (side > 0 ? 2 : 0)) % 3, 5 + (row % 2))
         } else if (!inOpening) {
           if (nearKind === 0 || nearKind === 2) {
             const rx = b.rand(24, 34), rz = b.rand(18, 25), hh = b.rand(14, 29)
             const hp = b.shore(side, d + b.rand(-10, 10), Math.hypot(rx, rz * 1.2) + 4, b.rand(4, 18))
-            const tile = inLotus ? 3 : b.pick([3, 1, 0])
-            craft.hill(hp, rx, hh, rz, b.rand(-0.35, 0.35), tile)
-            // Pop-up village cluster or origami pine grove perched along the folded hill.
-            if (inCitadel || nearKind === 0) {
-              const bw = b.rand(12, 18), bd = b.rand(11, 16), bh = b.rand(16, 30)
-              const style = inCitadel ? 10 + (row % 2) : (inLotus ? 8 + (row % 2) : 4 + (row % 4))
-              craft.building(basis(add(hp, 0, hh * 0.56, 0), b.rand(-0.25, 0.25)), bw, bd, bh, style, b.rand(6, 10), (row + (side > 0 ? 1 : 0)) % 3)
-            } else {
-              for (let t = 0; t < 3; t++) {
-                paperPine(b, radial(hp, b.rand(5, 13), hh * 0.45, t * 2.1 + row), b.rand(12, 20), t % 2 ? jade : pine)
+            if (!overlaps(hp, rx + 6)) {
+              reserve(hp, rx + 4)
+              const tile = inLotus ? 3 : b.pick([3, 1, 0])
+              craft.hill(hp, rx, hh, rz, b.rand(-0.35, 0.35), tile)
+              // Pop-up village cluster or origami pine grove perched along the folded hill.
+              if (inCitadel || nearKind === 0) {
+                const bw = b.rand(12, 18), bd = b.rand(11, 16), bh = b.rand(16, 30)
+                const style = inCitadel ? 10 + (row % 2) : (inLotus ? 8 + (row % 2) : 4 + (row % 4))
+                craft.building(basis(add(hp, 0, hh * 0.56, 0), b.rand(-0.25, 0.25)), bw, bd, bh, style, b.rand(6, 10), (row + (side > 0 ? 1 : 0)) % 3)
+              } else {
+                for (let t = 0; t < 3; t++) {
+                  paperPine(b, radial(hp, b.rand(5, 13), hh * 0.45, t * 2.1 + row), b.rand(12, 20), t % 2 ? jade : pine)
+                }
               }
             }
           } else if (nearKind === 1) {
             // Standalone waterfront pop-up townhouse duo on a folded kraft plinth.
             const bp = b.shore(side, d + b.rand(-8, 8), 24, b.rand(4, 16))
-            b.box(add(bp, 0, -2, 0), 26, 3.8, 22, kraft)
-            const style = inLotus ? 8 + (row % 2) : 4 + ((row + (side > 0 ? 2 : 0)) % 6)
-            craft.building(basis(add(bp, -5, 1.8, 0), b.rand(-0.18, 0.18)), 13, 12, b.rand(18, 30), style, b.rand(6.5, 10), row % 3)
-            craft.building(basis(add(bp, 6.5, 1.8, -2), b.rand(-0.18, 0.18)), 10, 10, b.rand(13, 22), (style + 1) % 8 + 4, b.rand(5, 8), (row + 1) % 3)
+            if (!overlaps(bp, 22)) {
+              reserve(bp, 24)
+              b.box(add(bp, 0, -2, 0), 26, 3.8, 22, kraft)
+              const style = inLotus ? 8 + (row % 2) : 4 + ((row + (side > 0 ? 2 : 0)) % 6)
+              craft.building(basis(add(bp, -5, 1.8, 0), b.rand(-0.18, 0.18)), 13, 12, b.rand(18, 30), style, b.rand(6.5, 10), row % 3)
+              craft.building(basis(add(bp, 6.5, 1.8, -2), b.rand(-0.18, 0.18)), 10, 10, b.rand(13, 22), (style + 1) % 8 + 4, b.rand(5, 8), (row + 1) % 3)
+            }
           } else {
             // Open-water origami pine islet and folded paper boat.
             const ip = b.shore(side, d + b.rand(-10, 10), 19, b.rand(5, 16))
-            craft.hill(ip, 17, 11, 14, b.rand(-0.3, 0.3), 3)
-            for (let t = 0; t < 3; t++) {
-              paperPine(b, radial(ip, 5.5, 5, t * 2.1), b.rand(11, 18), t % 2 ? mint : jade)
-            }
-            if (!inLotus) {
-              paperBoat(b, b.shore(side, d + 24, 11, b.rand(2, 10)), b.rand(-0.7, 0.7), b.rand(1.05, 1.45), b.pick(boatColors), ivory)
+            if (!overlaps(ip, 18)) {
+              reserve(ip, 20)
+              craft.hill(ip, 17, 11, 14, b.rand(-0.3, 0.3), 3)
+              for (let t = 0; t < 3; t++) {
+                paperPine(b, radial(ip, 5.5, 5, t * 2.1), b.rand(11, 18), t % 2 ? mint : jade)
+              }
+              if (!inLotus) {
+                paperBoat(b, b.shore(side, d + 24, 11, b.rand(2, 10)), b.rand(-0.7, 0.7), b.rand(1.05, 1.45), b.pick(boatColors), ivory)
+              }
             }
           }
         }
       }
 
-      // Row 2: Mid-ground pleated hills and medium origami peaks (extra 50 - 95 m).
+      // Row 2: Mid-ground stepped origami plateaus, fan hills and medium peaks (extra 68 - 110 m).
       if (!(nearFinish && d < b.end + 210)) {
         const m2r = b.rand(36, 52)
         const m2h = b.rand(48, 88)
-        const p2 = b.shore(side, d + b.rand(-20, 20), m2r * 1.25, b.rand(52, 92))
-        if (row % 2 === 0) {
-          craft.mountain(p2, m2r, m2h, row * 2.1 + side * 0.7, (row + (side > 0 ? 1 : 0)) % 4, 5 + (row % 2))
-        } else {
-          craft.hill(p2, m2r * 1.15, m2h * 0.56, m2r * 0.78, b.rand(-0.4, 0.4), b.pick([0, 1, 3]))
-          if (row % 3 === 1) {
-            craft.building(basis(add(p2, 0, m2h * 0.36, 0), b.rand(-0.2, 0.2)), 16, 14, b.rand(22, 36), 4 + (row % 8), 9, row % 3)
-          }
+        const p2 = b.shore(side, d + b.rand(-20, 20), m2r * 1.25, b.rand(68, 108))
+        if (row % 3 === 0) {
+          placeMountainClear(p2, side, m2r, m2h, row * 2.1 + side * 0.7, (row + (side > 0 ? 1 : 0)) % 4, 5 + (row % 2))
+        } else if (row % 3 === 1 && !overlaps(p2, m2r * 1.05)) {
+          // Broad stepped origami mesa plateau hosting a miniature pop-up village or pine grove.
+          reserve(p2, m2r)
+          craft.plateau(p2, m2r * 0.95, m2h * 0.52, (row + 1) % 4, 0)
+          craft.building(basis(add(p2, 0, m2h * 0.52, 0), b.rand(-0.2, 0.2)), 16, 14, b.rand(20, 34), 4 + (row % 8), 8.5, row % 3)
+        } else if (!overlaps(p2, m2r * 1.1)) {
+          craft.fanRidge(p2, m2r * 2.1, m2h * 0.58, m2r * 1.05, b.rand(-0.3, 0.3), b.pick([0, 1, 3]))
         }
       }
 
-      // Row 3: Inner towering origami mountain range (extra 115 - 175 m).
+      // Row 3: Inner towering origami mountain range mixed with mesas & fan ridges (extra 128 - 185 m).
       const m3r = b.rand(50, 72)
       const m3h = b.rand(86, 146)
-      const p3 = b.shore(side, d + b.rand(-26, 26), m3r * 1.25, b.rand(118, 172))
-      craft.mountain(p3, m3r, m3h, row * 3.17 + side * 1.9, (row + (side < 0 ? 2 : 0)) % 3, 6)
+      const p3 = b.shore(side, d + b.rand(-26, 26), m3r * 1.25, b.rand(128, 182))
+      if (row % 5 === 2 && !overlaps(p3, m3r * 1.15)) {
+        craft.fanRidge(p3, m3r * 2.3, m3h * 0.62, m3r * 1.1, b.rand(-0.3, 0.3), (row + 1) % 3)
+      } else if (row % 5 === 4 && !overlaps(p3, m3r * 1.05)) {
+        craft.plateau(p3, m3r * 0.98, m3h * 0.58, (row + 2) % 3, 0)
+      } else {
+        placeMountainClear(p3, side, m3r, m3h, row * 3.17 + side * 1.9, (row + (side < 0 ? 2 : 0)) % 3, 6)
+      }
 
-      // Row 4: Deep horizon monumental origami peaks (extra 205 - 295 m).
+      // Row 4: Deep horizon monumental origami peaks & wide fan ridges (extra 215 - 300 m).
       if (row % 2 === 0 || inCanyon) {
         const m4r = b.rand(72, 98)
         const m4h = b.rand(135, 208)
-        const p4 = b.shore(side, d + b.rand(-34, 34), m4r * 1.25, b.rand(208, 288))
-        craft.mountain(p4, m4r, m4h, row * 4.71 + side * 2.3, (row + 1) % 3, 6)
+        const p4 = b.shore(side, d + b.rand(-34, 34), m4r * 1.25, b.rand(215, 296))
+        if (row % 6 === 4) {
+          craft.fanRidge(p4, m4r * 2.2, m4h * 0.65, m4r * 1.05, b.rand(-0.25, 0.25), (row + 1) % 3)
+        } else {
+          placeMountainClear(p4, side, m4r, m4h, row * 4.71 + side * 2.3, (row + 1) % 3, 6)
+        }
       }
 
       // Row 5: Far pastel skyline ridges (extra 315 - 400 m) to fill high-jump vistas.
