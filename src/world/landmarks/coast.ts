@@ -1,3 +1,4 @@
+import { port, signalTower } from './port'
 import { add, Landscape, mix, radial, TAU, type P } from './kit'
 import { flock, foam, mound } from './island'
 
@@ -136,6 +137,8 @@ function turbine(b: Landscape, p: P, h: number, roll: number) {
   b.cone(add(p, 0, h * 0.14, 0), 2.71, h * 0.86, 1.33, 0xe6edf1)
   b.box(add(hub, 0, -2, -3.4), 4, 4.8, 8, 0xecebe9)
   b.rock(add(hub, 0, 0, 1.23), 2.36, 2.36, 2.76, 0xdddccd)
+  // Give the rotor its own pivot while keeping the tower in the static batch.
+  b.section()
   for (let i = 0; i < 3; i++) {
     const a = roll + i * TAU / 3
     const blade = (length: number, width: number) => add(hub,
@@ -145,6 +148,14 @@ function turbine(b: Landscape, p: P, h: number, roll: number) {
     b.quad(blade(0, -0.013), blade(0, 0.013), wide, heel, 0xe4f6fd)
     b.quad(heel, wide, blade(0.39, 0.017), blade(0.39, -0.006), 0xffffff)
     b.tri(blade(0.39, -0.006), blade(0.39, 0.017), blade(0.48, 0), red)
+  }
+  b.section()
+  const rotor=b.group.children.at(-1)!
+  rotor.name='Offshore rotor'
+  rotor.userData.spin=(time:number)=>{
+    const a=time*(.39+18/h)
+    rotor.rotation.z=a
+    rotor.position.set(hub[0]*(1-Math.cos(a))+hub[1]*Math.sin(a),hub[1]*(1-Math.cos(a))-hub[0]*Math.sin(a),0)
   }
 }
 
@@ -214,46 +225,121 @@ function jetty(b: Landscape, start: P, end: P) {
   }
 }
 
-export function coast(b: Landscape) {
-  const side = b.variant === 1 ? -1 : 1
-  const head = b.shore(side, b.variant ? 99 : 89, 36, 1)
-  const platform = island(b, head, 36, 32, true)
-  lighthouse(b, platform, 0.94)
-  for (let i = 0; i < 4; i++) {
-    const angle = (i + 0.28) * 1.57
-    palm(b, radial(platform, 12, 0, angle), b.rand(10, 17), angle, true)
+// Stilt houses sit on their own jetty. Alternate thatch and blue awnings
+// distinguish these over-water villas from the houses on the upper cliffs.
+function lagoon(b:Landscape,p:P) {
+  for(let i=-2;i<=2;i++){
+    const q=add(p,6*Math.cos(i),0,15*i)
+    const at=(x:number,y:number,z:number)=>add(q,x,y,z)
+    for(const x of [-5,5])for(const z of [-5,5]) {
+      b.pole(at(x,-1,z),at(x,8.4,z),.39,0x684638)
+      b.pole(at(x,0,z),at(-x,3,z),.21,0x6a4830)
+    }
+    b.box(at(0,3,0),14,.85,13,0xc88847)
+    b.box(at(0,3.8,0),10,4.7,9,0xffcf82)
+    b.box(at(0,4.2,0),10.18,3.31,9.21,0x0d5367)
+    for(const x of [-4,-2,2,4]) b.box(at(x,4,0),.32,4,9.42,white)
+    for(let n=0;n<6;n++) {
+      const r=10.14-1.42*n
+      b.cone(at(0,8.34+n*.91,0),r,1.14,r-1.6,i%2?0x088898:0xdc8138,4,0,0,false)
+    }
+    for(const dir of [-1,1]) {
+      b.pole(at(dir*6,5.3,-6),at(dir*6,5.3,6),.16,white)
+      for(let j=-6;j<=6;j+=2)b.pole(at(dir*6,3.8,j),at(dir*6,5.38,j),.1,white)
+    }
+    if(i<2)b.box(at(0,3,7.5),4,.72,3,0xa66035)
   }
+}
 
-  // A pair of palms brackets the opening view without blocking the first bend.
-  const shelf = b.shore(-side, 19, 20, b.variant ? 0 : 9)
-  const crown = island(b, shelf, 21, b.variant ? 34 : 37, true)
-  palm(b, add(crown, 4 * side, 0, -4), 24, side === 1 ? 0.1 : Math.PI, true)
-  palm(b, add(crown, -5 * side, 0, 3), 18, side === 1 ? 3.5 : 0, true)
-  palm(b, add(crown, side, 0, -1), 15, 1.5, true)
-  const harbor = b.shore(-side, 142, 41, 12)
-  const hill = island(b, harbor, 39, 17, true)
-  village(b, hill, 39)
-  for (let i = 0; i < 6; i++) {
-    const a = i * TAU / 6
-    palm(b, radial(hill, 13, 0, a), b.rand(12, 23), a)
+function cottage(b:Landscape,p:P,k:number,paint:number) {
+  const at=(x:number,y:number,z:number)=>add(p,x*k,y*k,z*k)
+  b.box(p,11*k,5*k,7*k,white)
+  for(const sign of [-1,1]){
+    b.quad(at(-6,4.76,sign*4),at(6,4.76,sign*4),at(6,8,0),at(-6,8,0),paint)
+    b.tri(at(sign*5.5,5,-3.5),at(sign*5.5,5,3.5),at(sign*5.5,8,0),white)
+    for(const x of [-3.6,0,3.6]){
+      b.box(at(x,1,3.53*sign),1.84*k,2.52*k,.24*k,iron)
+      b.glow.box(at(x,1.3,3.67*sign),1.38*k,1.8*k,.15*k,0xffcb73)
+      b.box(at(x,1.25,3.78*sign),.16*k,2*k,.12*k,white)
+    }
   }
-  if (b.variant === 1) jetty(b, harbor, b.shore(-side, 72, 10))
-  if (b.variant === 0) {
-    // Keep the taller sail visible above the desktop map title.
-    yacht(b, [-4, 0, -112], 1.28, 0.35, 0xff6935)
-    yacht(b, [12, 0, -138], 0.81, -0.28, 0x318bd0)
-  } else if (b.variant === 1) {
-    yacht(b, b.shore(-side, 77, 12, 27), 1.28, 0.35, 0xff6935)
-    yacht(b, b.shore(-side, 98, 10, 61), 1.14, -0.28, 0x318bd0)
-  } else {
-    yacht(b, b.shore(-side, 80, 10, 13), 1.28, 0.35, 0xff6935)
-    yacht(b, b.shore(-side, 86, 9, 66), 0.81, -0.28, 0x318bd0)
+  b.box(at(3,6.1,-.72),1.34*k,3.33*k,k,white)
+}
+
+function offshore(b:Landscape) {
+  // A cool Atlantic headland, with bands of dark rock under the grass.
+  for(let i=0,d=52;d<b.end+164;d+=87,i++) {
+    for(const side of [-1,1]){
+      const near=side===(i%2===0?-1:1)
+      const r=near?35:74,h=near?b.rand(24,56):b.rand(65,118)
+      const foot=b.shore(side,d,r,near?2:115)
+      const top=mound(b,foot,r,[[1,-2,0,.62],[.89,6,0x435361,.81],[.81,h*.79,0x555761,1],
+        [.77,h*.85,0x44404c,.84],[.75,h*.94,0x6e6f64,.93],[.71,h,0x889c43,1.24]],16)
+      for(let j=0;j<20;j++){
+        const a=TAU*j/20
+        const base=radial(foot,r*.81,0,a)
+        b.cone(base,b.rand(4,8),h*b.rand(.24,.91),3,b.pick([0x535360,0x6a675e,0x354854]),6)
+      }
+      foam(b,foot,r,14)
+      // Heather and pale boulders pick out the eroded rim of each cliff.
+      for(let j=0;j<58;j++) {
+        const a=j*2.41
+        const base=radial(top,r*b.rand(.33,.63),-.55,a)
+        const size=b.rand(.76,3.2)
+        b.rock(base,size*1.35,size,size,b.pick([0x375845,0x697f36,0x395244,0x8c9853,0x78546c]))
+      }
+      if(i===0 && near) {
+        lighthouse(b,top,1.08)
+        cottage(b,add(top,10,0,-4),1.23,0xa43728)
+      } else if(i%3===2 || !near && i%4===0) {
+        for(let j=-1;j<=1;j++)cottage(b,add(top,j*13,0,Math.sin(j)*4),1,b.pick([0xb43e2d,0x294656,0x237476]))
+      }
+      if(i%3===0)flock(b,add(top,0,14,0),11)
+    }
+    if(i%4===3)b.section()
   }
-  if (b.variant === 2) {
-    turbine(b, b.shore(-1, 128, 45, 50), 90, 0.15)
-    turbine(b, b.shore(-1, 195, 40, 84), 80, -0.44)
-    turbine(b, b.shore(-1, 261, 38, 89), 76, 1.12)
+  b.section()
+  // Keep the entire swept disk clear of the route, including the blade tips.
+  for(let i=0;i<10;i++) {
+    const d=93+i*174
+    const h=b.rand(74,114)
+    const side=i%2===0?1:-1
+    turbine(b,b.shore(side,d,h*.51,7),h,i*.77)
   }
+}
+
+export function coast(b: Landscape) {
+  if(b.variant===2)return offshore(b)
+  if(b.variant===1){
+    port(b)
+    signalTower(b,b.shore(1,84,12,8))
+    for(let i=0;i<9;i++){
+      const d=78+153*i
+      yacht(b,b.shore(i%2?1:-1,d,12),b.rand(.81,1.46),i*.45,red)
+      flock(b,add(b.shore(1,d,27),0,46,-7),8)
+    }
+    return
+  }
+  const side=1
+  const head=b.shore(side,89,36,1)
+  const platform=island(b,head,36,32,true)
+  lighthouse(b,platform,.94)
+  for(let i=0;i<4;i++){
+    const a=(i+.28)*1.57
+    palm(b,radial(platform,12,0,a),b.rand(10,17),a,true)
+  }
+  const shelf=b.shore(-side,19,20,9)
+  const crown=island(b,shelf,21,37,true)
+  palm(b,add(crown,4,0,-4),24,.1,true)
+  palm(b,add(crown,-5,0,3),18,3.5,true)
+  palm(b,add(crown,1,0,-1),15,1.5,true)
+  const harbor=b.shore(-side,142,41,12)
+  const hill=island(b,harbor,39,17,true)
+  village(b,hill,39)
+  for(let i=0;i<6;i++)palm(b,radial(hill,13,0,i*TAU/6),b.rand(12,23),i*TAU/6)
+  yacht(b,[-4,0,-112],1.28,.35,0xff6935)
+  yacht(b,[12,0,-138],.81,-.28,0x318bd0)
+  lagoon(b,b.shore(-1,76,33,12))
   flock(b, add(head, -side * 38, 64, -43), 7)
   flock(b, add(hill, 0, 28, -24), 5)
   b.section()
@@ -274,8 +360,8 @@ export function coast(b: Landscape) {
       yacht(b, b.shore(-sign, d, 12), b.rand(0.91, 1.68), b.rand(-0.5, 0.5), b.pick([red, white, 0xffbc38]))
       flock(b, add(crest, -sign * 24, 52, -22), 6)
     }
-    if (b.variant === 1 && i % 4 === 2) jetty(b, pos, b.shore(sign, d - 56, 11))
-    if (b.variant === 2 && i % 3 === 1) turbine(b, b.shore(-sign, d, 29), 58, i * 0.63)
+    if(i%3===1)lagoon(b,b.shore(-sign,d,35))
+    if(i%4===2)jetty(b,pos,b.shore(sign,d-45,12))
     const far = b.shore(-sign, d + 45, 45, b.rand(62, 125))
     const peak = b.rand(27, 72)
     // Break the horizon with lower stacks and vegetation spilling over rock.

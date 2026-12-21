@@ -1,4 +1,5 @@
-import { add, Landscape, radial, TAU, type P } from './kit'
+import { ship } from './port'
+import { add, Landscape, mix, radial, TAU, type P } from './kit'
 import { islandSnow } from './snow'
 import { mound } from './island'
 
@@ -113,12 +114,99 @@ function berg(b: Landscape, p: P, r: number, h: number) {
   }
 }
 
+// Shape each serac as an irregular, leaning prism with a jagged snow lip.
+// Neighbouring columns have shared roots and separate blue faces.
+function seracs(b:Landscape,p:P,k:number) {
+  for(let i=0;i<18;i++) {
+    const foot=radial(p,k*b.rand(0,20),-3,i*2.39)
+    const h=k*b.rand(23,69)
+    const w=b.rand(4,8)*k
+    const tip=radial(foot,w*.96,h,i*1.93)
+    const tint=b.pick([0x009dca,0x33d6ea,0x67d9ff,0x479edd])
+    const ring=(j:number,t:number)=>radial(mix(foot,tip,t),
+      w*(1.17-.53*t),w*.55*Math.sin(j*TAU/5+i)*t,j*TAU/5)
+    for(let n=0;n<5;n++){
+      const lo=ring(n,0),hi=ring(n,.9)
+      b.quad(lo,ring(n+1,0),ring(n+1,.9),hi,tint,.24,1.35)
+      b.quad(hi,ring(n+1,.9),ring(n+1,1),ring(n,1),0xc4faff,.68,1.27)
+      b.tri(tip,ring(n,1),ring(n+1,1),0xffffff)
+      if(n%2)b.pole(ring(n,.31),hi,.23*k,0x9beaff,.12)
+    }
+  }
+}
+
+function iceVault(b:Landscape,d:number) {
+  const x=b.shore(-1,d,16,6)[0],z=b.shore(1,d,16,6)[0]
+  const mid=(x+z)/2,r=(z-x)/2
+  const height=Math.max(...b.route.filter(f=>Math.abs(f.z+d)<20).map(f=>f.y),22)+45
+  for(const u of [x,z]) {
+    const foot:P=[u,-2,-d]
+    b.cone(foot,15,height,11,0x28bfe2,9)
+    for(let i=0;i<14;i++){
+      const base=radial(foot,12,0,i*TAU/14)
+      b.cone(base,3.8,height*b.rand(.61,1.2),1.9,b.pick(ice),5)
+    }
+  }
+  for(let j=0;j<34;j++){
+    const at=(i:number,side:number,y:number):P=>{
+      const t=i/17-1
+      return [mid+t*r,height-16*t*t+y,-d+side*(8+.61*Math.cos(i))]
+    }
+    const a=at(j,-1,0),c=at(j,1,0)
+    b.quad(a,c,at(j+1,1,0),at(j+1,-1,0),0x079bc4)
+    for(const dir of [-1,1]) {
+      b.quad(at(j,dir,0),at(j+1,dir,0),at(j+1,dir,11),at(j,dir,11),b.pick(ice),.51,1.21)
+      b.cone(at(j,dir,0),b.rand(.47,1.65),-b.rand(2,12),0,0x99f4ff,5)
+    }
+    b.quad(at(j,-1,11),at(j,1,11),at(j+1,1,11),at(j+1,-1,11),white)
+  }
+}
+
+function glacier(b:Landscape) {
+  for(const d of [157,612,1188,1521])iceVault(b,d)
+  for(let d=62,i=0;d<b.end+140;d+=62,i++) {
+    for(const side of [-1,1]){
+      const k=b.rand(.76,1.32)
+      seracs(b,b.shore(side,d,31*k),k)
+      const peak=b.shore(side,d+26,74,46)
+      islandSnow(b,peak,83,b.rand(96,208),true,true)
+      for(let j=0;j<6;j++){
+        const point=b.shore(side,d+5*j,1,b.rand(-9,6))
+        b.cone(point,b.rand(3,8),b.rand(.3,1.8),4.3,0xe3fbff,6)
+      }
+    }
+    if(i%3===0)b.section()
+  }
+}
+
+// Concentric brass hoops mark the astronomy terraces. Each ring sits in
+// its own plane, with the smaller planets fixed to its orbital rail.
+function armillary(b:Landscape,p:P,k:number) {
+  const centre=add(p,0,24*k,0)
+  b.cone(p,k*8,k*6,k*5,steel,12)
+  b.cone(add(p,0,6*k,0),k*3,k*18,k*2,0xd78d43,9)
+  b.glow.rock(centre,5*k,5*k,5*k,0xffbb60)
+  for(let i=0;i<4;i++){
+    const ring=(n:number)=>{
+      const a=TAU*n/48, tilt=.34+i*.74, r=(12+i*2.32)*k
+      return add(centre,r*Math.cos(a),r*Math.sin(a)*Math.sin(tilt),r*Math.sin(a)*Math.cos(tilt))
+    }
+    for(let j=0;j<48;j++) {
+      b.glow.pole(ring(j),ring(j+1),.26*k,i%2?0xd293ff:0xffbb63)
+      if(j%8===0)b.glow.rock(ring(j),.55*k,.55*k,.55*k,0xffe6be)
+    }
+    b.glow.rock(ring(17+i*8),1.72*k,1.72*k,1.72*k,ice[i])
+  }
+}
+
 export function aurora(b: Landscape) {
+  if(b.variant===1)return glacier(b)
   const sign = b.variant === 2 ? -1 : 1
-  const lookout = islandSnow(b, b.shore(sign, 127, 44), 44, 35, true)
+  const lookout = islandSnow(b,b.shore(sign,b.variant===0?187:127,44),44,35,true)
   if (b.variant === 2) {
     observatory(b, lookout)
     lab(b, add(lookout, 1, 0, 16), 0.86)
+    armillary(b,add(lookout,3,0,-23),1.27)
   } else {
     dish(b, lookout, 1.58, b.variant ? 2.99 : 2.37, 0.59)
     lab(b, add(lookout, 1, 0, 13), 1.18)
@@ -129,7 +217,11 @@ export function aurora(b: Landscape) {
     b.rock(foot, 3.8, 2.9, 3.8, 0xa2d7ec)
     if (Math.sin(a) < 0.1) crystal(b, foot, 2, 10 + 3 * Math.cos(a * 2), a, 0x7af6f3)
   }
-  berg(b, b.shore(-sign, 59, 35), 35, 29)
+  if(b.variant===0) {
+    ship(b,b.shore(1,99,36),true)
+    berg(b,b.shore(-1,56,35),35,26)
+  }
+  else berg(b,b.shore(-sign,78,35,11),35,21)
   berg(b, b.shore(-sign, 180, 51, 56), 51, 51)
 
   for (let d = 49, i = 0; d < b.end + 140; d += 79, i++) {
@@ -137,21 +229,39 @@ export function aurora(b: Landscape) {
     const h = b.rand(19, 43)
     if (i >= 2) {
       const p = b.shore(side, d, 39)
-      if (i % 5 === 3) {
+      if(b.variant===0 && i%4===2) {
+        const base=islandSnow(b,p,37,8,true)
+        for(let j=-1;j<=1;j++){
+          const q=add(base,10*j,0,Math.sin(j)*4)
+          b.cone(q,5.63,8.52,.83,j?0xeb5030:0xe9aa39,9)
+          b.glow.tri(add(q,-2,0,5.61),add(q,2,0,5.61),add(q,0,5,3),0xffcf61)
+          b.pole(q,add(q,0,11,0),.15,steel)
+        }
+      } else if(b.variant===0 && i%5===1) {
+        ship(b,b.shore(side,d,47),true)
+      } else if (i % 5 === 3) {
         const hill = islandSnow(b, p, 39, h, true)
         if (b.variant === 2 && i % 2 === 0) observatory(b, hill)
         else {
           lab(b, add(hill, 0, 0, 7), 1.14)
           dish(b, add(hill, 3, 0, -6), 0.84, 1.57 + side * 0.78, 0.4)
         }
-      } else berg(b, p, 39, h)
+      } else if(b.variant===2 && i%4===0)armillary(b,islandSnow(b,p,39,h,true),1.47)
+      else berg(b,p,39,h)
+    }
+    // Ice shelves catch a thin blue stripe below the snow at the waterline.
+    if(b.variant===0)for(let j=0;j<4;j++) {
+      const centre=b.shore(side,d+j*23,36,64)
+      const h=b.rand(9,28)
+      mound(b,centre,38,[[1,-2,0,.4],[.88,h*.68,0x1956a2,.78],
+        [.94,h*.84,0x6deffe,1],[.84,h,0xeaffff,1.22]],12)
     }
     const back = b.shore(-side, d + 45, 59, b.rand(33, 87))
     islandSnow(b, back, 68, 1.9 * h, true, true)
     if (i % 3 === 1) berg(b, add(back, side * 34, 0, -13), 35, h)
 
     // Drifting floes sit almost flush with the water between the taller bergs.
-    const count = b.variant === 1 ? 18 : 8
+    const count = b.variant===0 ? 17 : 8
     for (let j = 0; j < count; j++) {
       const start = b.shore(j % 2 ? 1 : -1, d + b.rand(-35, 35), 4, b.rand(-15, 78))
       const size = b.rand(3, 14)

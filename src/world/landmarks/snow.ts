@@ -24,9 +24,16 @@ function summit(b: Landscape, p: P, r: number, h: number, ice: boolean) {
     const dark = ice ? 0x3e84c2 : 0x525c72
     const rock = ice ? 0x69d5ec : 0x8997af
     const white = ice ? 0xb9fdff : 0xf3faff
-    b.quad(a.base, c.base, c.cliff, a.cliff, dark, 0.57, shade)
+    // Carry the rock facets down to the valley floor in staggered spurs.
+    const rib=radial(mix(a.cliff,c.base,.42),r*.062,0,phase+(j+.5)*TAU/n)
+    b.tri(a.base,c.base,rib,dark,.55,.72,shade)
+    b.tri(a.base,a.cliff,rib,dark,.64,shade,.79)
+    b.tri(c.base,c.cliff,rib,rock,.49,.78,.62)
+    b.tri(a.cliff,c.cliff,rib,dark,shade,1,.69)
     b.tri(a.cliff, c.cliff, c.snow, rock, shade * 0.92, shade, 0.96)
-    b.tri(a.cliff, c.snow, a.snow, rock, shade, 1, 0.98)
+    const tongue=mix(a.cliff,c.snow,.5+.28*Math.sin(j+phase))
+    b.tri(a.cliff,tongue,a.snow,rock,shade,.74,1)
+    b.tri(tongue,c.snow,a.snow,j%3===0?white:rock,.78,1,1.08)
     b.quad(a.snow, c.snow, c.ridgeLine, a.ridgeLine, white, shade * 0.92, 1)
     b.tri(a.ridgeLine, c.ridgeLine, peak, j % 5 === 0 ? rock : white, 1, 1, 1.16)
   }
@@ -36,14 +43,15 @@ function summit(b: Landscape, p: P, r: number, h: number, ice: boolean) {
 // Snow settles on the upper ledges, leaving darker vertical faces exposed.
 export function islandSnow(b: Landscape, p: P, r: number, h: number, ice: boolean, peak = false) {
   if (peak) return summit(b, p, r, h, ice)
+  const meadow=b.variant===2 && !ice
   const rock = ice ? 0x377fbb : 0x536375
   const cliff = ice ? 0x79dce8 : 0x7b8490
-  const cap = ice ? 0xc8ffff : 0xf9fcff
+  const cap = ice ? 0xc8ffff : meadow ? 0x97bc49 : 0xf9fcff
   const top = mound(b, p, r, [
     [1, -4, 0, 0.54],
     [0.83, h * 0.32, rock, 0.81],
     [0.72, h * 0.67, cliff, 0.97],
-    [0.6, h * 0.89, rock, 0.77],
+    [0.6, h * 0.89, meadow ? 0x42673a : rock, 0.77],
     [0.55, h, cap, 1.04],
   ])
   for (let j = 0; j < 13; j++) {

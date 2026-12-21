@@ -1,0 +1,67 @@
+import type { MeshLambertMaterial, Texture } from 'three'
+import type { Course } from '../../game/types'
+
+// Sample in world metres so a seam crosses adjacent faces at the same height.
+// Use the sky's existing noise texture and let Three handle shadows and fog.
+export function finishSurfaces(material: MeshLambertMaterial, course:Course, grain:Texture) {
+  const volcanic=course.id==='viper-canyon'
+  const finish = {
+    desert:`
+      float strata=pos.y*.64+coarse*2.7+.09*(pos.x+pos.z)+fine*.18;
+      float layer=.5+.5*cos(strata*6.283);
+      float exposed=smoothstep(.02,.19,color.r-color.b)*(1.-smoothstep(.2,.8,abs(normalize(cross(dFdx(pos),dFdy(pos))).y)));
+      color*=1.+exposed*(.14*layer-.08+.17*(coarse-.5));
+      color+=exposed*vec3(.052,.026,.013)*pow(layer,7.);
+    `,
+    alpine:`
+      float snow=smoothstep(.44,.8,color.b);
+      color=mix(color*vec3(.89,.94,1.),color*vec3(1.,1.,1.04),snow);
+      color+=snow*vec3(.082,.117,.14)*smoothstep(.55,.78,fine);
+      color*=1.+(1.-snow)*.25*(coarse-.5);
+    `,
+    aurora:`
+      float glacier=smoothstep(.12,.42,color.b-color.r);
+      float vein=abs(fract(pos.y*.106+coarse*.84+pos.x*.036+pos.z*.07)-.5);
+      color+=glacier*vec3(.06,.32,.38)*(1.-smoothstep(.008,.045,vein));
+      color*=1.+.33*(coarse-.5);
+    `,
+    coast:`
+      float green=smoothstep(.01,.19,color.g-color.r);
+      color*=1.+.36*green*(fine-.5);
+      color+=green*vec3(.09,.12,.021)*smoothstep(.56,.85,coarse);
+      color+=vec3(.01,.066,.074)*exp(-abs(pos.y-1.6)*.32);
+    `,
+    sakura:`
+      float petal=smoothstep(.24,.57,color.r-color.g)*smoothstep(.13,.44,color.b);
+      color+=petal*vec3(.3,.15,.22)*smoothstep(.58,.8,fine);
+      color*=1.+.3*(coarse-.5);
+    `,
+    city:`
+      float lintel=abs(fract(pos.y*.22)-.5);
+      color*=.9+.22*smoothstep(.01,.062,lintel);
+      color+=vec3(.017,.011,.036)*fine;
+    `,
+    venice:'',cloud:'',grove:'',
+  }[course.theme]
+  if(!finish)return
+  material.customProgramCacheKey=()=>volcanic?'basalt':course.theme
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.surfaceNoise={value:grain}
+    shader.vertexShader='varying vec3 landscapePoint;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nlandscapePoint=position;')
+    shader.fragmentShader='varying vec3 landscapePoint; uniform sampler2D surfaceNoise;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>',`#include <color_fragment>
+      {
+        vec3 pos=landscapePoint;
+        vec2 uvRock=pos.xz+pos.y*vec2(.31,.85);
+        float coarse=texture2D(surfaceNoise,uvRock*.00087).r;
+        float fine=texture2D(surfaceNoise,uvRock*.008).r;
+        vec3 color=diffuseColor.rgb;
+        ${finish}
+        float nearView=1.-smoothstep(38.,176.,length(pos-cameraPosition));
+        color*=1.+.105*(fine-.5);
+        diffuseColor.rgb=mix(diffuseColor.rgb,color,nearView);
+        ${volcanic?`totalEmissiveRadiance+=vec3(.85,.055,.006)*exp(-abs(pos.y)*.132)*(.32+coarse);`:''}
+      }`)
+  }
+}

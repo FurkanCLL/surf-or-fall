@@ -1,3 +1,4 @@
+import { lightbox, midway, stationHall } from './nightlife'
 import { add, Landscape, mix, radial, TAU, type P } from './kit'
 import { Windows } from './cityGlass'
 import { tower } from './cityBlocks'
@@ -122,6 +123,22 @@ function harbour(b: Landscape, glass: Windows) {
 
 export function city(b: Landscape) {
   const glass = new Windows()
+  // Keep the new landmarks in front of the second line of towers.
+  const piers=[68,264,670,1025]
+  const halls=[250,772,1200,1640,1944]
+  if(b.variant===0) {
+    for(const [i,d] of piers.entries()){
+      const side=i%2?1:-1
+      midway(b,b.shore(side,d,34),side)
+    }
+  } else if(b.variant===1){
+    lightbox(b,[46,72,-44],1.28,1)
+    lightbox(b,[-39,52,-20],1.04,0)
+    lightbox(b,[53,43,-42],.93,2)
+  } else {
+    for(const d of halls)stationHall(b,d)
+  }
+  b.section()
   harbour(b,glass)
   const trains = [128,528,917,1375,1870]
   const stalls = [362,775,1303]
@@ -136,7 +153,7 @@ export function city(b: Landscape) {
       const z = d+side*7
       let special = z<202
       if (b.variant===0) {
-        if (bridges.some(s=>Math.abs(s-z)<30)) special=true
+        if (bridges.some(s=>Math.abs(s-z)<30) || piers.some(s=>Math.abs(s-z)<53)) special=true
         if (side===1 && i===13) {
           wheel(b,b.shore(side,z,42),side)
           special=true
@@ -148,7 +165,7 @@ export function city(b: Landscape) {
           special=true
         }
       } else {
-        if (trains.some(s=>Math.abs(s-z)<28)) special=true
+        if (trains.some(s=>Math.abs(s-z)<28) || halls.some(s=>Math.abs(s-z)<52)) special=true
         if ((i===9 || i===27 || i===37) && side===(i===27 ? 1 : -1)) {
           station(b,b.shore(side,z,28),b.rand(65,102))
           special=true
@@ -170,6 +187,10 @@ export function city(b: Landscape) {
           if (style===0) style=3
         }
         tower(b,glass,p,r,height,side,layer,style)
+        if(b.variant===1 && layer===0 && height>42 && i%4!==0) {
+          const index=(i+(side===1?2:1))%4
+          lightbox(b,add(p,-side*r*.28,height*.64,r+2),.98,index)
+        }
       }
     }
     // A group contains about 200 metres of quay and its nearest crossings.

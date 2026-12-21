@@ -17,6 +17,7 @@ const view = new View(document.querySelector('canvas'),profile.settings)
 // Inspect an exact station without a real-time run or any production debug hooks.
 window.frameAt = (index,s=-1) => {
   const course = courses[index]
+  view.resize()
   view.load(course)
   const rider = new Ride(course,'view')
   while (rider.s < s && !rider.finished && !rider.falls) rider.step(pilot(rider))

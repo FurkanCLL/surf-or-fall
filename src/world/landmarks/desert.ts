@@ -1,3 +1,4 @@
+import { badlands, desertTown } from './basins'
 import { add, Landscape, radial, TAU, type P } from './kit'
 import { flock, mound } from './island'
 
@@ -120,14 +121,12 @@ function stack(b: Landscape, p: P, k: number) {
 }
 
 export function desert(b: Landscape) {
-  const side = b.variant === 1 ? 1 : -1
+  if(b.variant===1)return desertTown(b)
+  if(b.variant===2)return badlands(b)
+  const side = -1
   const intro = mesa(b, b.shore(side, 102, 47), 47, 33)
-  if (b.variant === 0) arch(b, intro, 1.09, side * 0.52)
-  if (b.variant === 1) windpump(b, intro, 37)
-  if (b.variant === 2) {
-    stack(b, add(intro, 8, 0, 6), 1.29)
-    stack(b, add(intro, -12, 0, -4), 0.95)
-  }
+  arch(b,intro,1.09,side*.52)
+  windpump(b,b.shore(1,153,23),53)
   flock(b, add(intro, 0, 49, 4), 7)
   const corner = mesa(b, b.shore(-side, 33, 22), 22, 43)
   cactus(b, corner, 17, -side * 0.52)
@@ -135,8 +134,7 @@ export function desert(b: Landscape) {
   for (let d = 13, i = 0; d < b.end + 115; d += 81, i++) {
     for (const sign of [-1, 1]) {
       const back = b.shore(sign, d + 47, 64, b.rand(29, 95))
-      const scale = b.variant === 1 ? 0.69 : 1
-      const h = b.rand(49, 115) * scale
+      const h = b.rand(49,115)
       const crown = mesa(b, back, 65, h)
       if (i % 3 === 0) {
         // Narrow, eroded sandstone spires above the skyline.
@@ -153,11 +151,11 @@ export function desert(b: Landscape) {
       if (!i || (i === 1 && sign === side)) continue
       const r = b.rand(28, 43)
       const close = b.shore(sign, d + sign * 21, r, b.rand(0, 6))
-      const tall = b.variant === 2 ? 18 : 0
-      const ledge = mesa(b, close, r, b.rand(12, 52) + tall)
+      const ledge = mesa(b,close,r,b.rand(12,52))
+      if (i%5===1 && sign===side)stack(b,ledge,.78)
       if (i % 5 === 3 && sign === -side) {
-        if (b.variant === 1 && i % 2 === 0) windpump(b, ledge, 26)
-        else arch(b, ledge, 0.62, sign * 0.75)
+        if(i%2===0)windpump(b,ledge,26)
+        else arch(b,ledge,.62,sign*.75)
         flock(b, add(ledge, -sign * 18, 41, 0), 5)
       }
     }

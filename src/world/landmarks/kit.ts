@@ -1,6 +1,7 @@
+import { finishSurfaces } from './surfaces'
 import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group,
-  Mesh, MeshBasicMaterial, MeshLambertMaterial,
+  Mesh, MeshBasicMaterial, MeshLambertMaterial, type Texture,
 } from 'three'
 import type { Course, Frame } from '../../game/types'
 
@@ -152,8 +153,9 @@ export class Landscape extends Facets {
   private solid = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
   private bright = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
 
-  constructor(readonly course: Course) {
+  constructor(readonly course: Course, grain?:Texture) {
     super()
+    if (grain) finishSurfaces(this.solid,course,grain)
     this.state = course.seed >>> 0
     this.end = -course.frame(course.length).z
     this.variant = ['Easy', 'Medium', 'Hard'].indexOf(course.grade)

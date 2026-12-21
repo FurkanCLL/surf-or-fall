@@ -46,6 +46,24 @@ function release(scene: Scene) {
   scene.clear()
 }
 
+// Portrait crops need their own sightlines. Keep the main landmark in
+// the gap between the centered crest and the controls below the ramp.
+// Each entry gives camera X, height over the start, distance back and yaw.
+const portraitViews: Record<string,[number,number,number,number]> = {
+  'sunset-bay':[-16,22,32,-.53],
+  breakwater:[15,19,29,.26],
+  typhoon:[-12,18,42,-.57],
+  snowline:[21,20,37,.38],
+  avalanche:[-20,20,37,-.29],
+  'red-mesa':[-14,20,40,-.122],
+  'dry-river':[26,19,38,.22],
+  bloom:[-16,16,35,-.17],
+  'torii-pass':[24,15,37,.64],
+  'polar-night':[17,15,42,.265],
+  eventide:[11,15,39,.047],
+  'night-shift':[-15,18,28,-.48],
+}
+
 export class View {
   private renderer: WebGLRenderer
   private scene = new Scene()
@@ -53,6 +71,7 @@ export class View {
   private course!: Course
   private air?: ReturnType<typeof makeAtmosphere>
   private weather?: ReturnType<typeof makeMotion>
+  private rotors: Array<(time:number)=>void> = []
   private swimmers: Array<(time:number)=>void> = []
   private line?: Mesh
   private scale = 1
@@ -97,12 +116,15 @@ export class View {
     this.scene.fog = new FogExp2(style.haze,density)
     this.air = makeAtmosphere(course,style)
     this.weather = makeMotion(course)
-    const scenery = makeScenery(course)
+    const scenery = makeScenery(course,this.air.grain)
+    this.rotors = []
     this.swimmers = []
     scenery.traverse(obj => {
+      if(obj.userData.spin)this.rotors.push(obj.userData.spin)
       if (obj.userData.swim) this.swimmers.push(obj.userData.swim)
       if (obj instanceof Mesh && !(obj.material instanceof MeshBasicMaterial)) {
-        obj.castShadow = obj.receiveShadow = true
+        obj.castShadow = !obj.userData.spin
+        obj.receiveShadow = true
       }
     })
     this.scene.add(this.air.group,makeTrack(course,style,this.scene.fog),scenery,this.weather.group)
@@ -139,6 +161,17 @@ export class View {
     if (this.course.theme==='venice') {
       camera.position.set(-10+8*narrow,41,20)
       camera.rotation.set(-.19,-.214,0,'YXZ')
+    }
+    const shot=portraitViews[this.course.id]
+    if(shot && camera.aspect<1) {
+      const t=MathUtils.smoothstep(1-camera.aspect,0,.46)
+      const [x,y,z,yaw]=shot
+      const p=camera.position
+      p.set(MathUtils.lerp(p.x,x,t),MathUtils.lerp(p.y,f.y+y,t),MathUtils.lerp(p.z,z,t))
+      camera.rotation.y=MathUtils.lerp(camera.rotation.y,yaw,t)
+      // Leave space for the crest above the active horizon on tall screens.
+      if(this.course.id==='eventide')camera.rotation.x+=t*.124
+      camera.fov+=t*5
     }
     // A very slow arc gives near scenery parallax without moving the controls.
     if (time && this.settings.motion) {
@@ -195,6 +228,8 @@ export class View {
     if (rider && rider.s>1580 && rider.s<2320 && this.settings.motion) {
       for (const swim of this.swimmers) swim(time)
     }
+    // A cached shadow would leave a stationary blade behind each moving rotor.
+    for(const spin of this.rotors)spin(this.settings.motion ? time : 0)
     this.weather?.update(this.settings.motion && rider ? time : 0,this.renderer.domElement.height,rider?.speed ?? 0,this.boost)
     this.renderer.render(this.scene,this.camera)
   }

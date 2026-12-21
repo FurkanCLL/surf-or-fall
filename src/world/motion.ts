@@ -8,7 +8,7 @@ import type { Course } from '../game/types'
 export function makeMotion(course: Course) {
   const snow = course.theme === 'alpine' || course.theme === 'aurora'
   const bloom = course.theme === 'sakura'
-  const fireflies = course.theme === 'grove'
+  const fireflies = course.theme === 'grove' || course.id==='viper-canyon'
   const group = new Group()
   const geo = new BufferGeometry()
   const cells: number[] = []
@@ -21,8 +21,8 @@ export function makeMotion(course: Course) {
   const material = new ShaderMaterial({
     uniforms: {
       time: { value:0 }, wind: { value:0 }, resolution: { value:1 },
-      tint: { value:new Color(bloom ? 0xffb5cc : 0xffffff) },
-      petals:{ value:+bloom }, sparks:{ value:+fireflies },
+      tint: { value:new Color(course.id==='torii-pass' ? 0xff9a42 : bloom ? 0xffb5cc : 0xffffff) },
+      petals:{ value:+bloom }, sparks:{ value:course.id==='viper-canyon'?2:+fireflies },
     },
     transparent:true, depthWrite:false,
     vertexShader:`
@@ -33,6 +33,7 @@ export function makeMotion(course: Course) {
         angle=time*3.+position.y*26.;
         p+=vec3(cos(angle*.5)*1.1+time*2.,-time*(1.6+position.x*1.2),sin(angle));
         if (sparks>.5) p=position*vec3(78.,38.,78.)+vec3(sin(angle*.32),cos(angle*.53),sin(angle*.4));
+        if(sparks>1.5)p.y+=time*(2.+position.x*2.7);
         vec3 delta=mod(p-cameraPosition,vec3(78.,38.,78.))-vec3(39.,19.,39.);
         vec4 v=viewMatrix*vec4(delta+cameraPosition,1.);
         gl_Position=projectionMatrix*v;
@@ -58,7 +59,7 @@ export function makeMotion(course: Course) {
         if(sparks>.5) {
           float dist=length(v);
           float halo=.45*exp(-dist*3.5)+1.-smoothstep(.08,.27,dist);
-          vec3 amber=mix(vec3(1.,.94,.43),vec3(.39,1.,.83),step(0.,sin(angle)));
+          vec3 amber=sparks>1.5?vec3(1.,.26,.02):mix(vec3(1.,.94,.43),vec3(.39,1.,.83),step(0.,sin(angle)));
           gl_FragColor=vec4(amber,halo*opacity);
           return;
         }

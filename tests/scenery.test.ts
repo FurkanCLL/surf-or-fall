@@ -108,14 +108,25 @@ function inspect(group: Group, course?: Course) {
         mesh.userData.swim(t)
         checkSection(position.array,bins,course.name)
       }
+      // Offshore rotors turn around the hub using an object transform.
+      // Check the swept area in world space, including intermediate angles.
+      if (mesh.userData.spin) for (let t=0;t<14;t+=.25) {
+        mesh.userData.spin(t)
+        mesh.updateMatrix()
+        const swept=mesh.geometry.clone().applyMatrix4(mesh.matrix)
+        checkSection(swept.attributes.position.array,bins,course.name)
+        swept.dispose()
+      }
     }
   }
   // Keep the original cap on smaller scenes. Longer maps have additional
   // frustum-culled sections and the skylines have detailed facades.
   const long = course && (course.length >= 3500 || course.theme==='venice')
   const city = course?.theme === 'city'
-  assert.ok(triangles > 0 && triangles <= (!course || long ? 320_000 : city ? 245_000 : 170_000))
-  assert.ok(group.children.length <= (!course || long ? 55 : city ? 44 : 32))
+  assert.ok(triangles > 0 && triangles <= (!course || long ? 320_000 : city ? 245_000 : 170_000),
+    (course?.name ?? group.name)+' has '+triangles+' scenery triangles')
+  assert.ok(group.children.length <= (!course || long ? 55 : city ? 44 : 32),
+    (course?.name ?? group.name)+' has '+group.children.length+' scenery batches')
   return hash.digest('hex')
 }
 

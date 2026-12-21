@@ -1,3 +1,4 @@
+import { kyoto, parasol } from './kyoto'
 import { add, Landscape, radial, TAU, type P } from './kit'
 import { flock, mound } from './island'
 
@@ -6,6 +7,7 @@ const petals = [0xff94be, 0xffb6cc, 0xffdde3, 0xed639e, 0xffadc3]
 
 function cherry(b: Landscape, p: P, k: number) {
   const phase = b.rand(0, TAU)
+  const canopy = b.variant===1 ? [0xde5624,0xe68c21,0xc73122,0xffb52c] : petals
   const fork = radial(p, k * 0.9, k * 4.1, phase)
   b.cone(p, k * 0.81, k * 4.1, k * 0.42, umber, 6, fork[0] - p[0], fork[2] - p[2])
   // Branches divide beneath layered clusters of blossoms.
@@ -15,17 +17,17 @@ function cherry(b: Landscape, p: P, k: number) {
     const tip = radial(branch, k * 1.31, k * (i ? 1.7 : 3.36), a - 0.48)
     b.pole(fork, branch, 0.55 * k, umber, 0.66)
     b.pole(branch, tip, k * 0.39, umber, 0.32)
-    b.rock(tip, k * 3.3, k * 2.38, k * 3.33, b.pick(petals))
-    b.rock(radial(tip, k * 1.84, k * 0.95, a), k * 2.54, k * 1.92, k * 2.55, b.pick(petals))
+    b.rock(tip, k * 3.3, k * 2.38, k * 3.33, b.pick(canopy))
+    b.rock(radial(tip, k * 1.84, k * 0.95, a), k * 2.54, k * 1.92, k * 2.55, b.pick(canopy))
     // Small sunlit sprays break up the crown of the cherry tree.
     for(let j=0;j<2;j++) {
       const spray=radial(tip,2.32*k,(1.05+.43*Math.cos(i+j))*k,a+j*1.95)
-      b.rock(spray,k*.96,k*.62,k*.91,petals[(i+j)%3])
+      b.rock(spray,k*.96,k*.62,k*.91,canopy[(i+j)%3])
     }
     if (k > 1.46) {
       for (let j = 0; j < 5; j++) {
         const bud = radial(tip, 2.95 * k, k * b.rand(-0.2, 1.26), a + j)
-        b.rock(bud, k * 1.1, k, k, b.pick(petals))
+        b.rock(bud, k * 1.1, k, k, b.pick(canopy))
       }
     }
   }
@@ -131,27 +133,113 @@ function garden(b: Landscape, p: P, r: number, h: number, hero = false) {
   return top
 }
 
+function shrineApproach(b:Landscape,d:number,side:number) {
+  const centre=b.shore(side,d,38)
+  const at=(x:number,y:number,z:number)=>add(centre,x,y,z)
+  // Stone steps and pairs of lanterns lead through successively smaller gates.
+  b.box(at(0,0,-18),44,25,32,0x76504a)
+  for(let n=0;n<28;n++) {
+    const z=30-n*1.25, y=1+.86*n
+    b.box(at(0,0,z),26,y,1.3,0x968577)
+    if(n%7===1) torii(b,at(0,y,z),1.08-n*.009)
+    if(n%4===0)for(const dir of [-1,1]) {
+      const p=at(11.6*dir,y,z)
+      b.cone(p,.73,3,.44,0x635256,5)
+      b.glow.box(add(p,0,3,0),1.71,1.9,1.71,0xffb353)
+      b.cone(add(p,0,4.9,0),2.1,1.54,.12,tile,4)
+    }
+  }
+  pagoda(b,at(0,25,-17),1.55,4)
+}
+
+function temples(b:Landscape) {
+  for(let i=0,d=96;d<b.end+116;i++,d+=104) {
+    const side=i%2===0 ? -1 : 1
+    if(i%3===0)shrineApproach(b,d-16,side)
+    else {
+      const top=garden(b,b.shore(side,d,40),39,b.rand(15,35))
+      if(i%3===1)pagoda(b,top,1.2,3)
+      else torii(b,top,1.23)
+    }
+    const p=b.shore(-side,d,45,34)
+    const top=garden(b,p,47,b.rand(25,49))
+    // Tall tapering pines flank the complex behind the red maples.
+    for(let n=-4;n<=4;n++){
+      const q=add(top,n*4,0,-8)
+      const h=b.rand(18,33)
+      b.cone(q,.78,h,.24,umber,6)
+      for(let j=0;j<4;j++) b.cone(add(q,0,h*(.18+j*.18),0),6-j,h*.46,0,j%2?0x306657:0x154b48,7)
+    }
+    if(i%2===0)bridge(b,b.shore(-side,d,29),.72,1.04)
+    if(i%3===1)b.section()
+  }
+}
+
+// Carp streamers hang from the festival poles, with a folded tail and
+// contrasting bands of scales that follow the bend of the cloth.
+function streamers(b:Landscape,p:P) {
+  b.pole(p,add(p,0,29,0),.24,umber)
+  b.glow.rock(add(p,0,29,0),.54,.59,.56,gold)
+  for(let n=0;n<3;n++) {
+    const k=1.38-.2*n
+    const tint=[0x23537f,0xeb4250,0x2a9388][n]
+    const ring=(j:number,i:number)=>{
+      const a=i*TAU/10,r=(1.61-j*.075)*k
+      return add(p,k*(2+j*1.14),25-7*n+Math.sin(j*.47+n)+r*Math.sin(a),r*Math.cos(a)-j*.26)
+    }
+    for(let i=0;i<10;i++)for(let j=0;j<11;j++){
+      const c=j===0||j===3||j===7 ? 0xffe6be : tint
+      b.quad(ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1),c,.86,1)
+    }
+    for(const dir of [-1,1]){
+      const eye=ring(2,dir===1 ? 0 : 5)
+      b.rock(eye,.61*k,.61*k,.37*k,0xfff1d3)
+      b.rock(add(eye,0,0,dir*.31*k),.37*k,.37*k,.18*k,umber)
+      const tail=ring(11,dir===1?2:7)
+      b.tri(ring(11,0),tail,add(tail,4,dir*1.43,0),tint)
+      b.pole(add(p,0,26-7*n,0),ring(0,dir===1?2:7),.063,umber)
+    }
+  }
+}
+
 export function sakura(b: Landscape) {
-  const sign = b.variant === 1 ? -1 : 1
-  const high = b.variant === 2
-  const hill = garden(b, b.shore(sign, 122, 36), 36, high ? 56 : 27, true)
-  pagoda(b, hill, 1.23, 5)
-  const near = garden(b, b.shore(-sign, 28, 24, 8), 24, high ? 38 : 28)
-  cherry(b, near, 2.36)
-  if (high) bridge(b, b.shore(-sign, 107, 39), 1.28, -0.75)
-  else torii(b, b.shore(-sign, 88, 27, b.variant ? 8 : 0), b.variant === 1 ? 3.1 : 2.24)
+  if(b.variant===1)return temples(b)
+  if(b.variant===2)return kyoto(b,pagoda,bridge)
+  const sign=1
+  streamers(b,b.shore(-1,66,21))
+  const hill=garden(b,b.shore(sign,122,36),36,27,true)
+  pagoda(b,hill,1.23,5)
+  const near=garden(b,b.shore(-sign,28,24,8),24,28)
+  cherry(b,near,2.36)
+  torii(b,b.shore(-sign,88,27),2.24)
   flock(b, add(hill, -sign * 23, 47, 9), 5)
 
   for (let d = 193, i = 0; d < b.end + 100; d += 84, i++) {
     const side = i % 2 ? sign : -sign
     const p = b.shore(side, d, 34)
     const crest = garden(b, p, 34, b.rand(14, 53))
-    if (i % 5 === 2) pagoda(b, crest, 0.97, b.variant === 2 ? 5 : 3)
+    if (i % 5 === 2) pagoda(b,crest,.97,3)
     const q = b.shore(-side, d + 45, 39, b.rand(29, 98))
     garden(b, q, 42, b.rand(34, 86))
-    if (high && i % 4 === 2) bridge(b, b.shore(-side, d, 29), 0.86, -side * 0.73)
-    if (i % 4 === 0 || b.variant === 1) torii(b, b.shore(-side, d, 18), b.rand(0.84, 1.48))
+    if (i%4===2) bridge(b, b.shore(-side, d, 29), 0.86, -side * 0.73)
+    if(i%4===0)streamers(b,add(crest,-8,0,3))
+    if(i%3!==2)for(let n=-1;n<=1;n++){
+      const place=add(crest,8*n,.2,4*Math.cos(n*4))
+      parasol(b,place,1.06,b.pick([0xed454e,0xf5a445,0xad3761]))
+      b.box(add(place,0,.28,1),6,.75,2.3,umber)
+    }
+    if (i%4===0)torii(b, b.shore(-side, d, 18), b.rand(0.84, 1.48))
 
+    // Keep the inlet dotted with a bed of floating leaves.
+    for(let n=0;n<22;n++){
+      const leaf=b.shore(side,d+b.rand(-28,28),1,b.rand(-9,13))
+      const q=add(leaf,0,.27,0)
+      b.cone(q,1.1,.07,1.1,0x579666,7)
+      if(n%3===1)for(let petal=0;petal<6;petal++) {
+        const tip=radial(q,.82,.77,petal*TAU/6)
+        b.tri(q,tip,radial(q,.58,.77,(petal+1)*TAU/6),petals[petal%4])
+      }
+    }
     // Small illuminated paper lanterns mark the channel between islands.
     for (let j = 0; j < 6; j++) {
       const pos = add(b.shore(-side, d + j * 13, 3, b.rand(0, 11)), 0, b.rand(6, 49), 0)

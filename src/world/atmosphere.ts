@@ -45,7 +45,7 @@ const noiseSource = `
 const skyShader = `
   varying vec3 direction;
   uniform vec3 zenith, horizon, glow;
-  uniform float seed, peak, night, polar, forest, metro;
+  uniform float seed, peak, night, polar, forest, metro, planet, storm, neonMoon;
   ${noiseSource}
   void main() {
     vec3 d = normalize(direction);
@@ -76,7 +76,7 @@ const skyShader = `
     }
 
     sky += glow*(.011/(.042+dist)+.24*exp(-dist*14.));
-    float size = polar>.5 ? .028 : .047+forest*.03+metro*.068;
+    float size = polar>.5 ? .028 : .047+forest*.03+metro*.068+neonMoon*.016;
     vec3 aura = mix(vec3(1.,.58,.24),glow,max(forest,metro));
     sky += aura*exp(-abs(dist-size)*36.)*.36;
     float disc = 1.-smoothstep(size-.001,size+.001,dist);
@@ -88,7 +88,25 @@ const skyShader = `
       disc*=1.-smoothstep(.48,.51,stripe+clamp(.05-h*.22,0.,.31));
       orb=mix(vec3(1.,.08,.24),vec3(1.,.94,.39),smoothstep(-.86,.68,h));
     }
+    if(neonMoon>.5) {
+      orb=vec3(.99,.88,.79);
+      float shadow=length(d.xy-sun.xy-vec2(.029,.013));
+      disc*=smoothstep(.053,.056,shadow);
+    }
     sky=mix(sky,orb,disc);
+    // A tilted ring crosses in front of the gas giant on its near side.
+    if(planet>.5) {
+      vec2 q=mat2(.945,-.327,.327,.945)*(d.xy-sun.xy)*8.;
+      float r=length(q);
+      float rings=length(q*vec2(1.,4.7));
+      float bands=.52+.19*sin(q.y*32.+.14*sin(q.x*7.))+.18*noise(q*vec2(3.,41.));
+      vec3 body=mix(vec3(.29,.11,.62),vec3(1.,.61,.42),bands);
+      body*=.16+.94*max(0.,dot(vec3(q,sqrt(max(0.,1.-r*r))),vec3(-.6,.68,.39)));
+      sky=mix(sky,body,1.-smoothstep(.98,1.,r));
+      float band=smoothstep(1.23,1.26,rings)*(1.-smoothstep(1.94,1.96,rings));
+      if(q.y<0. || r>1.) sky=mix(sky,vec3(1.,.69,.55),band*(.58+.21*cos(rings*87.))*
+        smoothstep(.012,.026,abs(rings-1.67)));
+    }
 
     // Vary the height of the billows and thin them near the disc of the sun.
     float field = fbm(p+vec2(0.,.20*wisps));
@@ -100,6 +118,12 @@ const skyShader = `
     cloudColor += vec3(.35,.15,.06)*warm;
     sky = mix(sky, mix(cloudColor,zenith*.6,night*.78), cover*(1.-polar*.8)*(1.-metro*.85));
 
+    if(storm>.5) {
+      float bank=smoothstep(.33,.69,field-.36*warm+.08);
+      sky=mix(sky,mix(vec3(.026,.053,.092),vec3(.39,.46,.54),wisps),bank*.92);
+      sky=mix(sky,sky*vec3(.43,.64,.78),smoothstep(.05,.4,y));
+    }
+
     // Two bands of jagged distant peaks meet the shore fog.
     for (int i=0; i<2; ++i) {
       float layer = float(i);
@@ -108,7 +132,17 @@ const skyShader = `
       m *= 1.-.7*exp(-dist*3.4);
       vec3 rock = mix(zenith*.42,haze,.70-layer*.25);
       rock=mix(rock,horizon,.18*warm+.08);
-      rock*=.91+.13*smoothstep(-.004,.004,dFdx(m));
+      // Slant gullies away from the ridge. A screen-space derivative of
+      // the silhouette used to extrude thin vertical stripes to the sea.
+      float slope=max(m-y,0.);
+      float fold=noise(vec2((angle+slope*.62)*38.+seed,slope*9.+layer*17.));
+      rock*=.88+.20*fold;
+      if(peak>.36){
+        float snowline=.009+.061*noise(vec2(angle*26.+slope*16.,seed));
+        vec3 cap=mix(haze,vec3(.86,.95,1.),.74-.53*night);
+        rock=mix(rock,cap,(1.-smoothstep(snowline*.6,snowline,slope))*(.19+.38*fold));
+      }
+      rock=mix(rock,haze,smoothstep(.03,.24,slope)*.63);
       rock += glow*.15*warm;
       float mask = 1.-smoothstep(m-.001,m+.001,y);
       sky = mix(sky,rock,mask*smoothstep(-.075,.03,y));
@@ -124,7 +158,7 @@ const oceanShader = `
   varying vec3 world;
   uniform vec3 deep, shoal, glow;
   uniform sampler2D tDiffuse;
-  uniform float dry, night, mirrors, clouds;
+  uniform float dry, night, mirrors, clouds, lava, snow, rough;
   ${noiseSource}
   void main() {
     vec3 ray = world-cameraPosition;
@@ -135,7 +169,7 @@ const oceanShader = `
     float a = noise(p*vec2(.34,1.21)+t*vec2(.18,.48));
     float b = noise(p*vec2(.61,1.93)-t*vec2(.2,.3));
     float c = noise(p*vec2(1.5,4.1)+t*.7);
-    vec2 waves = vec2(a+b+c-1.5,b-a+.4*c-.2);
+    vec2 waves = vec2(a+b+c-1.5,b-a+.4*c-.2)*(1.+rough*.95);
     float shallow = clamp(reef*1.52-.07 + .095*waves.y,0.,1.);
     vec3 sea = mix(deep,shoal,shallow*shallow);
     float fresnel = pow(1.-abs(view.y),3.);
@@ -149,9 +183,21 @@ const oceanShader = `
     float glint = max(0.,dot(reflect(view,normal),sun));
     sea += glow*(pow(glint,25.)*.15+pow(glint,520.)*2.7);
     sea += vec3(.45,.65,.7)*smoothstep(.86,1.,(a+b+c)/3.)*(1.-night*.8);
+    sea+=rough*vec3(.6,.81,.94)*smoothstep(.78,.96,a*.7+b*.3);
+    if(lava>.5) {
+      float crust=fbm(p*.078+vec2(.036*t,reef*.92));
+      float seam=abs(crust-.49);
+      sea=mix(deep,shoal,smoothstep(.28,.65,crust))*.39;
+      sea+=vec3(1.,.09,.003)*exp(-seam*19.)+vec3(1.,.52,.07)*exp(-seam*110.);
+    }
+    if(snow>.5) {
+      float drift=sin(p.x*.2+reef*21.)*.04;
+      sea=mix(deep,shoal,.21+.62*reef+drift);
+    }
     if (dry>.5) {
       float dune = sin(p.y*.51+reef*14.+sin(p.x*.2));
-      sea = mix(deep,shoal,reef+.17*dune+.06*a);
+      float ripple=sin(p.y*6.+p.x*1.3+reef*31.);
+      sea=mix(deep,shoal,reef+.17*dune+.05*ripple*(1.-smoothstep(24.,85.,distanceToSea)));
     }
     // In Sky Castle this plane is the top of a drifting cloud layer.
     if (clouds>.5) {
@@ -180,7 +226,8 @@ export function makeAtmosphere(course: Course, style: Palette) {
       haze: { value: new Color(style.haze) }, glow: { value: new Color(style.light) },
       peak: { value: course.theme === 'alpine' ? .42 : ['city','venice'].includes(course.theme) ? .12 : .236 },
       night: { value: +style.dark }, polar: { value: +(course.theme === 'aurora') },
-      forest: { value: +(course.theme === 'grove') }, metro: { value: +(course.theme === 'city') },
+      planet: { value: +(course.id==='eventide') }, storm: { value: +(course.id==='typhoon') },
+      forest: { value: +(course.theme === 'grove') }, metro: { value: +(course.id==='skyline') }, neonMoon:{value:+(course.id==='night-shift')},
       seed: { value: course.seed % 177 },
     },
     vertexShader: `
@@ -203,7 +250,8 @@ export function makeAtmosphere(course: Course, style: Palette) {
         grain: { value: null }, sun: { value: sun }, t: { value: 0 }, mirrors: { value: 1 },
         deep: { value: new Color(style.deep) }, shoal: { value: new Color(style.shoal) },
         glow: { value: new Color(style.light) }, haze: { value: new Color(style.haze) },
-        dry: { value: +(course.theme === 'desert') }, night: { value: +style.dark },
+        dry: { value: +(course.id==='dry-river') }, lava:{value:+(course.id==='viper-canyon')},
+        snow:{value:+(course.id==='avalanche')}, rough:{value:+(course.id==='typhoon')}, night: { value: +style.dark },
         clouds: { value: +(course.theme === 'cloud') },
       },
       vertexShader: `
@@ -239,7 +287,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
   key.shadow.autoUpdate = false
   let shadowStation = -Infinity
   return {
-    group,
+    group, grain,
     update(time: number, quality: boolean, station: number) {
       key.castShadow = quality && !style.dark
       if (Math.abs(station-shadowStation)>100) {
@@ -251,7 +299,7 @@ export function makeAtmosphere(course: Course, style: Palette) {
         key.shadow.needsUpdate = true
         shadowStation = station
       }
-      const mirrors = quality && course.theme !== 'desert' && course.theme !== 'cloud'
+      const mirrors = quality && !['dry-river','viper-canyon','avalanche','cloudspire'].includes(course.id)
       water.onBeforeRender = mirrors ? reflect : skipReflection
       waterMaterial.uniforms.mirrors.value = +mirrors
       waterMaterial.uniforms.t.value = sky.material.uniforms.t.value = time

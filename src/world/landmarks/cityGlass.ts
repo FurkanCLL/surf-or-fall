@@ -59,6 +59,9 @@ function curtainWall() {
         vec2 border=mix(vec2(.36,.26),vec2(.46,.395),fract(vPane.w*.87));
         vec2 trim=1.-smoothstep(border-aa,border+aa,f);
         float windowMask=trim.x*trim.y;
+        // A narrow recess around each office catches a strip of sky at the sill.
+        float recess=1.-smoothstep(.006,.026+aa.y,abs(f.y-border.y));
+        float rail=step(.5,fract(st.y))*recess*trim.x;
         float fin=1.-smoothstep(.0,.018+aa.x,abs(f.x-.46));
         float foot=smoothstep(.35-aa.y,.41+aa.y,f.y);
         float ref=.5+.5*sin(vPosition.x*.154+vPosition.z*.115+vPosition.y*.073);
@@ -78,6 +81,7 @@ function curtainWall() {
         glass*=1.-transom*.37*(1.-blur);
         vec3 built=mix(wall,glass,windowMask)+lit*lamp*.024;
         built*=1.-foot*.41;
+        built+=rail*vTint*.11*(1.-blur);
         built+=fin*(wall*.5+vec3(.006));
         built=mix(built,wall*.86+vTint*.079,blur);
         gl_FragColor=vec4(built,1.);
