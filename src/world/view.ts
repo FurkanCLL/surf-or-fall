@@ -71,6 +71,7 @@ export class View {
   private course!: Course
   private air?: ReturnType<typeof makeAtmosphere>
   private weather?: ReturnType<typeof makeMotion>
+  private flows: Array<(time:number)=>void> = []
   private rotors: Array<(time:number)=>void> = []
   private swimmers: Array<(time:number)=>void> = []
   private line?: Mesh
@@ -117,13 +118,15 @@ export class View {
     this.air = makeAtmosphere(course,style)
     this.weather = makeMotion(course)
     const scenery = makeScenery(course,this.air.grain)
+    this.flows = []
     this.rotors = []
     this.swimmers = []
     scenery.traverse(obj => {
+      if(obj.userData.flow)this.flows.push(obj.userData.flow)
       if(obj.userData.spin)this.rotors.push(obj.userData.spin)
       if (obj.userData.swim) this.swimmers.push(obj.userData.swim)
       if (obj instanceof Mesh && !(obj.material instanceof MeshBasicMaterial)) {
-        obj.castShadow = !obj.userData.spin
+        obj.castShadow = !obj.userData.spin && !obj.userData.flow
         obj.receiveShadow = true
       }
     })
@@ -229,6 +232,7 @@ export class View {
       for (const swim of this.swimmers) swim(time)
     }
     // A cached shadow would leave a stationary blade behind each moving rotor.
+    for(const flow of this.flows)flow(this.settings.motion ? time : 0)
     for(const spin of this.rotors)spin(this.settings.motion ? time : 0)
     this.weather?.update(this.settings.motion && rider ? time : 0,this.renderer.domElement.height,rider?.speed ?? 0,this.boost)
     this.renderer.render(this.scene,this.camera)

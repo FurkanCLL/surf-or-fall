@@ -1,3 +1,4 @@
+import { waterfall } from './waterfall'
 import { add, Landscape, mix, radial, TAU, type P } from './kit'
 import { flock } from './island'
 import { islandSnow } from './snow'
@@ -170,42 +171,143 @@ function hotel(b:Landscape,p:P,k:number) {
   b.box(at(9,20,2),3*k,8*k,3*k,0xbd5030)
 }
 
-function cascade(b:Landscape,p:P,side:number,r:number,h:number) {
-  for(let i=-7;i<=7;i++){
-    const at=(t:number,x:number)=>add(p,-side*r*(.49+.53*t),h*(1-t*t)+.18,i*1.25+x+.3*Math.sin(i+6*t))
-    for(let j=0;j<9;j++)b.quad(at(j/9,0),at(j/9,1.38),at((j+1)/9,1.38),at((j+1)/9,0),
-      i%3?0xa9efff:0x55cae4,1.16,.83)
-    b.glow.rock(at(1,0),2.2,b.rand(.63,2.3),2.17,0xd0ffff)
+// A little lake village climbs up the base of a clock tower.
+function clockVillage(b:Landscape,p:P,k:number,lit:boolean) {
+  const pos=(x:number,y:number,z:number)=>add(p,x*k,y*k,z*k)
+  const wood=0x5b3931
+  b.box(p,14*k,34*k,13*k,0xffd7a1)
+  for(const y of [2,17,31,34])b.box(pos(0,y,0),16*k,k,15*k,wood)
+  b.cone(pos(0,35,0),12.4*k,24*k,.35*k,0x325865,4)
+  b.glow.rock(pos(0,59,0),k,1.3*k,k,0xffcc48)
+  for(const side of [-1,1]) {
+    const dial=(j:number,r:number)=>pos(r*Math.sin(j*TAU/24),24+r*Math.cos(j*TAU/24),side*6.7)
+    for(let i=0;i<24;i++) {
+      b.glow.tri(dial(i,0),dial(i,4.54),dial(i+1,4.54),lit?0xffbe53:0xffe6be)
+      if(i%2===0)b.pole(dial(i,3.54),dial(i,4.26),.18*k,wood)
+    }
+    const hub=pos(0,24,7*side)
+    b.pole(hub,add(hub,2*k,2.6*k,0),.28*k,wood)
+    b.pole(hub,add(hub,-2.14*k,k,0),.38*k,wood)
+    for(let i=0;i<4;i++)chalet(b,pos((12+i*9)*side,0,Math.sin(i*2)*6),k*(.72+(i%3)*.06))
+  }
+}
+
+function skiJump(b:Landscape,p:P) {
+  // A curved wooden inrun and snowy takeoff, seen in profile across the valley.
+  const path=(n:number,s:number)=>add(p,0,10+78*(1-n/22)**2+Math.max(0,n-19),n*4+s)
+  for(let n=0;n<22;n++){
+    const a=path(n,0),c=path(n+1,0)
+    b.quad(add(a,-6,0,0),add(a,6,0,0),add(c,6,0,0),add(c,-6,0,0),0xe0f3ff)
+    for(const dir of [-1,1]) {
+      const rail=add(a,dir*6,1,0)
+      b.glow.pole(rail,add(c,dir*6,1,0),.29,dir===1?0x45ddff:0xff6330)
+      if(n%3===0) {
+        b.pole(rail,add(p,dir*7,0,4*n),.97,0x344055)
+        b.pole(rail,add(p,dir*7,0,4*n+12),.51,0x876964)
+      }
+    }
+  }
+  chalet(b,path(0,0),1.6)
+}
+
+// The mill sits on a low ledge opposite the pine forest. Keep the
+// wooden axle and bucket spokes on the side facing the approaching rider.
+function millHouse(b:Landscape,p:P) {
+  chalet(b,p,2.4)
+  const axle=add(p,6,6,10)
+  const rim=(i:number,r:number,z:number)=>add(axle,r*Math.cos(i*TAU/24),r*Math.sin(i*TAU/24),z)
+  for(let i=0;i<24;i++){
+    for(const z of [-1,2]) {
+      b.pole(rim(i,6,z),rim(i+1,6,z),.58,0x73402b)
+      if(i%3===0)b.pole(add(axle,0,0,z),rim(i,6,z),.27,0x5e2e1c)
+    }
+    b.quad(rim(i,6,-1),rim(i,6,2),rim(i,7,2),rim(i,7,-1),0xbc7842)
+  }
+  b.pole(add(axle,0,0,-6),add(axle,0,0,3),.91,0x4c3021)
+}
+
+function valleyEnd(b:Landscape) {
+  const f=b.course.frame(b.course.length)
+  const at=(x:number,y:number,d:number):P=>[f.x+x,y,f.z-d]
+  for(let i=-4;i<=4;i++)islandSnow(b,at(i*60,0,218+22*Math.cos(i)),78,
+    b.rand(113,225),false,true)
+  if(b.variant===0) {
+    // A broad two-part cascade runs out of the hanging lake.
+    const top=islandSnow(b,at(5,0,181),89,85,false)
+    waterfall(b,add(top,0,.2,76),0,35)
+    waterfall(b,add(top,-41,.2,67),-.27,14)
+  } else {
+    const base=islandSnow(b,at(0,0,148),113,32,false)
+    if(b.variant===1)clockVillage(b,base,1.35,true)
+    else {
+      // A lakeside abbey closes the Alpine pass.
+      for(let i=-1;i<=1;i++) {
+        const tower=add(base,i*27,0,9),h=i===0?61:38
+        b.box(tower,16,h,15,0xffdba8)
+        b.box(add(tower,0,h-2,0),18,2,17,0x85482c)
+        b.cone(add(tower,0,h,0),13,31,0,0x26796c,4)
+        for(const x of [-4,0,4])b.box(add(tower,x,h-14,7.56),2.6,9,.25,0x392937)
+        b.glow.rock(add(tower,0,h+31,0),1,1.6,1,0xffce42)
+      }
+      for(const x of [-41,-14,14,41])chalet(b,add(base,x,0,20),1.81)
+    }
+    if(b.variant===1) {
+      for(let j=0;j<3;j++)for(let n=0;n<26;n++){
+        const a=n*TAU/26
+        const flare=(r:number)=>at((j-1)*74+r*Math.cos(a),96+26*(j%2)+r*Math.sin(a),134)
+        b.glow.pole(flare(11),flare(b.rand(18,30)),.35,[0xffb84f,0x6fdcff,0xff6688][j],.06)
+      }
+    }
+  }
+  for(const side of [-1,1]){
+    const crown=islandSnow(b,at(82*side,0,71),52,side===1?38:49,false)
+    for(let i=0;i<18;i++) pine(b,radial(crown,b.rand(5,23),0,i*2.4),b.rand(9,24),b.variant!==2)
   }
 }
 
 export function alpine(b: Landscape) {
   const high = b.variant === 2
   const near = b.variant === 1 ? -1 : 1
-  if(high)for(const d of [149,839,1460])express(b,d)
-  if(b.variant===1)gondola(b,119,122)
+  if(high)express(b,149)
+  if(b.variant===1){gondola(b,119,122); skiJump(b,b.shore(-1,696,32))}
+  if(high)gondola(b,1152,131)
   if (b.variant===0) {
     balloon(b, add(b.shore(near, 139, 20, 7), 0, 76, 0), 1.15, 0xfb462b)
     balloon(b, add(b.shore(near, 210, 26, 43), 0, 98, 0), 0.97, 0xff9d20)
   }
-  for (let d = 48, i = 0; d < b.end + 95; d += 96, i++) {
+  for (let d = 48, i = 0; d < b.end - 10; d += 96, i++) {
     for (const sign of [-1, 1]) {
       const r = b.rand(41,58), mountain = b.variant!==1 && sign!==near && i<2
-      const center = b.shore(sign, d + sign * 18, r, b.rand(0, 10))
+      const falls=b.variant===0 && i===1 && sign<0
+      if(b.variant===1 && sign===-1 && i===8)continue
+      const center = b.shore(sign,d+sign*18,r+(falls?20:0),b.rand(0,10))
       const h = mountain ? b.rand(63,84) : b.variant===1 && i<2 ? 40 : b.rand(18,54)
       const hill = islandSnow(b, center, r, h, false)
 
-      const resort=b.variant===1 && (i+Number(sign>0))%3===1
+      // Cliff ladders and a rest stop mark the transition to the uplands.
+      if(high && i===13 && sign===-1){
+        const at=(x:number,y:number)=>add(hill,x,y,0)
+        for(const x of [-9,9])b.pole(at(x,0),at(x,19),.6,0x773f31)
+        b.box(at(0,19),21,.71,12,0xac6233)
+        chalet(b,at(0,19.5),1.23)
+        b.pole(at(-9,0),at(9,19),.38,0x592f2b)
+        b.pole(at(9,0),at(-9,19),.38,0x592f2b)
+        for(let n=0;n<21;n++)b.box(add(hill,-10+.9*n,.9*n,7),1.4,.33,2,0x884522)
+        continue
+      }
+      const resort=b.variant===1 && (i===0 && sign===1 || i===1 && sign===-1 || i===10 && sign===1)
       if(resort) {
         hotel(b,hill,1.36)
         for(const x of [-21,21])chalet(b,add(hill,x,0,5),.9)
       }
-      else if(sign===near && i%3===1)chalet(b,hill,1.36)
-      if(b.variant===0 && (i+sign)%3===0)cascade(b,center,sign,r,h)
+      else if(sign===near && i%3===1 && !(b.variant===0 && i===7))chalet(b,hill,1.36)
+      if(falls)waterfall(b,add(hill,-sign*r*.84,.24,r*.23),-sign*1.25,21)
+      if(b.variant===0 && i===7 && sign>0)millHouse(b,hill)
+      if(high && i===6 && sign<0)clockVillage(b,hill,.64,false)
       for(let j=0;j<(resort?10:21);j++) {
         const radius=r*b.rand(.13,.41),angle=j*2.41
         const base=radial(hill,radius,-.75,angle)
-        if(resort && radius<18 || sign===near && i%3===1 && radius<10)continue
+        if(resort && radius<18 || sign===near && i%3===1 && radius<10 || b.variant===0 && i===7 && sign>0 && radius<18)continue
         pine(b,base,b.rand(6.7,21),!high && (b.variant===1 || b.rand()>.38))
       }
 
@@ -217,7 +319,8 @@ export function alpine(b: Landscape) {
         islandSnow(b, rock, j ? 59 : 85, peak * (1 - 0.17 * j), false, true)
       }
     }
-    if(b.variant===1) {
+    if(b.variant===1 && i===9)balloon(b,add(b.shore(1,d,23),0,66,0),1.21,0xff6239)
+    if(b.variant===1 && [2,3,7,9,10,12].includes(i)) {
       // Mark the ski run with paired slalom flags and festoon lights.
       for(const sign of [-1,1])for(let n=0;n<4;n++){
         const pos=b.shore(sign,d+n*22,5), y=12+4*Math.sin(d+n)
@@ -226,8 +329,9 @@ export function alpine(b: Landscape) {
         b.glow.tri(marker,add(marker,0,-3.6,0),add(marker,0,-1.7,-5),n%2?0xffbe53:0xe65745)
       }
     }
-    if(b.variant===1 && i%3===2)gondola(b,d,112)
+    if(b.variant===1 && (i===4 || i===12))gondola(b,d,112)
     if(high && i%5===2)flock(b,add(b.shore(1,d,27),0,79,0),9)
     if (i % 2 === 1) b.section()
   }
+  valleyEnd(b)
 }

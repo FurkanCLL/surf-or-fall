@@ -1,3 +1,5 @@
+import { procession } from './procession'
+import { Machiya } from './machiya'
 import { add, mix, radial, TAU, type Landscape, type P } from './kit'
 
 const lacquer=0xb8331e, indigo=0x333358, wood=0x502538
@@ -22,45 +24,70 @@ function lantern(b:Landscape,p:P,tint:number) {
   b.pole(add(p,0,-.8,0),p,.12,lacquer)
 }
 
-// Timber townhouses are built in local street coordinates. Each storey
-// has paper screens, projecting tile eaves and a separate lattice layer.
-function shop(b:Landscape,p:P,side:number,h:number) {
+// A handful of different street sections replace the uniform rows of shops.
+function riverside(b:Landscape,city:Machiya,p:P,side:number,district:number) {
   const at=(x:number,y:number,d:number)=>add(p,side*d,y,x)
-  const plaster=b.pick([0xedaf83,0xde9574,0xffddaa,0xc96b52])
-  const warm=b.pick([0xffae5f,0xff7748,0xffdb94,0x914742])
-  const roof=b.pick([indigo,0x503b5b,0x494e72])
-  b.box(at(0,-1,6),25,3,18,0x625771)
-  b.box(at(0,2,7),14,h,16,plaster)
-  for(let level=0;level<2;level++) {
-    const y=2+level*h/2
-    b.glow.quad(at(-7,y+.9,-.08),at(7,y+.9,-.08),at(7,y+h*.42,-.08),at(-7,y+h*.42,-.08),warm,.43,1.2)
-    for(let i=-8;i<=8;i++) {
-      const w=i%4 ? .14 : .34
-      b.quad(at(i-w,y,-.28),at(i+w,y,-.28),at(i+w,y+h*.51,-.28),at(i-w,y+h*.51,-.28),wood)
+  const style=Math.floor(b.rand(0,12))
+  const h=12+6*(style%3)+b.rand(1,6)
+  const w=b.rand(18,23)
+  b.box(at(0,-1,6),25,3,24,0x52495e)
+  city.build(b,at(0,2,9),w,16,h,style,side,true)
+  const paint=b.pick(cloth)
+  // The roofline changes between garden terraces and tall storehouses.
+  if(style===0 || style===4 || style===9) {
+    b.box(at(0,h+6.2,9),9,.9,w*.81,wood)
+    for(let j=-1;j<=1;j++){
+      const post=at(j*w*.35,h+6.9,6)
+      b.pole(post,add(post,0,6,0),.19,lacquer)
+      b.rock(add(post,0,5.8,0),4,2.4,4,0x377459)
     }
-    for(let i=1;i<=3;i++)b.pole(at(-8,y+i*h*.13,-.29),at(8,y+i*h*.13,-.29),.14,wood)
-    for(const dir of [-1,1]){
-      b.glow.quad(at(dir*8.08,y+1,2),at(dir*8.08,y+1,12),at(dir*8.08,y+h*.39,12),at(dir*8.08,y+h*.39,2),warm)
-      for(let j=2;j<=12;j+=2)b.quad(at(dir*8.2,y,j),at(dir*8.2,y,j+.28),at(dir*8.2,y+h*.5,j+.28),at(dir*8.2,y+h*.5,j),wood)
-    }
-    const edge=(x:number)=>at(x,y+h*.44+.77*(x/9)**4,-2.62)
-    for(let x=-9;x<9;x+=3){
-      b.quad(edge(x),edge(x+3),at(x+3,y+h*.52,0),at(x,y+h*.52,0),roof)
-      b.pole(edge(x),edge(x+3),.19,lacquer)
+    b.pole(at(-w*.4,h+12,6),at(w*.4,h+12,6),.26,wood)
+  }
+  if(style===7 || style===11) {
+    const post=at(0,h+4,9)
+    b.box(post,9,10,9,wood)
+    b.glow.box(add(post,0,3,0),9.2,4,9.2,0xffb769)
+    b.cone(add(post,0,10,0),10,6,.83,indigo,4)
+    for(const i of [-4,0,4])b.pole(add(post,i,0,4.7),add(post,i,10,4.7),.26,wood)
+  }
+  if(district===0) {
+    // Riverside decks with lamp posts, parasols and seating.
+    b.box(at(0,1,-7),8,1.35,22,wood)
+    for(const x of [-10,-5,0,5,10])b.pole(at(x,0,-10),at(x,4,-10),.28,wood)
+    b.pole(at(-10,4,-10),at(10,4,-10),.19,lacquer)
+    parasol(b,at(3,2.4,-5.7),.89,paint)
+    b.box(at(-4,2.25,-6),2,.9,6,lacquer)
+  } else if(district===1) {
+    // Paper lanterns under the awning of the night market.
+    b.quad(at(-9,8,.95),at(9,8,.95),at(9,6,-4),at(-9,6,-4),paint)
+    for(let n=-2;n<=2;n++)lantern(b,at(n*4,3.8,-4),n%2?0xff4821:0xffbe47)
+  } else if(district===2) {
+    const dye=style%2?0xffaa4c:0xed5d4b
+    b.pole(at(-7,8,1),at(-7,8,-4),.25,wood)
+    b.glow.box(at(-7,3,-3),1.6,4.7,1.71,dye)
+    for(let i=0;i<5;i++)b.box(at(-7,3.37+i*.72,-3),1.66,.13,1.74,wood)
+  } else {
+    // High verandas above the shops on the last bend.
+    b.box(at(0,h*.53,-1.55),5,.72,18,wood)
+    for(let n=-4;n<=4;n++)b.pole(at(2*n,h*.53,-3.69),at(2*n,h*.53+3,-3.69),.15,lacquer)
+    b.pole(at(-9,h*.53+3,-3.69),at(9,h*.53+3,-3.69),.33,lacquer)
+    for(const x of [-8,8])lantern(b,at(x,h*.53-2.67,-3.46),0xff622b)
+  }
+}
+
+function bamboo(b:Landscape,p:P) {
+  b.box(add(p,0,-3,0),27,6,26,0x534053)
+  for(let i=0;i<17;i++) {
+    const a=radial(p,b.rand(0,11),2,i*2.39)
+    const h=b.rand(13,36),lean=b.rand(-3,3)
+    const pt=(t:number)=>add(a,t*lean,h*t,0)
+    b.pole(a,pt(1),.43,0x599568,.36)
+    for(let n=0;n<6;n++){
+      const origin=pt(.42+n*.11),end=radial(origin,3,1,n+i)
+      b.pole(origin,end,.09,0x2d6753)
+      for(let j=0;j<4;j++) b.tri(end,radial(end,1,.34,j),radial(end,4,-.8,j+1),j%2?0x438058:0x9dab51)
     }
   }
-  for(const dir of [-1,1]){
-    const z=dir*8+7
-    b.quad(at(-9,h+2,z),at(9,h+2,z),at(9,h+7,7),at(-9,h+7,7),roof)
-    b.tri(at(8.1*dir,h+2,0),at(8.1*dir,h+2,14),at(8.1*dir,h+7,7),wood)
-  }
-  b.pole(at(-9,h+7,7),at(9,h+7,7),.4,indigo)
-  const dye=b.pick(cloth)
-  for(let i=-2;i<=2;i++) {
-    const x=i*1.52
-    b.quad(at(x-.71,6,-1.22),at(x+.71,6,-1.22),at(x+.71,8.75,-1),at(x-.71,8.75,-1),dye)
-  }
-  lantern(b,at(-6,5,-2.5),0xff5325)
 }
 
 function festival(b:Landscape,d:number) {
@@ -76,56 +103,96 @@ function festival(b:Landscape,d:number) {
 
 export function kyoto(b:Landscape,pagoda:(b:Landscape,p:P,k:number,floors:number)=>void,
   bridge:(b:Landscape,p:P,k:number,a:number)=>void) {
-  for(let i=0,d=17;d<b.end+116;d+=21,i++) {
+  const city=new Machiya()
+  procession(b,-b.course.frame(1040).z)
+  const festivals=[82,175,1160,1820]
+  for(const d of festivals)festival(b,d)
+  const shrines=[[135,1],[1424,-1]]
+  const crossings=[465,1580]
+  for(const d of crossings)bridge(b,b.shore(-1,d,33),1,1.44)
+  for(let i=0,d=18;d<b.end+50;d+=25,i++){
     for(const side of [-1,1]){
-      // Vary the setbacks at the alleys, and leave the canal open by the shrines.
-      const temple=(side===1 && i%18===6)||(side===-1 && i%23===14)
-      if(temple) {
-        const base=b.shore(side,d,34,8)
-        b.box(base,55,17,50,0x714251)
-        pagoda(b,add(base,0,17,0),1.81,5)
-      } else if((i%18!==5 && i%18!==7 || side<0) && (i%23!==13 && i%23!==15 || side>0)) {
-        const p=b.shore(side,d,13,b.rand(-3,4))
-        shop(b,p,side,b.rand(15,27))
-      }
-      // Warm squares of light climb away from the river behind the shops.
-      for(let row=1;row<=3;row++){
-        const style=(row*5+i*7+(side>0?1:0))%11
-        const p=b.shore(side,d,24,28*row+6*Math.cos(i*1.57+row))
-        const h=b.rand(23,36)+row*8+9*Math.sin(i*.72+side)
-        const peak=style%3===0?10:5
-        const tile=[0x3e4263,0x26355b,0x833e55,0x393754][style%4]
-        const base=(x:number,y:number,d:number)=>add(p,x,y,d)
-        b.box(p,23,h,20,b.pick([0x784c60,0x714450,0x826058,0x664a63]))
-        // A tiled gable with an illuminated band under the eaves. Use
-        // four sliding paper doors instead of a continuous glass ribbon.
-        for(const dir of [-1,1]){
-          // Alternate full-width gables with hip roofs over the taller houses.
-          const hip=style%2===0 ? 6.4 : 12.4
-          b.quad(base(-12.4,h,dir*11),base(12.4,h,dir*11),base(hip,h+peak,0),base(-hip,h+peak,0),tile)
-          b.tri(base(dir*12.4,h,11),base(dir*12.4,h,-11),base(dir*hip,h+peak,0),hip<10?tile:0xa56457)
-          if(style%3===0)b.pole(base(12.4,h,dir*11),base(-12.4,h,dir*11),.33,0x963c37)
+      const district=d<390?3:d<810?0:d<1280?1:d<1660?2:3
+      const shrine=shrines.find(([z,s])=>side===s && Math.abs(z-d)<50)
+      const garden=side===-1&&crossings.some(z=>Math.abs(d-z)<48)
+      if(shrine){
+        if(Math.abs(shrine[0]-d)<12.5) {
+          const base=b.shore(side,d,36,6)
+          b.box(base,54,18,48,0x68434c)
+          pagoda(b,add(base,0,18,0),1.93,5)
+          for(const dir of [-1,1])lantern(b,add(base,-side*24,23,dir*18),0xffbd68)
         }
-        if(style===3 || style===7) {
-          b.box(base(5,h+1,0),3,9,3,wood)
-          b.box(base(5,h+10,0),4,1,4,indigo)
-        }
-        for(const y of [h-7,h-16,h-25]) {
-          const tint=b.pick([0xffae6c,0xab5545,0x543a56,0xff7849])
-          if(y<3)continue
-          // Dark rooms break up the repeating bands between the streets.
-          const spacing=style%3===1 ? 7 : 5
-          for(let x=-9;x<=9;x+=spacing){
-            if(Math.sin(x*11+y+row)> .53)continue
-            b.glow.quad(base(x,y,10.1),base(x+spacing-2,y,10.1),base(x+spacing-2,y+4,10.1),base(x,y+4,10.1),tint,.4,.85)
-            b.glow.quad(base(-side*11.6,y,x),base(-side*11.6,y,x+spacing-2),base(-side*11.6,y+4,x+spacing-2),base(-side*11.6,y+4,x),tint,.43,1)
+      } else if(!garden) {
+        const p=b.shore(side,d,18,b.rand(-4,5))
+        if((district===2 && i%4!==0) || (i*3+side)%17===0)bamboo(b,p)
+        else if((i+side*2)%7===0){
+          // A break in the street reveals a riverside tea garden.
+          b.box(p,24,2.6,22,0x77626a)
+          for(const j of [-7,6]) {
+            parasol(b,add(p,-side*5,2.7,j),1.25,j>0?0xc92842:0xffa333)
+            b.box(add(p,-side*9,2.65,j),2,1.24,6,wood)
           }
-          b.quad(base(-12,y+4,12),base(12,y+4,12),base(12,y+6,10),base(-12,y+6,10),indigo)
+          for(let n=0;n<12;n++){
+            const root=add(p,side*7,2.5,n*1.6-9)
+            b.cone(root,3,10+6*Math.cos(n*4),0,n%2?0x395659:0x296155,7)
+          }
         }
+        else riverside(b,city,p,side,district)
+      }
+      // From high jumps the river should give way to a hillside, with
+      // staggered ridges of roofs and occasional dark alleys between them.
+      for(let row=1;row<=6;row++) {
+        const p=b.shore(side,d+Math.sin(row*1.93)*7,24,26*row+b.rand(0,6))
+        if(row===1 && (shrine||garden) || b.rand()<.09)continue
+        const wooded=(district===2 && row>=2) || (row>2 && Math.cos(i*.47+row*.58+side)>.18)
+        if(wooded) {
+          const height=26+row*7+16*Math.sin(i*.48+side)
+          b.rock(p,28,height,26,0x2d233e)
+          for(let n=0;n<3;n++) {
+            const root=add(p,6*Math.cos(n*4),height*.82,n*6-7)
+            const h=14+12*Math.cos(i+n*4)
+            b.cone(root,6,h+14,0,n%2?0x183745:0x214850,6)
+          }
+          continue
+        }
+        if(row===1 && (i+side)%5===0) {
+          const trunk=add(p,0,5,0)
+          b.rock(p,16,6,14,0x4c3549)
+          b.pole(trunk,add(trunk,0,17,0),1.85,wood,.5)
+          for(let n=0;n<8;n++){
+            const tip=radial(trunk,7,15+4*Math.sin(n*2.7),n*2.4)
+            b.pole(add(trunk,0,9,0),tip,1,wood,.2)
+            b.rock(tip,6,4,6,n%3?0xff90a0:0xc9517c)
+          }
+          continue
+        }
+        const base=Math.max(0,(row-2)*9+8*Math.sin(i*.27+row))
+        const h=b.rand(16,33)+Math.max(0,5*row*Math.cos(i*.51))
+        if(base>0)b.box(p,28,base,25,0x423458)
+        city.build(b,add(p,0,base,0),b.rand(20,25),b.rand(18,25),h,Math.floor(b.rand(0,12)),side,false)
       }
     }
-    if(i%8===3) festival(b,d)
-    if(i%21===16)bridge(b,b.shore(-1,d,24),.64,1.4)
-    if(i%9===8)b.section()
+    if(i%11===10){city.flush(b);b.section()}
   }
+  // The river ends at a tiered keep with receding galleries, subsidiary
+  // turrets and a fan of gold-lit walls at the foot of the hill.
+  const f=b.course.frame(b.course.length+162)
+  const at=(x:number,y:number,z:number):P=>[f.x+x,y,f.z+z]
+  b.box(at(0,0,0),189,24,78,0x534357)
+  for(const side of [-1,1]) {
+    const p=at(64*side,24,15)
+    city.build(b,p,37,27,19,4,side,true)
+    city.build(b,add(p,0,20,0),25,20,14,0,side,true)
+    bamboo(b,at(89*side,22,29))
+    for(let j=0;j<7;j++)lantern(b,at(side*(33+j*8),26,39),0xffb563)
+  }
+  for(let j=0;j<4;j++) {
+    city.build(b,at(0,24+j*16,0),68-j*13,57-j*11,16,j*3,1,true)
+    b.box(at(0,39+j*16,0),61-j*11,.88,72-j*13,0x312944)
+  }
+  for(let row=0;row<3;row++)for(let i=-6;i<=6;i++){
+    const p=at(i*33,0,-78-row*34)
+    city.build(b,p,30,31,24+row*18+b.rand(-8,23),Math.floor(b.rand(0,12)),1,false)
+  }
+  city.flush(b)
 }
