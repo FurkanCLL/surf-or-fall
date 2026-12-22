@@ -1,6 +1,15 @@
-# Surf or Fall · 0.8.2 checks
+# Surf or Fall · 0.9.0 checks
 
-## Architecture and parity checks
+## Release summary (0.9.0)
+
+- `npm test`: **46/46 passed** (adds 2 tests in `tests/architecture.test.ts` verifying custom `onBeforeCompile` preservation and finite/non-advancing `kit.ts` soft geometry helpers; all clearance, finish skyline, waterfall continuity, determinism, medal, profile, sound, and em-dash tests green).
+- `npm run build`: TypeScript, Vite, Pages, and offline portable `Surf-or-Fall.html` built cleanly with all 23 regenerated map covers and `public/share.jpg`.
+- `npm run test:browser`: Chrome offline menu, desktop + mobile landscape/portrait logo alignment, Settings -> Show FPS toggle, invisible touch drag steering + tap/double-tap jump (no `#pad`/`#stick`), no W/S dive/lift, no desktop mute button, silent jump takeoff, full Play/View runs, and audio mixer verified.
+- `gpu-leak-check.mjs`: Flat geometry/texture allocations across a full 23-map cycle (`sunset-bay`: `52` geo / `10` tex before and after a full cycle; `snowline`: `57 / 10`; `venice`: `141 / 10`; `paper-world`: `75 / 8` before and after reload). `View` uses a shared `opaqueDepthMaterial` (`map` pinned to `null`) to prevent Three.js `0.187.0` from re-uploading disposed `1536x1536` atlas textures during shadow passes, and `PostPipeline` releases its 4 `HalfFloatType` FBO targets whenever bypassed on `Low` or scaled-down `Auto`.
+- **Streamlined control verification:** All 23 View runs probed with `pump = 0` finished, collected `432/432` boosts, and beat Gold without modifying any medal target or route layout.
+- **Persistent independent review:** Milestone 1 (`9.03/10`), Milestone 2 `Islands` (`6.85/10` REVISE -> all 6 items resolved), Milestone 3 full 23-map gallery (`9.35/10` PASS, 0 Critical, 0 Major).
+
+## Archived baseline · 0.8.2 architecture and parity checks
 
 Run `npm test` with Node.js 24. All **44 tests** passed (including the 8 architecture contract tests in `tests/architecture.test.ts` enforcing 1:1 `courses` <-> `mapWorlds` registration, valid `medals`/`glow`/`budget`, pure simulation and UI import boundaries, zero hardcoded course IDs or `course.theme` switches outside `src/maps/`, zero cross-map imports, zero `.variant` couplings, and `onDispose` lifecycle execution). Across the 23 routes there are 49,540 metres of track, 248 transfers and 432 boost pads.
 

@@ -1,6 +1,13 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.8.2
+## Playable prototype · 0.9.0
+
+- **Storybook graphics engine.** Added soft wrap-diffuse lighting, warm shadow bounce, grounded AO, atmospheric sun-scatter fog, soft shadows, beveled geometry helpers, reusable procedural canvas atlases (`src/world/env/atlas.ts`), and an adaptive WebGL 2 Dual-Kawase bloom + soft filmic ACES post pipeline (`src/world/post.ts`) that bypasses itself and frees its FBOs on `Low` quality or scaled-down `Auto`.
+- **14-map depth overhaul (Islands flagship).** Overhauled `Islands` (`sunset-bay`) into a layered Mediterranean archipelago showcase (lighthouse headland, 2-story cottages, bank-facing waterfalls and sea arches, 3-masted galleon finale) and deepened 13 more routes (`Mountains`, `Canyon`, `Cherry Blossoms`, `Arctic`, `Ski Resort`, `Desert`, `Temples`, `Glacier`, `Sky Castle`, `Wind Farm`, `Alps`, `Badlands`, `Observatory`) with regional painted atlases, recessed multi-peak ridges, zero empty-ocean voids, and clear finish sightlines. All route layouts, IDs, seeds, medals, and records stayed identical.
+- **Controls, HUD and audio polish.** Removed W/S (`pump`) dive/lift so steering is left/right only; removed the visible touch stick overlay in favor of invisible drag steering and tap jump; removed the desktop mute button; left-aligned the phone landscape logo (portrait stays centered); added Settings -> Show FPS; and silenced jump takeoff sound effects.
+- **Independent review and assets.** Passed three persistent-reviewer gates (Milestone 1: `9.03/10`, Milestone 2 Islands Round 1: `6.85/10` REVISE with all 6 items fixed, Milestone 3 full 23-map release gate: `9.35/10` PASS with zero Critical/Major blockers). Regenerated all 23 map covers, `public/share.jpg`, and icons.
+
+## Previous update · 0.8.2
 
 - **Modular map architecture.** Split all 23 courses into independent packages under `src/maps/<id>/` with pure simulation `course.ts` (zero Three.js imports) and `MapWorld` `world.ts` modules, registered via `src/maps/courses.ts` and `src/maps/worlds.ts`. Co-located bespoke atlases and props (`palazzi.ts`, `machiya.ts`, `procession.ts`, `pastoral.ts`, `origami.ts`) inside their owning map folders and consolidated shared environment builders under `src/world/env/`.
 - **Zero core coupling and creative escape hatches.** Removed all hardcoded course IDs, `course.theme` switches, and grade-based `b.variant` branching from `src/world/`, `src/game/`, and `src/ui/`. Added open extension hooks (`sky.custom`, `water.custom`, `track.customDeck`, `particles.custom`, functional `surfaceFinish`, `extendScene`, `animate`, and `onDispose`) plus `tests/architecture.test.ts` to enforce module boundaries as the library scales past 50-100+ maps.

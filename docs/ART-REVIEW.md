@@ -1,4 +1,31 @@
-# Course art review · 0.8.1
+# Course art review · 0.9.0
+
+The `0.9.0` pass upgraded the shared renderer to a soft storybook pipeline (`lighting.ts`, `post.ts`, `atlas.ts`, bevel helpers in `kit.ts`), deepened 14 sparse/priority maps to Venice and Kyoto density, and held one persistent independent reviewer (`Gemini Neon (High)`) across three gates:
+
+- **Milestone 1 (Storybook graphics engine + adaptive bloom):** `9.03 / 10.00` PASS (0 Critical). Fixed `M1-1`..`M1-6` (preserved custom `onBeforeCompile`, released FBOs when bypassed, clipped atlas sub-rects, instancing + NaN guards in `lighting.ts`, `arch` extrados shading order, 2 new architecture tests).
+- **Milestone 2 (`Islands` Round 1):** `6.85 / 10.00` REVISE. Resolved all 6 concrete defects (`M2-1`..`M2-6`): removed floating `farPeak` canopy discs and boulders, added oriented `rotBox` for rotated villa/balcony/parapet geometry, replaced uniform cliff spikes and gumdrop finish peaks with stepped terracotta strata and multi-ridge peaks, moved both hero waterfalls and Sea Arch #2 to the open downhill sides of banked turns, fixed 4 buried finish villas / pier sailboat / lighthouse cottage / lookout bastion overlaps, and added 2-story cottage UV tiles for `h < 7.5`.
+- **Milestone 3 (All 14 overhauled maps + full 23-map gallery release gate):** `9.35 / 10.00` PASS (0 Critical, 0 Major). Confirmed all 6 `Islands` Round 2 fixes, verified zero empty-ocean voids and clean portrait/phone framing on all 23 maps, and confirmed zero regressions on the 9 unchanged maps (`Venice`, `Kyoto`, `Paper World`, `Golden Fields`, `Mushrooms`, `Downtown`, `Tokyo`, `Metro`, `Harbor`).
+
+| Map | 0.9.0 depth overhaul and painted atlas |
+| --- | --- |
+| Islands (`sunset-bay`) | `109,990` tris / `14` batches. Flagship coastal archipelago with `CoastalAtlas` villas and 2-story cottages, lighthouse headland with curved parapet, open-side waterfalls and sea arches, stepped strata cliffs, lookout bastion, and 3-masted galleon finale. |
+| Mountains (`snowline`) | `92,710` tris / `17` batches. Recessed multi-peak faceted snow ridges replacing dome blobs, chalets, stone bridges, pine bands, hot air balloons, and all 3 animated waterfalls preserved with grand finish framing. |
+| Canyon (`red-mesa`) | `121,942` tris / `11` batches. `MedinaAtlas` adobe cliff pueblos, stepped sandstone amphitheater walls, natural rock arches, braced timber mining tower, suspension bridges, river boulders, and double-flanked finish arch. |
+| Cherry Blossoms (`bloom`) | `123,143` tris / `23` batches. Rose-mist multi-peak horizon, `ShrineAtlas` pavilions, mossy boulder island skirts, carp streamers, curved red bridges, floating lanterns, and torii + pagoda finish. |
+| Arctic (`polar-night`) | `52,015` tris / `27` batches. Aurora curtains, icebreaker, radar dish, crystal spires, `PolarAtlas` cabins, ice floes filling the fjord, and glowing geodesic finish base. |
+| Ski Resort (`avalanche`) | `111,924` tris / `23` batches. Faceted twilight amphitheater peaks, beveled multi-story hotels, `PolarAtlas` lit ski cabins, gondolas, ski jump, balloon, and fireworks clock village finish. |
+| Desert (`dry-river`) | `72,824` tris / `15` batches. `MedinaAtlas` palace with twin windcatchers and teal dome, medina quarters, palm oases, colonnade ruins, bazaar tents, stepped mesas, and twin-pyramid finish. |
+| Temples (`torii-pass`) | `161,593` tris / `25` batches. Golden-mist multi-peak hills, `ShrineAtlas` pavilions, mossy cliff skirts, lanterns, pagodas, torii gateways, and clear temple complex finish. |
+| Glacier (`ice-shelf`) | `51,844` tris / `23` batches. Angular glacier ridges and rocky nunataks replacing smooth snow domes, cyan spires, icicle arch, polar geodesic dome, and crystal-crown finish. |
+| Sky Castle (`cloudspire`) | `272,567` tris / `43` batches. `HighlandAtlas` storybook sky cottages, pastel canopies, airships, windmill, armillary, all 4 animated sky whales (`stationRange: [1580, 2320]`), and twin-tower citadel finish. |
+| Wind Farm (`typhoon`) | `77,580` tris / `28` batches. Asymmetric stepped basalt headlands replacing smooth moorland domes, `HighlandAtlas` whitewashed cottages, dry-stone walls, ruined fort, 5 spinning turbines preserved, lighthouse, sailboats, and basalt sea-arch finish. |
+| Alps (`black-diamond`) | `120,138` tris / `26` batches. Faceted glacier cirque massifs, beveled Bernina viaduct and train, timber avalanche shelters, `HighlandAtlas` refuge huts, gondola, and three-tower summit abbey finish. |
+| Badlands (`viper-canyon`) | `50,090` tris / `12` batches. Basalt caldera terraces, magma fissures, obsidian arches, fossil ribs, organ pipes, controlled lava bloom, and jagged caldera horns framing the solar eclipse finish. |
+| Observatory (`eventide`) | `64,898` tris / `29` batches. Aurora and ringed gas giant, telescope island, armillaries, geodesic dome, orbiting satellites, crystal spires, and rocket gantry finish. |
+
+Minor non-blocking polish notes from Milestone 3 (`M3-1`..`M3-3`): tropical cliff lip flecks beside `Islands` Waterfall #1 (`0-300-1280.png`), slightly simpler middle-route cliffs in `Cherry Blossoms` (`804-871 m`), and pale arch contrast against high-key mist before `Glacier` finish (`1768-1795 m`).
+
+## Archived review · 0.8.1
 
 Both new themes received a full visual and layout overhaul after playtesting and an Independent Review Council Round 1 audit (`7.03 / 10.00`, REVISE), followed by targeted fixes across every reported geometry, grounding, framing and atmosphere issue.
 

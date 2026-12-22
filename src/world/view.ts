@@ -1,6 +1,6 @@
 import {
   BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FogExp2, InstancedMesh, Light, Line,
-  Material, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Points,
+  Material, MathUtils, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Points,
   Scene, ShaderMaterial, Texture, Vector2, WebGLRenderer,
 } from 'three'
 import { point, elevation, incline, type Course, type Rider } from '../game/types'
@@ -34,6 +34,15 @@ function makeTrail(course: Course, samples: number[]) {
   }))
 }
 
+// Three.js 0.187.0 copies material.map onto its shared shadow _depthMaterial and never
+// clears the compiled uniform when switching to an untextured course, re-uploading
+// disposed atlas textures. Pin map to null for opaque shadow casters.
+function createOpaqueDepthMaterial() {
+  const mat = new MeshDepthMaterial()
+  Object.defineProperty(mat, 'map', { get: () => null, set: () => {}, configurable: true })
+  return mat
+}
+
 // Course meshes share materials and textures within one scene. Release each only once.
 function release(scene: Scene, disposers: Array<() => void>, skip?: Set<Texture>) {
   for (const fn of disposers) fn()
@@ -61,6 +70,7 @@ function release(scene: Scene, disposers: Array<() => void>, skip?: Set<Texture>
 export class View {
   private renderer: WebGLRenderer
   private post: PostPipeline
+  private opaqueDepthMaterial = createOpaqueDepthMaterial()
   private bufferSize = new Vector2()
   private scene = new Scene()
   private camera = new PerspectiveCamera(60, 1, .13, 1800)
@@ -153,6 +163,13 @@ export class View {
         obj.castShadow = obj.userData.castShadow ?? (!obj.userData.noShadow && !obj.userData.spin && !obj.userData.flow)
         obj.receiveShadow = true
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+        if (
+          obj.castShadow &&
+          !obj.customDepthMaterial &&
+          mats.some(m => 'map' in m && m.map && m.alphaTest === 0 && !m.alphaToCoverage)
+        ) {
+          obj.customDepthMaterial = this.opaqueDepthMaterial
+        }
         for (const mat of mats) {
           if (
             mat instanceof MeshLambertMaterial &&
@@ -297,6 +314,7 @@ export class View {
     this.air?.dispose()
     this.weather?.dispose()
     release(this.scene, this.sceneDisposers)
+    this.opaqueDepthMaterial.dispose()
     this.post.dispose()
   }
 }
