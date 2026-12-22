@@ -72,6 +72,7 @@ export const eventideWorld: MapWorld = {
     portrait: { position: [11, 15, 39], yaw: .047 },
     portraitPitchOffset: .124,
   },
+  graphics: { bloomStrength: 0.28, bloomThreshold: 0.72, bloomRadius: 1.1, sunScatter: 0.22, vignette: 0.16 },
   surfaceFinish: 'aurora',
   buildScenery: buildEventide,
 }

@@ -518,6 +518,7 @@ export const veniceWorld: MapWorld = {
   camera: {
     landscape: { position: [-10, 41, 20], pitch: -.19, yaw: -.214, narrowX: 8, narrowYaw: 0, mirrorByBank: false, absoluteY: true },
   },
+  graphics: { bloomStrength: 0.18, sunScatter: 0.36, wrapDiffuse: 0.44, warmShadow: 0.26 },
   surfaceFinish: null,
   buildScenery: venice,
 }

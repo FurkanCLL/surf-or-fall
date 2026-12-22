@@ -129,6 +129,18 @@ export interface SceneAnimation {
   requiresRider?: boolean
 }
 
+export interface GraphicsConfig {
+  exposure?: number        // default 1.0 (soft filmic/ACES highlight rolloff)
+  bloomStrength?: number   // default 0.16 (0 disables bloom cleanly)
+  bloomThreshold?: number  // default 0.82
+  bloomRadius?: number     // default 1.0
+  sunScatter?: number      // default 0.32 (atmospheric sun-glow fog blend)
+  wrapDiffuse?: number     // default 0.42 (0 = harsh Lambert, 0.4-0.55 = soft storybook wrap)
+  aoStrength?: number      // default 0.28 (grounded height/slope ambient occlusion)
+  vignette?: number        // default 0.12 (subtle edge vignette framing)
+  warmShadow?: number      // default 0.22 (cool/warm bounce tint on shaded faces)
+}
+
 export interface MapWorld {
   palette: Palette
   fogDensity?: number
@@ -138,6 +150,7 @@ export interface MapWorld {
   track?: TrackStyleConfig
   particles?: ParticleConfig
   camera?: PreviewCameraConfig
+  graphics?: GraphicsConfig
   surfaceFinish?: SurfaceFinishSpec | null
   buildScenery(landscape: Landscape): void
   extendScene?(ctx: {

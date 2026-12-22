@@ -1,6 +1,7 @@
-import type { MeshLambertMaterial, Texture } from 'three'
+import { Material, type MeshLambertMaterial, type Texture } from 'three'
 import type { Course } from '../../game/types'
-import type { SurfaceFinishSpec } from '../types'
+import type { GraphicsConfig, Palette, SurfaceFinishSpec } from '../types'
+import { applyStorybookLighting } from './lighting'
 
 const desertFragment = `
       float strata=pos.y*.64+coarse*2.7+.09*(pos.x+pos.z)+fine*.18;
@@ -109,20 +110,44 @@ export const surfaceFinishes: Record<string, SurfaceFinishPreset> = {
   },
 }
 
+export interface SurfaceFinishContext {
+  palette?: Palette
+  graphics?: GraphicsConfig
+}
+
 // Sample in world metres so a seam crosses adjacent faces at the same height.
 // Use the sky's existing noise texture and let Three handle shadows and fog.
 export function applySurfaceFinish(
   material: MeshLambertMaterial,
-  finish: SurfaceFinishSpec,
+  finish: SurfaceFinishSpec | null | undefined,
   course: Course,
   grain: Texture,
   onDispose?: (fn: () => void) => void,
+  context?: SurfaceFinishContext,
 ) {
   if (typeof finish === 'function') {
     finish(material, course, grain, onDispose)
+    if (
+      context?.palette &&
+      material.userData.storybook === undefined &&
+      material.onBeforeCompile === Material.prototype.onBeforeCompile
+    ) {
+      applyStorybookLighting(material, { palette: context.palette, graphics: context.graphics })
+    }
     return
   }
-  const spec = typeof finish === 'string' ? surfaceFinishes[finish] : finish
+  const spec = typeof finish === 'string' ? surfaceFinishes[finish] : finish ?? undefined
+  if (context?.palette) {
+    applyStorybookLighting(material, {
+      palette: context.palette,
+      graphics: context.graphics,
+      surfaceKey: spec?.key,
+      surfaceFragment: spec?.fragment,
+      surfaceEmissive: spec?.emissive,
+      grain,
+    })
+    return
+  }
   if (!spec || !spec.fragment) return
   material.customProgramCacheKey = () => spec.key
   material.onBeforeCompile = shader => {

@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { DataTexture, RedFormat } from 'three'
+import { DataTexture, Mesh, RedFormat } from 'three'
 import { courses } from '../src/maps/courses'
 import { getMapWorld, mapWorlds } from '../src/maps/worlds'
+import { Landscape } from '../src/world/env/kit'
 import { makeScenery } from '../src/world/scenery'
 
 const root = resolve(import.meta.dirname, '..')
@@ -137,5 +138,46 @@ test('TypeScript sources and tests contain no em dashes', () => {
       const text = readFileSync(file, 'utf8')
       assert.ok(!text.includes('\u2014'), `${rel(file)} contains an em dash (U+2014)`)
     }
+  }
+})
+
+test('custom onBeforeCompile from functional surfaceFinish is preserved', () => {
+  const sample = courses[0]
+  const grain = new DataTexture(new Uint8Array(4), 2, 2, RedFormat)
+  const customHook = () => {}
+  const group = makeScenery(sample, grain, {
+    palette: getMapWorld(sample.id).palette,
+    surfaceFinish(mat) {
+      mat.onBeforeCompile = customHook
+    },
+    buildScenery(b) {
+      b.box([0, 0, 0], 1, 1, 1, 0xffffff)
+    },
+  })
+  const mesh = group.children[0] as Mesh
+  const mat = mesh.material as { onBeforeCompile: unknown }
+  assert.equal(mat.onBeforeCompile, customHook)
+  grain.dispose()
+})
+
+test('soft geometry helpers produce finite vertices without advancing rand()', () => {
+  const sample = courses[0]
+  const ref = new Landscape(sample)
+  const expectedRand = [ref.rand(), ref.rand(), ref.rand()]
+
+  const b = new Landscape(sample)
+  b.bevelBox([0, 0, 0], 4, 3, 4, 0xffffff)
+  b.dome([8, 0, 0], 3, 2, 0xffcc88)
+  b.canopy([16, 0, 0], 3, 4, 0x44aa55)
+  b.terrace([26, 0, 0], 5, 4, 2, 0x66bb55, 0x887755)
+  b.arch([38, 0, 0], 4, 6, 1, 2, 0.3, 0xdddddd)
+  assert.deepEqual([b.rand(), b.rand(), b.rand()], expectedRand)
+
+  b.section()
+  assert.equal(b.group.children.length, 1)
+  const pos = (b.group.children[0] as Mesh).geometry.getAttribute('position')
+  assert.ok(pos.count > 0)
+  for (let i = 0; i < pos.count; i++) {
+    assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)))
   }
 })

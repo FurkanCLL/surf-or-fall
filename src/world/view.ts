@@ -1,11 +1,14 @@
 import {
   BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FogExp2, InstancedMesh, Light, Line,
-  MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, Points, Scene, ShaderMaterial, Texture, WebGLRenderer,
+  Material, MathUtils, Mesh, MeshBasicMaterial, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Points,
+  Scene, ShaderMaterial, Texture, Vector2, WebGLRenderer,
 } from 'three'
 import { point, elevation, incline, type Course, type Rider } from '../game/types'
 import type { Preferences } from '../game/profile'
 import { getMapWorld } from '../maps/worlds'
 import { makeAtmosphere } from './atmosphere'
+import { applyStorybookLighting } from './env/lighting'
+import { PostPipeline } from './post'
 import { makeTrack } from './track'
 import { makeScenery } from './scenery'
 import { makeMotion } from './motion'
@@ -57,6 +60,8 @@ function release(scene: Scene, disposers: Array<() => void>, skip?: Set<Texture>
 
 export class View {
   private renderer: WebGLRenderer
+  private post: PostPipeline
+  private bufferSize = new Vector2()
   private scene = new Scene()
   private camera = new PerspectiveCamera(60, 1, .13, 1800)
   private course!: Course
@@ -78,6 +83,8 @@ export class View {
   constructor(canvas: HTMLCanvasElement, private settings: Preferences) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
     this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = PCFSoftShadowMap
+    this.post = new PostPipeline(this.renderer, settings.quality)
     this.resize()
   }
 
@@ -89,11 +96,14 @@ export class View {
     const ratio = Math.min(devicePixelRatio, Math.sqrt(cap / (innerWidth * innerHeight)))
     this.renderer.setPixelRatio(ratio * this.scale)
     this.renderer.setSize(innerWidth, innerHeight, false)
+    this.renderer.getDrawingBufferSize(this.bufferSize)
+    this.post.resize(this.bufferSize.x, this.bufferSize.y)
   }
 
   refreshQuality() {
     this.slow = 0
     this.scale = 1
+    this.post.setSamples(this.settings.quality === 'High' ? 4 : 2)
     this.resize()
   }
 
@@ -113,6 +123,7 @@ export class View {
     const density = world.fogDensity ?? (style.dark ? .0038 : .0034)
     this.scene.fog = new FogExp2(style.haze, density)
     this.air = makeAtmosphere(course, world)
+    this.post.configure(world.graphics ?? {}, style)
     this.weather = makeMotion(course, world.particles)
     const track = makeTrack(course, world, this.scene.fog)
     const scenery = makeScenery(course, this.air.grain, world)
@@ -141,6 +152,16 @@ export class View {
       if (obj instanceof Mesh && !(obj.material instanceof MeshBasicMaterial)) {
         obj.castShadow = obj.userData.castShadow ?? (!obj.userData.noShadow && !obj.userData.spin && !obj.userData.flow)
         obj.receiveShadow = true
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+        for (const mat of mats) {
+          if (
+            mat instanceof MeshLambertMaterial &&
+            mat.userData.storybook === undefined &&
+            mat.onBeforeCompile === Material.prototype.onBeforeCompile
+          ) {
+            applyStorybookLighting(mat, { palette: style, graphics: world.graphics })
+          }
+        }
       }
     })
     this.scene.add(this.air.group, track, scenery, this.weather.group)
@@ -268,6 +289,14 @@ export class View {
       anim.update(motion ? time : 0)
     }
     this.weather?.update(motion && hasRider ? time : 0, this.renderer.domElement.height, rider?.speed ?? 0, this.boost)
-    this.renderer.render(this.scene, this.camera)
+    const usePost = this.settings.quality !== 'Low' && this.scale >= 0.85
+    this.post.render(this.scene, this.camera, usePost)
+  }
+
+  dispose() {
+    this.air?.dispose()
+    this.weather?.dispose()
+    release(this.scene, this.sceneDisposers)
+    this.post.dispose()
   }
 }

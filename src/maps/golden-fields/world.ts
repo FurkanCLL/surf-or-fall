@@ -1407,6 +1407,7 @@ export const goldenFieldsWorld: MapWorld = {
     landscape: { position: [-16, 15, 21], pitch: -.20, yaw: -.24, narrowX: 9, narrowYaw: -.34, mirrorByBank: false, absoluteY: false },
     portrait: { position: [-14, 19, 35], yaw: -.14 },
   },
+  graphics: { bloomStrength: 0.18, sunScatter: 0.36, wrapDiffuse: 0.44, warmShadow: 0.26 },
   surfaceFinish: 'meadow',
   buildScenery: meadow,
 }

@@ -119,6 +119,7 @@ export const polarNightWorld: MapWorld = {
   camera: {
     portrait: { position: [17, 15, 42], yaw: .265 },
   },
+  graphics: { bloomStrength: 0.28, bloomThreshold: 0.72, bloomRadius: 1.1, sunScatter: 0.22, vignette: 0.16 },
   surfaceFinish: 'aurora',
   buildScenery: buildPolarNight,
 }

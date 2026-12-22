@@ -109,6 +109,7 @@ export const skylineWorld: MapWorld = {
   track: { deckStyle: 'standard', divisions: 10, railColor: 0x263954, ribColor: 0x546176, gateColor: 0x233349 },
   particles: { kind: 'wind', tint: 0xffffff },
   camera: {},
+  graphics: { bloomStrength: 0.28, bloomThreshold: 0.72, bloomRadius: 1.1, sunScatter: 0.22, vignette: 0.16 },
   surfaceFinish: 'city',
   buildScenery: buildSkyline,
 }

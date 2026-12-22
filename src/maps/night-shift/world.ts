@@ -76,6 +76,7 @@ export const nightShiftWorld: MapWorld = {
   camera: {
     portrait: { position: [-15, 18, 28], yaw: -.48 },
   },
+  graphics: { bloomStrength: 0.28, bloomThreshold: 0.72, bloomRadius: 1.1, sunScatter: 0.22, vignette: 0.16 },
   surfaceFinish: 'city',
   buildScenery: buildNightShift,
 }

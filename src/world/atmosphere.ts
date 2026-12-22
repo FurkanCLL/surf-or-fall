@@ -460,7 +460,8 @@ export function makeAtmosphere(course: Course, world: MapWorld) {
   key.shadow.camera.updateProjectionMatrix()
   key.shadow.normalBias = .19
   key.shadow.bias = -.00027
-  key.shadow.intensity = .82
+  key.shadow.intensity = .68
+  key.shadow.radius = 2.5
   key.shadow.autoUpdate = false
   let shadowStation = -Infinity
   return {

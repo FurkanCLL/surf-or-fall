@@ -1,10 +1,11 @@
 import { applySurfaceFinish } from './surfaces'
+import { applyStorybookLighting } from './lighting'
 import {
   BufferAttribute, BufferGeometry, Color, DoubleSide, Group,
   Mesh, MeshBasicMaterial, MeshLambertMaterial, type Texture,
 } from 'three'
 import type { Course, Frame } from '../../game/types'
-import type { SceneAnimation, SurfaceFinishSpec } from '../types'
+import type { GraphicsConfig, Palette, SceneAnimation, SurfaceFinishSpec } from '../types'
 
 export type P = [x: number, y: number, z: number]
 export const TAU = Math.PI * 2
@@ -130,6 +131,163 @@ class Facets {
     }
   }
 
+  // Chamfered box anchored at base centre with soft beveled corners and top lip.
+  bevelBox(p: P, width: number, height: number, depth: number, color: number, bevel = 0.08, shade = 0.84) {
+    const b = Math.min(bevel, Math.min(width, depth, height) * 0.35)
+    const x = width / 2, z = depth / 2
+    const ix = Math.max(0.01, x - b), iz = Math.max(0.01, z - b)
+    const hBody = Math.max(0.01, height - b)
+    const ring = (rx: number, rz: number, cx: number, cz: number, y: number): P[] => [
+      add(p, -cx, y, -rz), add(p, cx, y, -rz),
+      add(p, rx, y, -cz), add(p, rx, y, cz),
+      add(p, cx, y, rz), add(p, -cx, y, rz),
+      add(p, -rx, y, cz), add(p, -rx, y, -cz),
+    ]
+    const low = ring(x, z, ix, iz, 0)
+    const mid = ring(x, z, ix, iz, hBody)
+    const top = ring(ix, iz, Math.max(0.01, ix - b * 0.6), Math.max(0.01, iz - b * 0.6), height)
+    const cap = add(p, 0, height, 0)
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8
+      this.quad(low[i], low[j], mid[j], mid[i], color, shade, 0.98)
+      this.quad(mid[i], mid[j], top[j], top[i], color, 0.96, 1.06)
+      this.tri(cap, top[i], top[j], color, 1.06, 1.02, 1.02)
+    }
+  }
+
+  // Smooth layered cupola / dome / hillock with warm top-to-base shading.
+  dome(p: P, radius: number, height: number, color: number, rings = 5, segs = 12) {
+    const row = (r: number) => {
+      const phi = (Math.PI * 0.5) * r / rings
+      const rad = radius * Math.cos(phi)
+      const y = height * Math.sin(phi)
+      const light = 0.70 + 0.42 * (r / rings)
+      return { rad, y, light }
+    }
+    let prev = row(0)
+    for (let r = 1; r <= rings; r++) {
+      const curr = row(r)
+      const apex = r === rings
+      for (let i = 0; i < segs; i++) {
+        const a0 = TAU * i / segs
+        const a1 = TAU * (i + 1) / segs
+        const p0 = radial(p, prev.rad, prev.y, a0)
+        const p1 = radial(p, prev.rad, prev.y, a1)
+        if (apex) {
+          this.tri(p0, p1, add(p, 0, height, 0), color, prev.light, prev.light, 1.12)
+        } else {
+          const q0 = radial(p, curr.rad, curr.y, a0)
+          const q1 = radial(p, curr.rad, curr.y, a1)
+          this.quad(p0, p1, q1, q0, color, prev.light, curr.light)
+        }
+      }
+      prev = curr
+    }
+  }
+
+  // Organic multi-lobed soft storybook tree crown or bush cluster (deterministic, zero rand calls).
+  canopy(p: P, radius: number, height: number, color: number, layers = 3, segs = 10) {
+    const phase = (p[0] * 0.37 + p[2] * 0.53)
+    for (let l = 0; l < layers; l++) {
+      const t = layers === 1 ? 0.5 : l / (layers - 1)
+      const ang = phase + l * 2.15
+      const ox = Math.cos(ang) * radius * (0.28 * (1 - t * 0.65))
+      const oz = Math.sin(ang) * radius * (0.28 * (1 - t * 0.65))
+      const oy = height * (0.18 + t * 0.42)
+      const lr = radius * (0.86 - t * 0.24)
+      const lh = height * (0.48 - t * 0.08)
+      const center = add(p, ox, oy, oz)
+      const rings = 3
+      for (let r = 0; r < rings; r++) {
+        const phi0 = -0.35 + (Math.PI * 0.5 + 0.35) * r / rings
+        const phi1 = -0.35 + (Math.PI * 0.5 + 0.35) * (r + 1) / rings
+        const r0 = lr * Math.cos(phi0), y0 = lh * Math.sin(phi0)
+        const r1 = lr * Math.cos(phi1), y1 = lh * Math.sin(phi1)
+        const c0 = 0.68 + 0.42 * (r / rings) * (0.85 + t * 0.2)
+        const c1 = 0.68 + 0.42 * ((r + 1) / rings) * (0.85 + t * 0.2)
+        for (let i = 0; i < segs; i++) {
+          const a0 = TAU * i / segs + l * 0.3
+          const a1 = TAU * (i + 1) / segs + l * 0.3
+          const w0 = 1 + 0.07 * Math.sin(a0 * 3 + l * 1.4)
+          const w1 = 1 + 0.07 * Math.sin(a1 * 3 + l * 1.4)
+          const p0 = radial(center, r0 * w0, y0, a0)
+          const p1 = radial(center, r0 * w1, y0, a1)
+          if (r === rings - 1) {
+            this.tri(p0, p1, add(center, 0, lh, 0), color, c0, c0, Math.min(1.15, c1 + 0.04))
+          } else {
+            const q0 = radial(center, r1 * w0, y1, a0)
+            const q1 = radial(center, r1 * w1, y1, a1)
+            this.quad(p0, p1, q1, q0, color, c0, c1)
+          }
+        }
+      }
+    }
+  }
+
+  // Softly beveled organic island plateau / hill tier with rounded grassy rim skirt.
+  terrace(p: P, radiusX: number, radiusZ: number, height: number, color: number, rimColor: number, segs = 14, wobble = 0.08) {
+    const phase = p[0] * 0.13 + p[2] * 0.19
+    const pt = (scale: number, y: number, i: number): P => {
+      const a = TAU * i / segs
+      const w = 1 + wobble * (Math.sin(a * 3 + phase) * 0.6 + Math.cos(a * 5 - phase * 0.7) * 0.4)
+      return add(p, Math.cos(a) * radiusX * scale * w, y, Math.sin(a) * radiusZ * scale * w)
+    }
+    const rimY = Math.max(height * 0.22, height - Math.min(height * 0.3, 1.4))
+    const topCenter = add(p, 0, height, 0)
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs
+      const b0 = pt(1.06, 0, i), b1 = pt(1.06, 0, j)
+      const s0 = pt(1.0, rimY, i), s1 = pt(1.0, rimY, j)
+      const t0 = pt(0.91, height, i), t1 = pt(0.91, height, j)
+      this.quad(b0, b1, s1, s0, rimColor, 0.68, 0.94)
+      this.quad(s0, s1, t1, t0, rimColor, 0.92, 1.04)
+      this.tri(topCenter, t0, t1, color, 1.05, 0.98, 0.98)
+    }
+  }
+
+  // Vaulted stone/timber arch with beveled piers and soft soffit shading.
+  arch(p: P, span: number, height: number, thickness: number, depth: number, yaw: number, color: number, segs = 10) {
+    const cos = Math.cos(yaw), sin = Math.sin(yaw)
+    const local = (lx: number, ly: number, lz: number): P =>
+      add(p, lx * cos + lz * sin, ly, -lx * sin + lz * cos)
+    const halfIn = Math.max(0.2, span * 0.5)
+    const halfOut = halfIn + Math.max(0.2, thickness)
+    const springY = Math.max(0.2, height - halfIn)
+    const hz = depth * 0.5
+    // Left and right piers.
+    for (const side of [-1, 1]) {
+      const x0 = side * halfIn, x1 = side * halfOut
+      const lx0 = Math.min(x0, x1), lx1 = Math.max(x0, x1)
+      const a = local(lx0, 0, -hz), b = local(lx1, 0, -hz)
+      const c = local(lx1, 0, hz), d = local(lx0, 0, hz)
+      const e = local(lx0, springY, -hz), f = local(lx1, springY, -hz)
+      const g = local(lx1, springY, hz), h = local(lx0, springY, hz)
+      this.quad(a, b, f, e, color, 0.78, 0.96)
+      this.quad(c, d, h, g, color, 0.78, 0.96)
+      this.quad(b, c, g, f, color, 0.74, 0.92)
+      this.quad(d, a, e, h, color, 0.70, 0.88)
+    }
+    // Semicircular vaulted voussoirs.
+    for (let i = 0; i < segs; i++) {
+      const a0 = Math.PI * i / segs
+      const a1 = Math.PI * (i + 1) / segs
+      const ix0 = -Math.cos(a0) * halfIn, iy0 = springY + Math.sin(a0) * halfIn
+      const ix1 = -Math.cos(a1) * halfIn, iy1 = springY + Math.sin(a1) * halfIn
+      const ox0 = -Math.cos(a0) * halfOut, oy0 = springY + Math.sin(a0) * halfOut
+      const ox1 = -Math.cos(a1) * halfOut, oy1 = springY + Math.sin(a1) * halfOut
+      const s0 = 0.88 + 0.16 * Math.sin(a0)
+      const s1 = 0.88 + 0.16 * Math.sin(a1)
+      const fi0 = local(ix0, iy0, hz), fi1 = local(ix1, iy1, hz)
+      const fo0 = local(ox0, oy0, hz), fo1 = local(ox1, oy1, hz)
+      const bi0 = local(ix0, iy0, -hz), bi1 = local(ix1, iy1, -hz)
+      const bo0 = local(ox0, oy0, -hz), bo1 = local(ox1, oy1, -hz)
+      this.quad(fi0, fi1, fo1, fo0, color, 0.90, s0)
+      this.quad(bi1, bi0, bo0, bo1, color, 0.90, s1)
+      this.quad(bo0, fo0, fo1, bo1, color, s0, s1)
+      this.quad(fi0, bi0, bi1, fi1, color, 0.64, 0.64)
+    }
+  }
+
   flush(group: Group, material: MeshLambertMaterial | MeshBasicMaterial) {
     if (!this.cursor) return
     const geo = new BufferGeometry()
@@ -155,10 +313,17 @@ export class Landscape extends Facets {
   private solid = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })
   private bright = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide })
 
-  constructor(readonly course: Course, grain?: Texture, surfaceFinish?: SurfaceFinishSpec | null) {
+  constructor(
+    readonly course: Course,
+    grain?: Texture,
+    surfaceFinish?: SurfaceFinishSpec | null,
+    style?: { palette?: Palette; graphics?: GraphicsConfig },
+  ) {
     super()
     if (grain && surfaceFinish) {
-      applySurfaceFinish(this.solid, surfaceFinish, course, grain, fn => this.onDispose(fn))
+      applySurfaceFinish(this.solid, surfaceFinish, course, grain, fn => this.onDispose(fn), style)
+    } else if (style?.palette) {
+      applyStorybookLighting(this.solid, { palette: style.palette, graphics: style.graphics, grain })
     }
     this.state = course.seed >>> 0
     this.end = -course.frame(course.length).z

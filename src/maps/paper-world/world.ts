@@ -1609,6 +1609,7 @@ export const paperWorldWorld: MapWorld = {
     landscape: { position: [17, 14, 22], pitch: -.19, yaw: .24, narrowX: -9, narrowYaw: .34, mirrorByBank: false, absoluteY: false },
     portrait: { position: [15, 17, 36], yaw: .22 },
   },
+  graphics: { bloomStrength: 0.08, bloomThreshold: 0.88, wrapDiffuse: 0.45, aoStrength: 0.24, sunScatter: 0.24, vignette: 0.10 },
   surfaceFinish: 'paper',
   buildScenery: paper,
 }
