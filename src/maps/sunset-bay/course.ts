@@ -16,5 +16,5 @@ export const sunsetBayLayout: Layout = {
   splits: [290, 565, 845],
   medals: [34, 30],
   glow: 0xffd697,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }
