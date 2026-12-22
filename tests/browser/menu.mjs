@@ -136,7 +136,7 @@ try {
   const titles=await page.locator('#tracks ol a').allTextContents()
   assert.equal(titles.length,9)
   assert.ok(titles.includes('Motion Blur') && titles.includes('Panthalassa'))
-  assert.ok(titles.every(t=>!t.includes(' — ')))
+  assert.ok(titles.every(t=>!t.includes(' \u2014 ')))
   await shot(page,'soundtrack')
   await page.locator('#credits [data-close]').click()
   for (const id of ['privacy','terms']) {

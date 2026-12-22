@@ -1,8 +1,12 @@
-# Surf or Fall · 0.8.1 checks
+# Surf or Fall · 0.8.2 checks
 
-## Course tests
+## Architecture and parity checks
 
-Run `npm test` with Node.js 24. All 35 tests passed (including the `0.8.0` -> `0.8.1` `paper-world` record key migration test in `tests/profile.test.ts`). Across the 23 routes there are 49,540 metres of track, 248 transfers and 432 boost pads.
+Run `npm test` with Node.js 24. All **44 tests** passed (including the 8 architecture contract tests in `tests/architecture.test.ts` enforcing 1:1 `courses` <-> `mapWorlds` registration, valid `medals`/`glow`/`budget`, pure simulation and UI import boundaries, zero hardcoded course IDs or `course.theme` switches outside `src/maps/`, zero cross-map imports, zero `.variant` couplings, and `onDispose` lifecycle execution). Across the 23 routes there are 49,540 metres of track, 248 transfers and 432 boost pads.
+
+- All 23 courses matched the `0.8.1` (`250da6e`) baseline identically across IDs, names, grades, seeds, lengths, frames, gaps, boosts, checkpoints, medal targets, record keys (`wide2.paper-world`), jump-only and View simulation times, palettes, triangle/batch counts, mesh animation flags, and SHA-256 geometry+color hashes. Total 23-map scenery build time dropped from `2,742.8 ms` to `1,166.4 ms`.
+- Pixel comparison across all 10 rendered baseline vs `0.8.2` plates (`preview-grid.png`, `high-grid.png`, `turn-grid.png`, `portrait-grid.png`, `finish.jpg`, plus route sheets `7.jpg`, `8.jpg`, `12.jpg`, `16.jpg`, and `22.jpg` covering all five non-reflective maps) reported `rmse=0, diff>4=0%, maxDelta=0`.
+- WebGL memory cycling across all 23 maps kept geometry and texture counts flat (`sunset-bay`: 45 geo / 5 tex before and after a full 23-map cycle; `snowline`: 52 / 5; `venice`: 140 / 6; `paper-world`: 74 / 4). Non-reflective maps (`avalanche`, `dry-river`, `viper-canyon`, `cloudspire`, `paper-world`) skip `Reflector` render target allocation entirely.
 
 - The six Easy routes use single jumps. Thirteen transfers on Medium and 43 on Hard require a timed second jump. A single tap still fails on these at 63 m/s, including a late launch within the grace period.
 - All 621 combinations of course, steering, dive or lift and three takeoff times passed. On long transfers the reference rider jumps again 26 m beyond the lip. Pressing twice immediately fails.

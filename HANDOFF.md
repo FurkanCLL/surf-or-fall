@@ -4,7 +4,7 @@
 
 **Start here if you are taking over the project.** Surf or Fall is a first-person browser game for people who love the sensation of Counter-Strike surf and find its controls hard to learn. The camera takes the bends. The player reads the ramp, times the jump and chooses a fast line. Someone who just wants to watch can leave View running.
 
-**Where we left off.** The reference build is [0.7.0 at f53d75c](https://github.com/FurkanCLL/surf-or-fall/commit/f53d75c7cde1bb3aae52776627d577cc7c64efe9). It has 21 courses and two modes. The owner liked the improvement in detail and still finds parts of some courses sparse. That is an open art direction issue. Keep the current interaction model and expect the owner to steer the next pass. Check the current branch and package version before relying on snapshot numbers here.
+**Where we left off.** The reference build is `0.8.2` (modular map architecture over the `0.8.1` content baseline). It has 23 courses and two modes, each organized as an independent module under `src/maps/<id>/`. The owner liked the improvement in detail and still finds parts of some courses sparse. That is an open art direction issue. Keep the current interaction model and expect the owner to steer the next pass. Check the current branch and package version before relying on snapshot numbers here.
 
 **Working on one issue?** Jump to [game feel](#what-should-survive-a-rewrite), [code paths](#follow-one-frame-through-the-code), [environment art](#build-a-place-the-player-can-remember), [new courses](#adding-a-course), [interface and sound](#details-that-affect-the-feel) or [verification](#verify-and-ship).
 
@@ -43,8 +43,8 @@ The game uses strict TypeScript, Vite, Three.js, native HTML dialogs and Web Aud
 | --- | --- |
 | State and timing | [main.ts](src/main.ts) owns the menu, riding, pause and results transitions. Its frame accumulator invokes `tick()` at 120 Hz, then updates sound, HUD and the rendered view. |
 | Input or difficulty | [input.ts](src/ui/input.ts) and [pilot.ts](src/game/pilot.ts) both produce `Controls` for [Ride.step](src/game/ride.ts). Keep the simulation independent of browser timing, the DOM and Three.js. |
-| Route shape | [courses.ts](src/game/courses.ts) → [courseBuilder.ts](src/game/courseBuilder.ts) → [types.ts](src/game/types.ts). Physics, camera, track and pilot share the sampled surface. |
-| Rendering | [view.ts](src/world/view.ts) loads [scenery](src/world/scenery.ts), [track](src/world/track.ts), [atmosphere](src/world/atmosphere.ts) and [motion](src/world/motion.ts). [palette.ts](src/world/palette.ts) supplies lighting and colour. |
+| Route shape | [src/maps/courses.ts](src/maps/courses.ts) → `src/maps/<id>/course.ts` → [courseBuilder.ts](src/game/courseBuilder.ts) → [types.ts](src/game/types.ts). Physics, camera, track and pilot share the sampled surface. |
+| Rendering | [view.ts](src/world/view.ts) reads [src/maps/worlds.ts](src/maps/worlds.ts) and drives [scenery](src/world/scenery.ts), [track](src/world/track.ts), [atmosphere](src/world/atmosphere.ts), [motion](src/world/motion.ts) and [palette](src/world/palette.ts) from each map's `MapWorld` ([src/world/types.ts](src/world/types.ts)). |
 | Navigation and records | [order.ts](src/game/order.ts), [profile.ts](src/game/profile.ts), [medals.ts](src/game/medals.ts) and [race.ts](src/ui/race.ts) cover rotation, persistence, medal targets and results. |
 | Menus and audio | [index.html](index.html), [menu.ts](src/ui/menu.ts), [styles.css](src/ui/styles.css) and [sound.ts](src/sound.ts). Check the same control in the hosted and portable builds. |
 
@@ -58,14 +58,14 @@ The game uses strict TypeScript, Vite, Three.js, native HTML dialogs and Web Aud
 
 ## Build a place the player can remember
 
-The owner chose **the reworked Venice** as the quality reference for the first delivery of a new map. Study [its route](src/game/venice.ts), [the waterfront](src/world/landmarks/venice.ts) and [the facade atlas](src/world/landmarks/palazzi.ts). Look at how the same buildings read under a bridge and from a jump. Apply that level of care to the new setting while giving it its own shapes and materials.
+The owner chose **the reworked Venice** as the quality reference for the first delivery of a new map. Study [its route](src/maps/venice/course.ts), [the waterfront](src/maps/venice/world.ts) and [the facade atlas](src/maps/venice/palazzi.ts). Look at how the same buildings read under a bridge and from a jump. Apply that level of care to the new setting while giving it its own shapes and materials.
 
 | Reference | What to borrow |
 | --- | --- |
 | [Venice](public/maps/venice.jpg) | Several layers of roofs, a silhouette beyond the first street, visible side walls and a ramp palette tied to the place. |
-| [Kyoto](src/world/landmarks/kyoto.ts) | [Painted screens and roof tiles](src/world/landmarks/machiya.ts) carry distant detail. Actual balconies, shop curtains, roof gardens, bamboo and the [festival dragon](src/world/landmarks/procession.ts) change the skyline and the river edge. |
-| [Mountains](src/world/landmarks/waterfall.ts) | Build the physical path of the effect first. The water follows a continuous curved sheet. Texture coordinates encode flight time, so moving detail travels faster near the lake. Inspect the lip and impact point together. |
-| [Wind Farm](src/world/landmarks/coast.ts) | Five turbines leave room for sheltered coves, gliders, a fort and a [weathered arch](src/world/landmarks/headlands.ts). Repetition is most obvious when the rider sees the same silhouette after every turn. |
+| [Kyoto](src/maps/ronin/world.ts) | [Painted screens and roof tiles](src/maps/ronin/machiya.ts) carry distant detail. Actual balconies, shop curtains, roof gardens, bamboo and the [festival dragon](src/maps/ronin/procession.ts) change the skyline and the river edge. |
+| [Mountains](src/world/env/waterfall.ts) | Build the physical path of the effect first. The water follows a continuous curved sheet. Texture coordinates encode flight time, so moving detail travels faster near the lake. Inspect the lip and impact point together. |
+| [Wind Farm](src/maps/typhoon/world.ts) | Five turbines leave room for sheltered coves, gliders, a fort and a [weathered arch](src/world/env/headlands.ts). Repetition is most obvious when the rider sees the same silhouette after every turn. |
 
 ### A practical art pass
 
@@ -77,7 +77,7 @@ The owner chose **the reworked Venice** as the quality reference for the first d
 
 ### Geometry and performance
 
-Use [Landscape](src/world/landmarks/kit.ts) for seeded placement, facets and regional batches. `shore(side, distance, radius, extra)` expects distance along negative world Z. For a landmark at station `s`, derive `const f = course.frame(s)` and pass `-f.z`. Give the footprint room for overhangs, branches and moving parts. On sharp turns, place each object in a long cluster against its own local stretch. A single centre point caused a Badlands spike to enter the ride at 1,644 m.
+Use [Landscape](src/world/env/kit.ts) for seeded placement, facets and regional batches. `shore(side, distance, radius, extra)` expects distance along negative world Z. For a landmark at station `s`, derive `const f = course.frame(s)` and pass `-f.z`. Give the footprint room for overhangs, branches and moving parts. On sharp turns, place each object in a long cluster against its own local stretch. A single centre point caused a Badlands spike to enter the ride at 1,644 m.
 
 Changing the order of `b.rand()` calls can move everything farther down a route. Compare the full ride after changing a seeded loop. Flush chunks with `b.section()` so the renderer can cull them. Reserve `b.glow` for emissive details. Check the limits in [scenery.test.ts](tests/scenery.test.ts) before adding density. Recover space from hidden faces or repeated meshes before raising a budget.
 
@@ -87,13 +87,14 @@ Use the current render clock for animation. Reset per-scene callbacks and releas
 
 Suppose the owner says Wind Farm feels empty halfway through. Start with `npm run routes -- 13` and open `test-results/routes/13.jpg`. Compare the first bend with the middle and the final approach. Then run `node tests/browser/capture.mjs 1280 720 13-515 13-717 13-919`. Those three views exposed repeating cliff profiles in an earlier pass.
 
-Look for the cause before adding objects. If the skyline disappears on a high jump, extend the far bank. If every turn shows the same green plateau, change the outline, height and geology. If the landing disappears, move the competing object first. Check the actual run to decide whether the player has time to notice the change. Review Islands and Harbor too if you touched their shared [coast builder](src/world/landmarks/coast.ts).
+Look for the cause before adding objects. If the skyline disappears on a high jump, extend the far bank. If every turn shows the same green plateau, change the outline, height and geology. If the landing disappears, move the competing object first. Check the actual run to decide whether the player has time to notice the change. Review Islands and Harbor too if you touched shared helpers under [src/world/env/](src/world/env/coastalParts.ts).
 
 ### Adding a course
 
-Follow [COURSES.md](docs/COURSES.md) for units, gap widths and geometry. Use a plain English place name. The owner prefers a length near Venice, roughly 2.6–3.3 km, between the short early courses and the two longest ones.
+Follow [COURSES.md](docs/COURSES.md) for units, gap widths and geometry. Use a plain English place name. The owner prefers a length near Venice, roughly 2.6-3.3 km, between the short early courses and the two longest ones.
 
-- Choose a unique ID and seed. Register the layout in `courses.ts`. If introducing a theme, trace the `Theme` union, scenery dispatch, palettes, atmospheric effects, track, preview and motion. Check any grade-based `variant` assumptions.
+- Create `src/maps/<id>/course.ts` (pure layout with required `medals`, `glow` matching `palette.light`, and `budget`) and `src/maps/<id>/world.ts` (`MapWorld` using shared `src/world/env/` helpers or custom shaders/geometry/animations/disposers). Do not edit core files under `src/world/`, `src/game/`, or `src/ui/` for a new map.
+- Register the course in [src/maps/courses.ts](src/maps/courses.ts) and its `MapWorld` in [src/maps/worlds.ts](src/maps/worlds.ts). `tests/architecture.test.ts` checks 1:1 registration, import isolation, and zero cross-map imports.
 - Give the route a distinct way to ride. Keep Easy single-jump friendly. Tune silver and gold against jump-only, dive and steering runs. Ensure the pilot clears every transfer and collects every boost.
 - Keep Easy → Medium → Hard ordering and Random first in Maps. Update course counts, filter expectations, names, browser test indices, gallery grouping, README, metadata, structured data and manifest. Regenerate covers. Check both the last-to-first transition and the preview of the next course on results.
 - Start the dependency check in [courses.test.ts](tests/courses.test.ts), [menu.mjs](tests/browser/menu.mjs), [game.mjs](tests/browser/game.mjs), [gallery.mjs](tests/browser/gallery.mjs) and [routes.mjs](tests/browser/routes.mjs). Some checks select a route by array index. Adding a Medium route shifts every Hard index. A screenshot can look perfectly valid while showing the wrong course.

@@ -67,23 +67,32 @@ test('simulation, course definitions, and UI stay free of three and src/world im
   }
 })
 
-test('core world and game systems contain no hardcoded course IDs or theme switches', () => {
+test('core world, game, UI and env systems contain no hardcoded course IDs or theme switches', () => {
   const coreFiles = [
-    'src/world/view.ts',
-    'src/world/atmosphere.ts',
-    'src/world/track.ts',
-    'src/world/motion.ts',
-    'src/world/scenery.ts',
-    'src/world/palette.ts',
-    'src/game/profile.ts',
-    'src/game/medals.ts',
+    ...listTsFiles(join(root, 'src', 'game')),
+    ...listTsFiles(join(root, 'src', 'ui')),
+    ...listTsFiles(join(root, 'src', 'world')),
+    join(root, 'src', 'main.ts'),
+    join(root, 'src', 'sound.ts'),
   ]
   const ids = courses.map(c => c.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')
   const quotedId = new RegExp(`['"\`](?:${ids})['"\`]`)
-  for (const path of coreFiles) {
-    const text = readFileSync(join(root, path), 'utf8')
-    assert.ok(!quotedId.test(text), `${path} contains a hardcoded course ID literal`)
-    assert.ok(!/course\.theme\b/.test(text), `${path} references course.theme`)
+  for (const file of coreFiles) {
+    const text = readFileSync(file, 'utf8')
+    assert.ok(!quotedId.test(text), `${rel(file)} contains a hardcoded course ID literal`)
+    assert.ok(!/course\.theme\b/.test(text), `${rel(file)} references course.theme`)
+  }
+})
+
+test('map modules do not import sibling map modules', () => {
+  const mapRoot = join(root, 'src', 'maps')
+  const mapDirs = readdirSync(mapRoot).filter(name => statSync(join(mapRoot, name)).isDirectory())
+  const siblingRef = new RegExp(`from\\s+['"]\\.\\.\\/(?:${mapDirs.map(d => d.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?:\\/[^'"]*)?['"]`)
+  for (const dir of mapDirs) {
+    for (const file of listTsFiles(join(mapRoot, dir))) {
+      const text = readFileSync(file, 'utf8')
+      assert.ok(!siblingRef.test(text), `${rel(file)} imports a sibling map module`)
+    }
   }
 })
 
