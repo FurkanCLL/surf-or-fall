@@ -187,7 +187,7 @@ test('repeated retries cannot farm boosts or skip the first gap', () => {
 test('long pads reward staying on line and count once despite leaving and returning', () => {
   function cross(length: number, missMiddle: boolean) {
     const course = buildCourse({
-      id:'test',name:'Test',theme:'coast',grade:'Easy',seed:1,
+      id:'test',name:'Test',theme:'coast',grade:'Easy',seed:1,medals:[10,5],
       keys:[[0,0,20,0,10],[180,0,20,0,10]], gaps:[],pads:[[80,0,length]],splits:[],
     })
     const r = new Ride(course)

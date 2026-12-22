@@ -91,9 +91,9 @@ function checkSection(positions: ArrayLike<number>, bins: Map<number, Slice[]>, 
   }
 }
 
-function inspect(group: Group, course?: Course) {
+function inspect(group: Group, course: Course, checkClearance = true) {
   const hash = createHash('sha256')
-  const bins = course && corridor(course)
+  const bins = checkClearance ? corridor(course) : undefined
   let triangles = 0
   for (const mesh of group.children) {
     assert.ok(mesh instanceof Mesh)
@@ -102,7 +102,7 @@ function inspect(group: Group, course?: Course) {
     triangles += position.count / 3
     hash.update(position.array)
     hash.update(color.array)
-    if (course && bins) {
+    if (bins) {
       checkSection(position.array, bins, course.name)
       // Check clearance at different phases of the stroke.
       if (mesh.userData.swim) for (let t=0;t<4;t+=.25) {
@@ -120,16 +120,12 @@ function inspect(group: Group, course?: Course) {
       }
     }
   }
-  // Keep the original cap on smaller scenes. Longer maps have additional
-  // frustum-culled sections and the skylines have detailed facades.
-  const long = course && (course.length >= 3500 || course.theme==='venice' || course.theme==='meadow' || course.theme==='paper')
-  const city = course?.theme === 'city'
-  const maxTriangles = course?.budget?.triangles ?? (!course || long ? 320_000 : city ? 245_000 : 170_000)
-  const maxBatches = course?.budget?.batches ?? (!course || long ? 55 : city ? 44 : 32)
+  const maxTriangles = course.budget?.triangles ?? 170_000
+  const maxBatches = course.budget?.batches ?? 32
   assert.ok(triangles > 0 && triangles <= maxTriangles,
-    (course?.name ?? group.name)+' has '+triangles+' scenery triangles')
+    course.name+' has '+triangles+' scenery triangles')
   assert.ok(group.children.length <= maxBatches,
-    (course?.name ?? group.name)+' has '+group.children.length+' scenery batches')
+    course.name+' has '+group.children.length+' scenery batches')
   return hash.digest('hex')
 }
 
@@ -189,9 +185,9 @@ test('the water stays continuous from the lip to the lake as its texture acceler
 })
 
 test('revisiting a map reproduces its landscape exactly', () => {
-  const reference = courses.map(c => inspect(makeScenery(c)))
+  const reference = courses.map(c => inspect(makeScenery(c), c, false))
   assert.equal(new Set(reference).size, courses.length)
   for (let i = courses.length - 1; i >= 0; i--) {
-    assert.equal(inspect(makeScenery(courses[i])), reference[i], courses[i].name)
+    assert.equal(inspect(makeScenery(courses[i]), courses[i], false), reference[i], courses[i].name)
   }
 })

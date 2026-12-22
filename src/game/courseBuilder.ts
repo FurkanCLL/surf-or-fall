@@ -14,7 +14,7 @@ export interface Layout {
   gaps: [start: number, end: number, double?: boolean][]
   pads: [station: number, side: number, length?: number][]
   splits: number[]
-  medals?: [silver: number, gold: number]
+  medals: [silver: number, gold: number]
   recordNamespace?: string
   minClearance?: number
   crossings?: Crossing[]
@@ -85,7 +85,7 @@ export function buildCourse(layout: Layout): Course {
     gaps: layout.gaps.map(([start, end, double = false]) => ({ start, end, double })),
     boosts: layout.pads.map(([s, side, length = 8]) => ({ s, side, length })),
     checkpoints: layout.splits,
-    ...(layout.medals ? { medals: layout.medals } : {}),
+    medals: layout.medals,
     ...(layout.recordNamespace ? { recordNamespace: layout.recordNamespace } : {}),
     ...(layout.minClearance !== undefined ? { minClearance: layout.minClearance } : {}),
     ...(layout.crossings ? { crossings: layout.crossings } : {}),

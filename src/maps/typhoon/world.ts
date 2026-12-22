@@ -107,7 +107,9 @@ export const typhoonWorld: MapWorld = {
   water: { rough: true, reflections: true },
   track: { deckStyle: 'standard', divisions: 10, railColor: 0x263954, ribColor: 0x546176, gateColor: 0x233349 },
   particles: { kind: 'wind', tint: 0xffffff },
-  camera: {},
+  camera: {
+    portrait: { position: [-12, 18, 42], yaw: -.57 },
+  },
   surfaceFinish: 'coast',
   buildScenery: buildTyphoon,
 }

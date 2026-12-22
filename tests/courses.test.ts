@@ -48,7 +48,7 @@ test('course geometry is continuous, navigable and above the water', () => {
       for (const side of [-1, 1]) {
         const edge = point(f, side * f.width)
         const oldEdge = point(prev, side * prev.width)
-        const clearance = course.minClearance ?? (course.theme === 'venice' ? 3.5 : 14)
+        const clearance = course.minClearance ?? 14
         assert.ok(edge.y >= clearance && edge.z < oldEdge.z, label)
         assert.ok(Math.abs(edge.y - oldEdge.y) < .75, label)
       }

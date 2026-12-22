@@ -6,7 +6,6 @@ import { medal } from '../game/medals'
 import { clock, type Profile, type Quality } from '../game/profile'
 import type { Sound } from '../sound'
 import { icon, paintIcons } from './icons'
-import { paletteFor } from '../world/palette'
 
 export const el = (id: string) => document.getElementById(id)!
 export const dialog = (id: string) => el(id) as HTMLDialogElement
@@ -87,7 +86,7 @@ function openLibrary(profile: Profile, select: (course?: Course) => void) {
 export function paintSelection(profile: Profile, random: boolean) {
   const {course,records} = profile
   // Carry the current sky's light onto the edges of the title lettering.
-  const light = course.glow ?? paletteFor(course).light
+  const light = course.glow ?? 0xffffff
   el('home').style.setProperty('--glow','#'+light.toString(16).padStart(6,'0'))
   el('title').textContent = course.name
   el('difficulty').innerHTML = grade(course)

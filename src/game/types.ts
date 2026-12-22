@@ -27,7 +27,7 @@ export interface Course {
   gaps: Gap[]
   boosts: Boost[]
   checkpoints: number[]
-  medals?: [silver: number, gold: number]
+  medals: [silver: number, gold: number]
   recordNamespace?: string
   minClearance?: number
   crossings?: Crossing[]

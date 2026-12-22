@@ -48,7 +48,7 @@ export function islandSnow(
   h: number,
   ice: boolean,
   peak = false,
-  meadow = b.variant === 2 && !ice,
+  meadow = false,
 ) {
   if (peak) return summit(b, p, r, h, ice)
   const rock = ice ? 0x377fbb : 0x536375

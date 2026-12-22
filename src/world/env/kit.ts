@@ -146,7 +146,6 @@ export class Landscape extends Facets {
   readonly group = new Group()
   readonly end: number
   readonly route: Frame[] = []
-  readonly variant: number
   readonly animations: SceneAnimation[] = []
   readonly disposers: Array<() => void> = []
   private state: number
@@ -163,7 +162,6 @@ export class Landscape extends Facets {
     }
     this.state = course.seed >>> 0
     this.end = -course.frame(course.length).z
-    this.variant = ['Easy', 'Medium', 'Hard'].indexOf(course.grade)
     for (let s = 0; s < course.length; s += 4) this.route.push(course.frame(s))
     this.route.push(course.frame(course.length))
     this.group.name = 'Scenery'
