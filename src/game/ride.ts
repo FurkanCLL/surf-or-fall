@@ -119,7 +119,6 @@ export class Ride implements Rider {
     const here = this.course.frame(this.s)
     const fraction = this.offset / here.width
     const turn = clamp(input.turn, -1, 1)
-    const pump = clamp(input.pump, -1, 1)
     const gap = this.gap
     if (input.jump) this.takeoff()
 
@@ -133,10 +132,9 @@ export class Ride implements Rider {
     const next = this.course.frame(nextS)
     const ground = elevation(here,this.offset)
 
-    // Grounded riders slide toward the low side. Dive and lift change where
-    // they ride that face; steering still takes priority over both assists.
+    // Grounded riders gently drift toward the low side; steering overrides the assist.
     const low = -incline(here,this.offset) * (this.grounded ? 1 : .22)
-    const target = (.95 * turn + low * (.21 + .62 * pump)) * here.width
+    const target = (.95 * turn + low * .21) * here.width
     const edge = Math.max(0, Math.abs(fraction) - .73)
     const pull = (target - this.offset) * (this.grounded ? 7.3 : 5.2)
     const buffer = 76 * edge * this.offset
@@ -146,12 +144,10 @@ export class Ride implements Rider {
     this.offset = clamp(this.offset + this.lateral * dt, -limit, limit)
     if (Math.abs(this.offset) === limit && this.offset * this.lateral > 0) this.lateral = 0
 
-    // Diving on a downslope builds speed. Keep part of the momentum through
-    // the next bend rather than snapping straight back to cruise speed.
+    // Downslopes build speed while grounded; momentum eases back toward cruise speed.
     const floor = elevation(next,this.offset)
     const slope = clamp((ground-floor)/(travel*dt), -.75, .75)
-    const compression = Math.max(0, slope * pump)
-    const gravity = this.grounded ? 19*slope + 8*compression + .3*pump : 0
+    const gravity = this.grounded ? 19*slope : 0
     const drag = (this.cruise - this.speed) * (this.speed < this.cruise ? .86 : .31)
     this.speed += (gravity + drag) * dt
 

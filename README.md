@@ -12,8 +12,7 @@ Start on **Islands**. Press Space just before the striped edge. Aim for the pain
 
 | Action | Keyboard | Phone |
 | --- | --- | --- |
-| Steer | A / D or ← / → | Drag sideways |
-| Dive or climb | W / S or ↑ / ↓ | Drag up or down |
+| Steer | A / D or ← / → | Drag left or right |
 | Jump | Space | Tap |
 | Double jump | Space again in the air | Tap again in the air |
 | Pause | Esc or P | Pause button |

@@ -7,16 +7,13 @@ export class Input {
   private keys = new Set<string>()
   private jump = false
   private turn = 0
-  private pump = 0
   private pointer: number | null = null
-  private pad = el('pad')
-  private stick = el('stick')
 
   constructor() {
     const hud = el('hud')
     let x = 0, y = 0, start = 0, dragging = false
-    // A gesture belongs to the first pointer. The whole surface acts as a
-    // floating thumbstick, so a tap works wherever the thumb last steered.
+    // One pointer owns the whole play surface. Horizontal drag steers invisibly,
+    // holding near center keeps a straight line, and a short tap jumps.
     hud.onpointerdown = event => {
       if (hud.classList.contains('watching') || event.button !== 0 || this.pointer !== null) return
       if ((event.target as Element).closest('button')) return
@@ -33,17 +30,9 @@ export class Input {
       const dx = event.clientX-x, dy = event.clientY-y
       const touch = event.pointerType !== 'mouse'
       if (!dragging && Math.hypot(dx,dy) < (touch ? 9 : 5)) return
-      if (touch && !dragging) {
-        this.pad.style.left = x+'px'
-        this.pad.style.top = y+'px'
-        this.pad.classList.add('engaged')
-      }
       dragging = true
       const range = touch ? 40 : 100
       this.turn = clamp(dx/range)
-      this.pump = clamp(-dy/range)
-      const reach = 27/Math.max(1,Math.hypot(this.turn,this.pump))
-      this.stick.style.transform = 'translate('+reach*this.turn+'px,'+(-reach*this.pump)+'px)'
     }
 
     hud.onpointerup = event => {
@@ -63,9 +52,7 @@ export class Input {
 
   private resetPointer() {
     this.pointer = null
-    this.turn = this.pump = 0
-    this.pad.classList.remove('engaged')
-    this.stick.style.transform = ''
+    this.turn = 0
   }
 
   clear() {
@@ -82,9 +69,8 @@ export class Input {
   read(): Controls {
     const pressed = (key: string,arrow: string) => Number(this.keys.has(key) || this.keys.has(arrow))
     const turn = pressed('KeyD','ArrowRight') - pressed('KeyA','ArrowLeft')
-    const pump = pressed('KeyW','ArrowUp') - pressed('KeyS','ArrowDown')
     const jump = this.jump
     this.jump = false
-    return {turn:turn || this.turn, pump:pump || this.pump, jump}
+    return {turn:turn || this.turn, jump}
   }
 }

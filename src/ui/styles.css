@@ -215,17 +215,15 @@ input[type=checkbox] {
 }
 input[type=checkbox]::before { content:''; width:18px; height:18px; background:white; border-radius:50% }
 input[type=checkbox]:checked { background:var(--orange); justify-content:flex-end }
-/* The movement keys sit in the same inverted T as a real keyboard. */
+/* Left and right steering keys sit side by side. */
 #controls { width:min(606px,94vw); background:linear-gradient(155deg,#172e47,#0a1729 75%); padding:clamp(18px,3vw,32px) }
 #controls .dialog-head { margin:0 0 28px }
 #keys { display:grid; grid-template-columns:auto 1fr; align-items:center; gap:30px }
-.movement { display:grid; grid-template-columns:repeat(3,1fr); gap:19px 9px }
+.movement { display:grid; grid-template-columns:repeat(2,1fr); gap:19px 12px }
 .key-pair {
   display:grid; justify-items:center; gap:10px; color:#cbdbeb;
   font:600 14px 'Space Grotesk',sans-serif;
 }
-.key-pair:first-child { grid-column:2 }
-.key-pair:nth-child(2) { grid-column:1 }
 #keys kbd {
   width:62px; height:53px; padding:0; border-radius:10px; font-size:22px; color:#10243a;
   background:linear-gradient(#fffefa,#dee8f2); border:1px solid #f6fdff;
@@ -347,20 +345,19 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
 .dial { bottom:7vh; line-height:1 }
 #speed { font-weight:900; font-size:clamp(46px,6.6vh,82px); font-style:italic; letter-spacing:-.06em }
 .dial small { margin-left:.55em; font:700 15px 'Space Grotesk',sans-serif; text-transform:uppercase; letter-spacing:.05em }
-/* Only draw the stick during a drag. A stationary tap can jump on either side. */
-#pad {
-  display:none; position:absolute; pointer-events:none; width:92px; height:92px; border-radius:50%;
-  translate:-50% -50%; border:1px solid #ffffffb0; background:#0c243951; box-shadow:inset 0 0 14px #001c3d26;
+#fps-meter {
+  position:absolute; right:var(--x); bottom:max(16px, env(safe-area-inset-bottom));
+  padding:4px 8px; border-radius:6px; background:rgba(7,20,39,.48);
+  color:rgba(255,255,255,.86); font:600 12px/1 'Space Grotesk',sans-serif;
+  font-variant-numeric:tabular-nums; pointer-events:none; z-index:2;
 }
-#pad.engaged { display:grid; place-items:center }
-#stick { width:35px; height:35px; border-radius:50%; background:#ffffffe0; box-shadow:0 3px 8px #0003 }
 #wipe {
   position:absolute; inset:0; display:grid; align-content:center; justify-items:center; gap:6px;
   background:radial-gradient(ellipse,#06132894,#05122dcf); pointer-events:none; backdrop-filter:blur(4px)
 }
 #wipe strong { font:italic 900 clamp(34px,6.6vw,88px)/1 Montserrat,sans-serif; text-transform:uppercase; letter-spacing:-.055em }
 #attempt { font:700 clamp(17px,2vw,28px) 'Space Grotesk',sans-serif; color:var(--teal) }
-#hud.falling :is(.dial,.timing,.run-map,.reticle,#pad) { opacity:0 }
+#hud.falling :is(.dial,.timing,.run-map,.reticle) { opacity:0 }
 #pause { z-index:1 }
 @media (prefers-reduced-motion:no-preference) {
   #wipe { animation:splash 1.2s ease-out both }
@@ -407,7 +404,7 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
 .secondary button:hover { background:#ffffff24 }
 
 #hud.watching { background:none }
-.watching :is(.timing,.dial,.reticle,#pad) { display:none }
+.watching :is(.timing,.dial,.reticle) { display:none }
 .watching .run-map { display:flex; align-items:center; min-height:44px }
 .watching #pause, .watching .run-map { transition:opacity .32s }
 .cinema { cursor:none }
@@ -553,8 +550,10 @@ input[type=checkbox]:checked { background:var(--orange); justify-content:flex-en
   #settings footer button { font-size:11px }
   #settings .row { font-size:12px }
 }
-@media (pointer:coarse) and (orientation:landscape), (max-height:520px) and (max-width:620px) {
-  .brand { width:min(40vw,62vh); margin:0 }
+@media (pointer:coarse) and (orientation:landscape), (max-height:520px) and (min-width:621px) {
+  header { left:var(--x); right:var(--x); justify-content:space-between }
+  header nav { position:static }
+  .brand { width:min(28vw,52vh); margin:-1.6vh 0 0 -.7vw }
 }
 @media (max-height:440px) {
   #policy { padding-top:14px }

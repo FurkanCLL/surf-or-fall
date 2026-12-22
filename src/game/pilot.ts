@@ -13,12 +13,11 @@ export function pilot(rider: Ride): Controls {
   const far = !pad || pad.s-s > speed*2.5
   const target = far ? bend*.43 : pad.side
   const error = target*here.width - offset
-  const pump = far ? Math.tanh((here.y-ahead.y)*.45) : 0
-  const turn = Math.tanh(error*.73 - lateral*.21 + target*.60 + incline(here,offset)*(.22+.6*pump))
+  const turn = Math.tanh(error*.73 - lateral*.21 + target*.60 + incline(here,offset)*.22)
   // Kick again after the apex, leaving enough runway to line up the
   // next boost. Press the same jump control that Play uses.
   const gap = rider.gap
   const jump = rider.grounded && rider.toLip <= .245 ||
     rider.canDouble && gap?.double && s >= gap.start + (gap.end-gap.start)*.39
-  return { turn, pump, jump }
+  return { turn, jump }
 }

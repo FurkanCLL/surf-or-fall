@@ -8,7 +8,7 @@ import { medal } from '../src/game/medals'
 import { buildCourse } from '../src/game/courseBuilder'
 import type { Course, Controls } from '../src/game/types'
 
-const idle = { turn: 0, pump: 0, jump: false }
+const idle = { turn: 0, jump: false }
 type Policy = (rider: Ride) => Controls
 // A simple line: stay in the middle, take off before the striped edge and
 // spend the extra jump around one third of the way across a long transfer.
@@ -69,7 +69,7 @@ test('all maps are playable without steering and View collects every boost with 
     assert.ok(fast.elapsed < manual.elapsed,course.name)
     assert.equal(medal(course.id,fast.elapsed).rank,'Gold',course.name)
     const time = fast.elapsed
-    fast.step({ turn: 1, pump: 0, jump: true })
+    fast.step({ turn: 1, jump: true })
     assert.equal(fast.elapsed,time)
   }
 })
@@ -77,8 +77,8 @@ test('all maps are playable without steering and View collects every boost with 
 test('players can take either side of the ramp and vary their launch timing', () => {
   for (const course of courses) {
     const doubles = course.gaps.filter(g=>g.double).length
-    for (const turn of [-1,0,1]) for (const pump of [-1,0,1]) for (const lead of [.18,.24,.30]) {
-      const rider = complete(course, r => ({turn,pump,jump:tap(r,lead)}))
+    for (const turn of [-1,0,1]) for (const lead of [.18,.24,.30]) {
+      const rider = complete(course, r => ({turn,jump:tap(r,lead)}))
       assert.equal(rider.jumps, course.gaps.length+doubles, course.name)
     }
   }
@@ -106,7 +106,19 @@ test('a steady second tap is viable without steering, while button mashing is to
 test('all medals are reachable with discrete, human-scale key inputs', () => {
   for (const course of courses) {
     const jumpOnly = complete(course,simple)
-    const dive = complete(course,r => ({ ...simple(r), pump:1 }))
+    let silverTurn = 0
+    let silverTick = 0
+    const steady = complete(course,r => {
+      // Aim for every other boost pad with discrete 300 ms steering inputs.
+      const idx = course.boosts.findIndex(b => b.s + b.length/2 - 2 >= r.s)
+      const pad = idx >= 0 && idx % 2 === 0 ? course.boosts[idx] : undefined
+      if (silverTick++ % Math.round(.3 / STEP) === 0) {
+        const target = pad && pad.s - r.s < r.speed * 1.4 ? pad.side * course.frame(r.s).width : 0
+        const err = target - r.offset
+        silverTurn = Math.abs(err) < 1.2 ? 0 : Math.sign(err)
+      }
+      return { turn: silverTurn, jump:tap(r,.30) }
+    })
     let turn = 0
     let tick = 0
     const carve = complete(course,r => {
@@ -118,7 +130,7 @@ test('all medals are reachable with discrete, human-scale key inputs', () => {
       return { ...idle, turn, jump:tap(r,.22) }
     })
     assert.equal(medal(course.id,jumpOnly.elapsed).rank,'Bronze',course.name)
-    assert.equal(medal(course.id,dive.elapsed).rank,'Silver',course.name)
+    assert.equal(medal(course.id,steady.elapsed).rank,'Silver',course.name)
     assert.equal(medal(course.id,carve.elapsed).rank,'Gold',course.name)
   }
 })
@@ -143,13 +155,12 @@ test('A missed lip has a short grace period and an early jump can be rescued onc
   assert.equal(early.falls,0)
 })
 
-test('Clean takeoffs and controlled dives reward timing', () => {
+test('Clean takeoffs reward timing', () => {
   const c = courses[0]
   const neutral = complete(c,r=>({...idle,jump:tap(r,.38)}))
   const sweet = complete(c,r=>({...idle,jump:r.grounded && r.toLip<=.22}))
-  const dive = complete(c,r=>({...simple(r),pump:1}))
   assert.equal(sweet.perfects,c.gaps.length)
-  assert.ok(sweet.elapsed < neutral.elapsed && dive.elapsed < neutral.elapsed)
+  assert.ok(sweet.elapsed < neutral.elapsed)
   assert.deepEqual(complete(c,pilot,'view'),complete(c,pilot,'view'))
 })
 

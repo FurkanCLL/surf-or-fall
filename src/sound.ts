@@ -1,7 +1,7 @@
 import type { Rider } from './game/types'
 
 type ButtonSound = 'click' | 'launch'
-type Cue = 'jump' | 'perfect' | 'boost' | 'land' | 'fall' | 'finish'
+type Cue = 'boost' | 'land' | 'fall' | 'finish'
 const hz = (note: number) => 440 * 2 ** ((note - 69) / 12)
 const unit = (value: number) => Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0
 
@@ -566,9 +566,6 @@ export class Sound {
     if (name === 'land') {
       strike(effects, bank.kick, time, 0.12, 1.26, 0.19)
       sweep(effects, bank.air, time, 1270, 340, 0.14, 0.27, 0.012)
-    } else if (name === 'jump') {
-      sweep(effects, bank.air, time, 300, 2040, 0.143, 0.38, 0.071, -0.28)
-      sweep(effects, bank.air, time + 0.027, 460, 1630, 0.095, 0.27, 0.064, 0.38)
     } else if (name === 'fall') {
       sweep(effects, bank.air, time, 1590, 110, 0.22, 0.68, 0.16)
       const drop = ctx.createBufferSource()
@@ -585,14 +582,12 @@ export class Sound {
       strike(effects, bank.kick, time, 0.138, 0.79, 0.38)
       strike(effects, bank.reed, time, 0.134, hz(55) / 220, 0.63)
     } else {
-      const finish = name === 'finish'
-      if (name === 'perfect') sweep(effects, bank.air, time, 300, 2250, 0.145, 0.42, 0.076)
-      const notes = finish ? [48, 55, 60, 64, 67, 74, 79] : [72, 76, 79]
+      const notes = [48, 55, 60, 64, 67, 74, 79]
       notes.forEach((note, i) => {
-        const when = time + i * (finish ? 0.095 : 0.052)
+        const when = time + i * 0.095
         const rate = hz(note) / 220
-        strike(effects, bank.prism, when, finish ? 0.12 : 0.095, rate, 1.2, i % 2 ? 0.25 : -0.25)
-        if (finish && i < 4) strike(effects, bank.pad, when, 0.076, rate, 1.4, 0, effects.level, 0.16, true)
+        strike(effects, bank.prism, when, 0.12, rate, 1.2, i % 2 ? 0.25 : -0.25)
+        if (i < 4) strike(effects, bank.pad, when, 0.076, rate, 1.4, 0, effects.level, 0.16, true)
       })
     }
   }

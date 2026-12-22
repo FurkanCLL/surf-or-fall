@@ -121,7 +121,7 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
   // Let people try the actual keys in the guide without starting a run.
   const keys = Array.from(el('keys').querySelectorAll('kbd'))
   const controls = dialog('controls')
-  const aliases: Record<string,string> = { ArrowRight:'D',ArrowLeft:'A',ArrowDown:'S',ArrowUp:'W',Space:'Space' }
+  const aliases: Record<string,string> = { ArrowRight:'D',ArrowLeft:'A',Space:'Space' }
   const lightKey = (event: KeyboardEvent) => {
     const code = aliases[event.code] ?? event.code.replace('Key','')
     if (!keys.some(key=>key.textContent===code)) return
@@ -145,7 +145,7 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
       control.target = '_blank'
       control.rel = 'noopener noreferrer'
     }
-    if (!control || control.id==='mute') return
+    if (!control) return
     sound.unlock()
     void sound.button(control.id==='surf' ? 'launch' : 'click')
   }, true)
@@ -192,18 +192,9 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
   }
 
   function mix() {
-    const {muted,volume,music} = settings
-    sound.setVolume(muted ? 0 : volume, muted ? 0 : music)
-    el('mute').innerHTML = icon(muted ? 'muted' : 'sound')
-    el('mute').setAttribute('aria-label', muted ? 'Unmute' : 'Mute')
+    sound.setVolume(settings.volume, settings.music)
   }
   mix()
-  el('mute').onclick = () => {
-    settings.muted = !settings.muted
-    profile.saveSettings()
-    mix()
-    if (!settings.muted) void sound.button('click')
-  }
 
 
   for (const key of ['volume','music','fov'] as const) {
@@ -217,15 +208,12 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
     update()
     input.oninput = () => {
       settings[key] = input.valueAsNumber/factor
-      if (key !== 'fov') {
-        settings.muted = false
-        mix()
-      }
+      if (key !== 'fov') mix()
       update()
       profile.saveSettings()
     }
   }
-  for (const key of ['motion','ghost'] as const) {
+  for (const key of ['motion','ghost','fps'] as const) {
     const input = field(key)
     input.checked = settings[key]
     input.onchange = () => {
@@ -236,6 +224,8 @@ export function bindMenu(profile: Profile, sound: Sound, select: (course?: Cours
         if (!settings.motion) {
           for (const prop of ['--tilt','--lift','--light']) brand.parentElement!.style.removeProperty(prop)
         }
+      } else if (key==='fps') {
+        qualityChanged()
       }
       profile.saveSettings()
     }

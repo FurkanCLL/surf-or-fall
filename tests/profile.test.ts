@@ -24,13 +24,14 @@ function saved(record: RecordTime) {
 
 // Capture the same physical run that the browser records, including the launch
 // and the last partial simulation tick at the finish.
-function run(course: Course, pump = 0) {
+function run(course: Course, carve = false) {
   const rider = new Ride(course)
   const splits: number[] = []
   const trail: number[] = []
   recordPoint(trail, rider)
   while (!rider.finished && !rider.falls && rider.elapsed < 180) {
-    rider.step({ turn: 0, pump, jump: pilot(rider).jump })
+    const input = pilot(rider)
+    rider.step(carve ? input : { turn: 0, jump: input.jump })
     if (rider.checkpoint > splits.length) splits.push(rider.elapsed)
     recordPoint(trail, rider)
   }
@@ -65,12 +66,12 @@ test('only a faster completed ride replaces a personal best', () => {
   const course = courses[0]
   const profile = new Profile(storage, courses, false)
   const paused = new Ride(course)
-  paused.step({ turn: 0, pump: 0, jump: false })
+  paused.step({ turn: 0, jump: false })
   assert.equal(profile.complete(paused, [], []), false)
   assert.equal(storage.length, 0)
 
   const first = run(course)
-  const faster = run(course, 1)
+  const faster = run(course, true)
   assert.ok(faster.rider.elapsed < first.rider.elapsed)
   assert.ok(profile.complete(first.rider, first.splits, first.trail))
   assert.ok(profile.complete(faster.rider, faster.splits, faster.trail))
@@ -139,7 +140,7 @@ test('touch devices get a wider default without losing customised FOV', () => {
 test('settings round-trip and reduced motion overrides saved camera motion', () => {
   const storage = new MemoryStorage()
   const profile = new Profile(storage, courses, false)
-  const settings = { volume: 0, music: 1, muted: true, motion: true, ghost: true, quality: 'Low', fov: 95 } as const
+  const settings = { volume: 0, music: 1, motion: true, ghost: true, fps: true, quality: 'Low', fov: 95 } as const
   Object.assign(profile.settings, settings)
   profile.saveSettings()
   assert.deepEqual(new Profile(storage, courses, false).settings, settings)
@@ -157,7 +158,7 @@ test('corrupt values are skipped without losing valid neighbouring records', () 
   const key = 'surf-or-fall.v1.play.' + courses[1].id
   storage.setItem('surf-or-fall.v1.selected', '"removed-map"')
   storage.setItem('surf-or-fall.v1.settings', JSON.stringify({
-    volume: -1, music: 2, muted: 1, motion: null, ghost: 'yes', quality: 'Ultra', fov: '70',
+    volume: -1, music: 2, motion: null, ghost: 'yes', fps: 'yes', quality: 'Ultra', fov: '70',
   }))
   for (const payload of [
     '{',

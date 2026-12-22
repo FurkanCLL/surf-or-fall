@@ -56,7 +56,6 @@
         </h1>
         <nav aria-label="Game options">
           <button class="round" data-icon="keyboard" id="help" aria-label="How to play"></button>
-          <button class="round" data-icon="sound" id="mute" aria-label="Mute"></button>
           <button class="round" data-icon="settings" id="options" aria-label="Settings"></button>
           <button class="round" data-icon="expand" id="fullscreen" aria-label="Enter fullscreen"></button>
         </nav>
@@ -102,7 +101,7 @@
       <div class="reticle" aria-hidden="true"></div>
       <div class="dial"><strong id="speed">0</strong><small>km/h</small></div>
       <div id="wipe" hidden><strong>Game over</strong><span id="attempt"></span></div>
-      <div id="pad" aria-hidden="true"><div id="stick"></div></div>
+      <div id="fps-meter" hidden aria-hidden="true"></div>
     </section>
     <p id="status" role="status"></p>
     <div id="failure" hidden>
@@ -134,6 +133,7 @@
     </label>
     <label class="row" for="motion">Menu motion &amp; speed effects <input id="motion" type="checkbox" role="switch"></label>
     <label class="row" for="ghost">Show personal best line <input id="ghost" type="checkbox" role="switch"></label>
+    <label class="row" for="fps">Show FPS <input id="fps" type="checkbox" role="switch"></label>
     <footer>
       <button id="touch-help" data-icon="tap">How to play</button>
       <button id="artist" type="button" data-icon="sound">Music by Nihilore</button>
@@ -162,9 +162,7 @@
     </div>
     <div id="keys">
       <div class="movement" aria-label="Movement">
-        <div class="key-pair"><kbd>W</kbd>Dive</div>
         <div class="key-pair"><kbd>A</kbd>Left</div>
-        <div class="key-pair"><kbd>S</kbd>Lift</div>
         <div class="key-pair"><kbd>D</kbd>Right</div>
       </div>
       <dl class="bindings">

@@ -26,6 +26,7 @@ const input = new Input()
 const paused = dialog('paused')
 const results = dialog('results')
 const watching = el('view') as HTMLInputElement
+const fpsMeter = el('fps-meter')
 let view: View
 let state: 'menu' | 'riding' | 'paused' | 'finished' = 'menu'
 let ride: Ride
@@ -36,6 +37,20 @@ let lastTime = 0
 let frame = 0
 let previewTimer = 0
 let previewTime = 0
+let fpsFrames = 0
+let fpsStart = 0
+
+function resetFps(now = performance.now()) {
+  fpsFrames = 0
+  fpsStart = now
+  fpsMeter.textContent = ''
+  fpsMeter.hidden = true
+}
+
+function syncFps() {
+  if (!profile.settings.fps || state !== 'riding') fpsMeter.hidden = true
+  else if (fpsMeter.textContent) fpsMeter.hidden = false
+}
 
 // The idle scene has a much lower frame budget than a run. Skip hidden
 // windows and dialogs. No unattended render loop in reduced-motion mode.
@@ -71,6 +86,7 @@ function home(course = profile.course) {
   if (course !== profile.course) load(course)
   el('home').hidden = false
   el('hud').hidden = true
+  resetFps()
   paintSelection(profile,order.shuffled)
   if (!document.hidden) sound.menu()
   preview()
@@ -97,6 +113,7 @@ function begin(course = profile.course) {
   el('hud').focus()
   view.draw(0,ride)
   lastTime = performance.now()
+  resetFps(lastTime)
   frame = requestAnimationFrame(loop)
 }
 
@@ -107,6 +124,7 @@ function pause() {
   input.clear()
   sound.pause()
   revealPlayer()
+  fpsMeter.hidden = true
   paused.showModal()
 }
 
@@ -120,6 +138,7 @@ function resume() {
   sound.resume()
   revealPlayer()
   lastTime = performance.now()
+  resetFps(lastTime)
   frame = requestAnimationFrame(loop)
 }
 
@@ -137,11 +156,12 @@ function finish() {
   const previous = profile.records.get(ride.course.id)
   if (profile.complete(ride,splits,trail)) view.setTrail(trail)
   el('hud').hidden = true
+  resetFps()
   showResult(ride,order.peek(ride.course),profile,previous?.time)
 }
 
 function tick() {
-  const { grounded, boosts, jumps, doubleJumps, perfects, falling } = ride
+  const { grounded, boosts, falling } = ride
   const auto = ride.mode === 'view'
   ride.step(auto ? pilot(ride) : input.read())
   if (!falling && ride.falling) sound.cue('fall')
@@ -152,9 +172,6 @@ function tick() {
     splits = []
     input.clear()
     view.jumpIn()
-  } else if (ride.jumps > jumps) {
-    // A second jump is silent, including when a player taps twice quickly.
-    if (ride.doubleJumps === doubleJumps) sound.cue(ride.perfects>perfects ? 'perfect' : 'jump')
   } else if (!grounded && ride.grounded) sound.cue('land')
   if (ride.boosts > boosts) {
     sound.cue('boost')
@@ -177,6 +194,18 @@ function loop(now: number) {
   }
   sound.tick(ride)
   updateHud(ride)
+  if (profile.settings.fps) {
+    fpsFrames++
+    const span = now - fpsStart
+    if (span >= 250) {
+      fpsMeter.textContent = Math.round(fpsFrames * 1000 / span) + ' FPS'
+      fpsMeter.hidden = false
+      fpsFrames = 0
+      fpsStart = now
+    }
+  } else if (!fpsMeter.hidden) {
+    fpsMeter.hidden = true
+  }
   view.draw(ride.elapsed,ride,dt)
   if (ride.finished) finish()
   else frame = requestAnimationFrame(loop)
@@ -184,6 +213,7 @@ function loop(now: number) {
 
 function controls() {
   bindMenu(profile,sound,choice => home(order.choose(profile.course,choice)),() => {
+    syncFps()
     view.refreshQuality()
     redraw()
   })
@@ -229,7 +259,7 @@ function controls() {
         if (!event.repeat) pause()
       } else if (ride.mode==='view' && key==='ArrowRight' && !event.repeat) begin(nextCourse(1))
       else if (key==='KeyR' && !event.repeat) begin()
-      else if (ride.mode==='play' && (key==='Space' || key.startsWith('Arrow') || ['KeyW','KeyS','KeyA','KeyD'].includes(key))) {
+      else if (ride.mode==='play' && (key==='Space' || key==='ArrowLeft' || key==='ArrowRight' || key==='KeyA' || key==='KeyD')) {
         if (key==='Space' && event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible')) return
         event.preventDefault()
         if (!event.repeat) input.press(key)

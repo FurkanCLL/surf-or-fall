@@ -5,9 +5,9 @@ export type Quality = 'Auto' | 'High' | 'Low'
 export interface Preferences {
   volume: number
   music: number
-  muted: boolean
   motion: boolean
   ghost: boolean
+  fps: boolean
   quality: Quality
   fov: number
 }
@@ -52,9 +52,9 @@ export class Profile {
     this.settings = {
       volume: bounded(saved?.volume,0,1,.55),
       music: bounded(saved?.music,0,1,.42),
-      muted: saved?.muted === true,
       motion: !reducedMotion && saved?.motion !== false,
       ghost: saved?.ghost === true,
+      fps: saved?.fps === true,
       quality: ['High','Low'].includes(saved?.quality) ? saved.quality : 'Auto',
       fov: bounded(savedFov,60,95,mobile ? 88 : 78),
     }

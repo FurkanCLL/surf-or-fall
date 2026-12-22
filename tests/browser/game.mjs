@@ -24,7 +24,7 @@ try {
       cookies: [],
       origins: [{
         origin: new URL(url).origin,
-        localStorage: [{ name: 'surf-or-fall.v1.settings', value: JSON.stringify({ quality: 'Low', muted: true }) }],
+        localStorage: [{ name: 'surf-or-fall.v1.settings', value: JSON.stringify({ quality: 'Low', volume: 0, music: 0 }) }],
       }],
     },
   })
@@ -59,17 +59,16 @@ try {
   assert.equal(await text('title'), 'Islands')
   assert.equal(await record(), null)
 
-  // Dive while steering right. The first pad at 83 m gives a clear speed step.
+  // Steer right near the approach to catch the first pad at 83 m for a clear speed step.
   await press('Space')
-  await page.keyboard.down('d')
-  await page.keyboard.down('w')
   await page.locator('#hud').waitFor()
   assert.equal(await text('run-name'), 'Islands')
   assert.ok(await bar.isVisible())
   assert.equal(await page.locator('#hud :is(#gap-cue,#hint,#run-check,#split,#jump)').count(),0)
+  await atStation(68)
+  await page.keyboard.down('d')
   await atStation(87)
   await page.screenshot({path:'test-results/boost.png'})
-  await page.keyboard.up('w')
   await page.keyboard.up('d')
   await press('Escape')
   await page.locator('#paused').waitFor()

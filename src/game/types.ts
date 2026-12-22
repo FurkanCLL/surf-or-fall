@@ -49,7 +49,6 @@ export interface Rider {
 }
 export interface Controls {
   turn: number // -1 left, +1 right
-  pump: number // +1 dive, -1 lift
   jump: boolean // single pulse
 }
 

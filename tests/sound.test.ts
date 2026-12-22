@@ -10,8 +10,8 @@ function playWithoutAudio() {
   sound.unlock()
   sound.menu()
   sound.start()
-  sound.cue('jump')
-  sound.cue('perfect')
+  sound.cue('land')
+  sound.cue('boost')
   sound.cue('fall')
   sound.tick({
     s: 5, speed: 30, offset: 0, lateral: 2, height: 45, peak: 30, elapsed: 0.1,
