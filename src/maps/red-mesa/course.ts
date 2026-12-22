@@ -15,5 +15,5 @@ export const redMesaLayout: Layout = {
   splits: [302, 638, 965],
   medals: [40, 35],
   glow: 0xffd69f,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }

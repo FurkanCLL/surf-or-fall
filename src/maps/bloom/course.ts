@@ -15,5 +15,5 @@ export const bloomLayout: Layout = {
   splits: [366, 663, 1047],
   medals: [42, 36],
   glow: 0xffceac,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }

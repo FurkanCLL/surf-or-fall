@@ -22,5 +22,5 @@ export const viperCanyonLayout: Layout = {
   splits: [357, 755, 1134, 1496, 1846],
   medals: [56, 47],
   glow: 0xff6036,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }

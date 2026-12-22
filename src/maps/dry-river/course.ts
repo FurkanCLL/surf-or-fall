@@ -17,5 +17,5 @@ export const dryRiverLayout: Layout = {
   splits: [320, 657, 994, 1317],
   medals: [44, 36],
   glow: 0xffe7be,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }

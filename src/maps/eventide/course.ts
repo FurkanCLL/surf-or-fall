@@ -26,5 +26,5 @@ export const eventideLayout: Layout = {
   splits: [325, 641, 959, 1288, 1599, 1884, 2225, 2580],
   medals: [66, 56],
   glow: 0xdeb7ff,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }

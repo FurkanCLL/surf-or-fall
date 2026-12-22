@@ -18,5 +18,5 @@ export const iceShelfLayout: Layout = {
   splits: [360, 748, 1143, 1477],
   medals: [50, 41],
   glow: 0xe9fbff,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }

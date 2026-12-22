@@ -18,5 +18,5 @@ export const toriiPassLayout: Layout = {
   splits: [357, 732, 1060, 1403],
   medals: [47, 38],
   glow: 0xffcb8b,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }

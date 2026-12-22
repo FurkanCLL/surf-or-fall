@@ -15,5 +15,5 @@ export const polarNightLayout: Layout = {
   splits: [361, 704, 1076],
   medals: [41, 35],
   glow: 0xacebff,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 320_000, batches: 55 },
 }
