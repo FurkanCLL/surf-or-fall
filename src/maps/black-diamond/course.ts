@@ -21,5 +21,5 @@ export const blackDiamondLayout: Layout = {
   splits: [293, 551, 868, 1181, 1552, 1871],
   medals: [51, 43],
   glow: 0xffefd9,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 280_000, batches: 45 },
 }

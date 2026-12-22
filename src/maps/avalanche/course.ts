@@ -17,5 +17,5 @@ export const avalancheLayout: Layout = {
   splits: [394, 797, 1214],
   medals: [42, 35],
   glow: 0xff9a62,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 280_000, batches: 45 },
 }

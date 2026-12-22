@@ -1,6 +1,7 @@
 import { Mesh } from 'three'
 import { add, mix, radial, TAU, type Landscape, type P } from '../../world/env/kit'
 import { flock, mound } from '../../world/env/island'
+import { HighlandAtlas } from '../../world/env/highlandAtlas'
 import { windHarp } from '../../world/env/relics'
 import type { MapWorld } from '../../world/types'
 
@@ -456,17 +457,19 @@ function outskirts(b: Landscape, start: number, end: number) {
     const base = up(b.shore(sign, -f.z, r, b.rand(96, 201)), f.y + high)
     mound(b, base, r, [[0, -r * 1.28, stone, .4], [.74, -r * .51, 0x927c97, .88],
       [1, -r * .09, trim, .88], [.86, 0, 0x89ca68, 1]], 9)
-    for (let j = 0; j < 5; j++) {
-      const shrub = radial(base, r * .54, 0, j * 1.27)
-      b.rock(shrub, r * .34, r * b.rand(.19, .42), r * .27, b.pick(leaf))
+    for (let j = 0; j < 4; j++) {
+      const shrub = radial(base, r * .54, 0, j * 1.57)
+      b.canopy(shrub, r * .28, r * b.rand(.18, .32), b.pick(leaf), 2, 7)
     }
     if (high > 0) spire(b, base, r * .21, r * 1.09, b.pick([teal, blue]))
+    else if (r > 22) b.dome(base, r * 0.26, r * 0.24, wall, 3, 8)
     cloudBank(b, [f.x + sign * b.rand(-110, 110), b.rand(-4, 8), f.z], b.rand(29, 53))
     cloudBank(b, [f.x - sign * b.rand(115, 210), f.y + b.rand(-47, 8), f.z], b.rand(22, 53))
   }
 }
 
 function buildCloudspire(b: Landscape) {
+  const atlas = new HighlandAtlas()
   // Distance is measured on the centre line. Each island is moved away
   // from nearby bends, including those outside the camera's current view.
   const beside = (s: number, side: number, r: number, height: number) => {
@@ -484,6 +487,8 @@ function buildCloudspire(b: Landscape) {
   const capital: P = [104, 58, -154]
   island(b, capital, 43, true)
   palace(b, capital, 38)
+  atlas.skyCottage(b, [-50, 57, -104], 10, 7, 5.2, 0.35, 0, 12, 3.6)
+  atlas.skyCottage(b, [-58, 57, -90], 8.5, 6.2, 4.4, -0.25, 2, 13, 3.0)
   airship(b, [-43, 114, -74], .83, -.27, cherry)
   island(b, [-50, 57, -98], 29, true, true)
   island(b, [-119, 70, -183], 21, false)
@@ -501,22 +506,28 @@ function buildCloudspire(b: Landscape) {
   // Windmill valley. Broad sweeps alternate between orchard terraces.
   const dock = garden(395, 1, 39, 2, true)
   mill(b, dock, 21)
+  atlas.skyCottage(b, add(dock, -12, -0.4, 10), 9.5, 6.8, 4.8, 0.4, 1, 12, 3.2)
   garden(374, -1, 22, -9, false, true)
   spire(b, garden(453, -1, 21, 15), 6.5, 26, blue, true)
-  garden(529, 1, 24, -19, true)
+  const pond = garden(529, 1, 24, -19, true)
+  atlas.skyCottage(b, add(pond, 6, -0.4, -4), 8.2, 6.0, 4.2, -0.35, 3, 13, 2.8)
   flock(b, beside(541, -1, 23, 19), 8)
   mist(580, 1, 38, 0)
   outskirts(b, 355, 572)
+  atlas.flush(b)
   b.section()
   mill(b, garden(631, -1, 32, 1, true, true), 26)
   mill(b, garden(728, 1, 23, -3), 18)
   const grove = garden(760, -1, 30, -15, true, true)
+  atlas.skyCottage(b, add(grove, -10, -0.4, 6), 9.0, 6.5, 4.6, 0.25, 0, 12, 3.0)
   flock(b, up(grove, 29), 9)
   garden(820, 1, 17, 11)
   outskirts(b, 601, 844)
   b.section()
   aqueduct(b, 908, true)
-  mill(b, garden(1014, 1, 26, 3, true), 19)
+  const millIsle = garden(1014, 1, 26, 3, true)
+  mill(b, millIsle, 19)
+  atlas.skyCottage(b, add(millIsle, 9, -0.4, -5), 8.4, 5.8, 4.2, -0.3, 2, 13, 3.0)
   mist(995, -1, 27, -4)
   spire(b, garden(1085, -1, 26, -18), 7, 36, blue)
   airship(b, beside(1113, 1, 32, 18), 1.25, -.32, blue)
@@ -627,8 +638,10 @@ function buildCloudspire(b: Landscape) {
     const p = up(add(finale, dir * 84, 0, -94), 23)
     island(b, p, 37, true)
     spire(b, p, 8, 56, cherry, true)
+    atlas.skyCottage(b, add(p, -dir * 12, -0.4, 8), 10, 7.2, 5.2, dir * 0.35, dir === 1 ? 0 : 2, 12, 3.6)
     cloudBank(b, up(p, -39), 68)
   }
+  atlas.flush(b)
   outskirts(b, 4253, 4480)
   b.section()
 }
@@ -646,6 +659,7 @@ export const cloudspireWorld: MapWorld = {
   track: { deckStyle: 'standard', divisions: 10, railColor: 0x263954, ribColor: 0x546176, gateColor: 0x233349 },
   particles: { kind: 'wind', tint: 0xffffff },
   camera: {},
+  graphics: { bloomStrength: 0.22, bloomThreshold: 0.80, sunScatter: 0.36, wrapDiffuse: 0.46, warmShadow: 0.24, vignette: 0.10 },
   surfaceFinish: null,
   buildScenery: buildCloudspire,
 }

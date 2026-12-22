@@ -21,5 +21,5 @@ export const typhoonLayout: Layout = {
   splits: [384, 811, 1196, 1547, 1846],
   medals: [49, 42],
   glow: 0xffdab1,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 280_000, batches: 45 },
 }

@@ -15,5 +15,5 @@ export const snowlineLayout: Layout = {
   splits: [323, 605, 896],
   medals: [36, 31],
   glow: 0xfff0d7,
-  budget: { triangles: 170_000, batches: 32 },
+  budget: { triangles: 280_000, batches: 45 },
 }
