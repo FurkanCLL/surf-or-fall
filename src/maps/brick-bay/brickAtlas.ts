@@ -214,9 +214,19 @@ function paintBrickTile(
     case 4:
       brickCourses('#23a440', 'rgba(195,255,190,0.32)', 'rgba(12,72,26,0.38)', 8, 4, true)
       break
-    case 5:
-      brickCourses('#f57c1f', 'rgba(255,232,190,0.38)', 'rgba(128,48,8,0.36)', 8, 4, true)
+    case 5: {
+      // Sleek Modern LEGO Skyscraper / Police HQ Curtain Wall: crisp white/blue brick piers
+      // framing glossy reflective sky-blue LEGO window panels!
+      brickCourses('#e8ecf0', 'rgba(255,255,255,0.56)', 'rgba(84,96,112,0.30)', 10, 4)
+      rect(0, size * 0.46, size, 14, '#006cb7')
+      rect(0, size * 0.46 + 14, size, 5, '#ffd000')
+      for (const wy of [size * 0.08, size * 0.57]) {
+        for (const wx of [size * 0.08, size * 0.39, size * 0.70]) {
+          legoWindow(wx, wy, size * 0.22, size * 0.31, '#f7f7f2')
+        }
+      }
       break
+    }
     case 6: {
       // Classic LEGO White Modular Townhouse Wall with Sky-Blue Windows & Red Flowerboxes.
       brickCourses('#f4f4ef', 'rgba(255,255,255,0.52)', 'rgba(120,128,136,0.25)', 10, 4)
@@ -332,23 +342,34 @@ function paintBrickTile(
       break
     }
     case 11: {
-      // LEGO Racing & Harbor Checkered Banner + Minifigure Door Wall.
+      // Vibrant LEGO Toy Shop & Cinema Marquee Shopfront with colorful brick signage!
       brickCourses('#f5f6f2', 'rgba(255,255,255,0.52)', 'rgba(110,118,128,0.28)', 10, 4)
-      // Bold checkered racing banner band.
-      const bandY = size * 0.12
-      const cell = size / 12
-      for (let r = 0; r < 2; r++) {
-        for (let c = 0; c < 12; c++) {
-          rect(c * cell, bandY + r * cell, cell + 0.5, cell + 0.5, (r + c) % 2 === 0 ? '#1b2028' : '#ffffff')
-        }
+      // Bold red-and-yellow illuminated cinema/toy-shop marquee banner.
+      rect(size * 0.04, size * 0.06, size * 0.92, size * 0.24, '#d92323')
+      rect(size * 0.07, size * 0.09, size * 0.86, size * 0.18, '#ffd000')
+      // Marquee bulb dots along top & bottom of sign.
+      for (let i = 0; i < 10; i++) {
+        const bx = x + size * (0.09 + i * 0.091)
+        ctx.fillStyle = '#ffffff'
+        ctx.beginPath()
+        ctx.arc(bx, y + size * 0.075, 4.5, 0, TAU)
+        ctx.arc(bx, y + size * 0.285, 4.5, 0, TAU)
+        ctx.fill()
       }
-      rect(0, bandY - 8, size, 8, '#d92323')
-      rect(0, bandY + cell * 2, size, 8, '#ffd000')
-      // Arched red minifigure door + harbor porthole window.
-      rect(size * 0.14, size * 0.44, size * 0.30, size * 0.52, '#ffffff')
-      rect(size * 0.17, size * 0.47, size * 0.24, size * 0.49, '#d92323')
-      rect(size * 0.21, size * 0.52, size * 0.16, size * 0.16, '#8ce4ff')
-      legoWindow(size * 0.56, size * 0.48, size * 0.30, size * 0.30, '#006cb7')
+      // Colorful toy-brick icon row inside the marquee.
+      const cols = ['#d92323', '#006cb7', '#23a440', '#f57c1f']
+      for (let i = 0; i < 4; i++) {
+        rect(size * (0.14 + i * 0.19), size * 0.125, size * 0.14, size * 0.10, cols[i])
+      }
+      // Double red minifigure entrance doors + bright toy display window.
+      rect(size * 0.10, size * 0.40, size * 0.34, size * 0.56, '#ffffff')
+      rect(size * 0.13, size * 0.43, size * 0.28, size * 0.53, '#d92323')
+      rect(size * 0.17, size * 0.48, size * 0.20, size * 0.18, '#9ce8ff')
+      rect(size * 0.265, size * 0.43, 3, size * 0.53, '#ffffff')
+      legoWindow(size * 0.52, size * 0.42, size * 0.38, size * 0.40, '#006cb7')
+      // Stacked primary-color LEGO boxes displayed in shop window.
+      rect(size * 0.58, size * 0.68, size * 0.10, size * 0.09, '#ffd000')
+      rect(size * 0.70, size * 0.65, size * 0.12, size * 0.12, '#23a440')
       break
     }
     case 12: {
@@ -881,6 +902,67 @@ export class BrickBuilder {
     // Playful brick chimney with cylindrical top stud.
     brickBox(b, at, w * 0.28, roofY + 0.9, -d * 0.20, 2.1, 5.2, 2.1, lego.darkGray)
     stud(b, at(w * 0.28, roofY + 6.1, -d * 0.20), 0.72, 0.55, lego.white)
+  }
+
+  // Tall LEGO Downtown Skyscraper / Office Tower with ground lobby, glass-brick shaft,
+  // horizontal color-block ledges, and varied playful rooftop builds.
+  skyscraper(
+    b: Landscape,
+    at: At,
+    w: number,
+    d: number,
+    h: number,
+    wallTile: number,
+    accentCol: number,
+    rooftop: 'helipad' | 'watertower' | 'spire' | 'billboard' = 'spire',
+  ) {
+    // Ground-floor lobby podium.
+    const podiumH = Math.min(9.5, h * 0.26)
+    this.boxTile(at, 0, 0, 0, w + 1.6, podiumH, d + 1.6, wallTile === 5 ? 11 : 9, wallTile)
+    brickBox(b, at, 0, podiumH, 0, w + 2.4, 1.2, d + 2.4, accentCol)
+
+    // Multi-tier tower shaft with crisp LEGO brick setback bands.
+    const midH = (h - podiumH) * 0.56
+    const topH = h - podiumH - midH
+    this.boxTile(at, 0, podiumH + 1.2, 0, w, midH, d, wallTile, wallTile)
+    brickBox(b, at, 0, podiumH + 1.2 + midH, 0, w + 1.0, 1.1, d + 1.0, accentCol)
+    this.boxTile(at, 0, podiumH + 2.3 + midH, 0, w * 0.88, topH, d * 0.88, wallTile, wallTile)
+
+    const roofY = podiumH + 2.3 + midH + topH
+    brickBox(b, at, 0, roofY, 0, w * 0.92, 1.2, d * 0.92, lego.lightGray)
+    // Parapet walls with crisp 3D corner studs.
+    const pw = w * 0.44, pd = d * 0.44
+    for (const sx of [-pw, pw]) {
+      for (const sz of [-pd, pd]) {
+        stud(b, at(sx, roofY + 1.2, sz), 0.95, 0.75, accentCol)
+      }
+    }
+
+    if (rooftop === 'spire') {
+      brickBox(b, at, 0, roofY + 1.2, 0, w * 0.48, 3.6, d * 0.48, accentCol)
+      brickBox(b, at, 0, roofY + 4.8, 0, w * 0.26, 3.2, d * 0.26, lego.white)
+      brickBox(b, at, 0, roofY + 8.0, 0, 1.0, 8.5, 1.0, lego.yellow)
+      b.glow.box(at(0, roofY + 16.5, 0), 1.4, 1.4, 1.4, lego.red)
+    } else if (rooftop === 'helipad') {
+      brickBox(b, at, 0, roofY + 1.2, 0, w * 0.72, 0.7, d * 0.72, lego.darkGray)
+      brickBox(b, at, -w * 0.16, roofY + 1.9, 0, 1.1, 0.35, d * 0.38, lego.yellow)
+      brickBox(b, at, w * 0.16, roofY + 1.9, 0, 1.1, 0.35, d * 0.38, lego.yellow)
+      brickBox(b, at, 0, roofY + 1.9, 0, w * 0.32, 0.35, 1.1, lego.yellow)
+    } else if (rooftop === 'watertower') {
+      for (const sx of [-1.6, 1.6]) {
+        for (const sz of [-1.6, 1.6]) {
+          brickBox(b, at, sx, roofY + 1.2, sz, 0.65, 3.2, 0.65, lego.darkGray)
+        }
+      }
+      brickBox(b, at, 0, roofY + 4.4, 0, 5.2, 5.4, 5.2, lego.brown)
+      brickBox(b, at, 0, roofY + 9.8, 0, 5.8, 1.4, 5.8, lego.darkGray, 2.2)
+    } else {
+      // Bright LEGO rooftop billboard sign!
+      brickBox(b, at, -w * 0.26, roofY + 1.2, 0, 0.9, 6.2, 0.9, lego.darkGray)
+      brickBox(b, at, w * 0.26, roofY + 1.2, 0, 0.9, 6.2, 0.9, lego.darkGray)
+      brickBox(b, at, 0, roofY + 3.6, 0, w * 0.76, 4.6, 1.2, accentCol)
+      b.glow.box(at(0, roofY + 4.4, 0.7), w * 0.56, 2.8, 0.25, lego.glowYellow)
+    }
   }
 
   flush(b: Landscape) {

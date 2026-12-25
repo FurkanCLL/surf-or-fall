@@ -343,19 +343,61 @@ function sculptedHeadland(b: Landscape, terrain: CoastalTerrain, spec: HeadlandS
     }
   }
 
+  const cosY = Math.cos(yaw), sinY = Math.sin(yaw)
+  const heightAt = (lx: number, lz: number): number => {
+    const a = Math.atan2(lz, lx)
+    const sc = coastScale(a)
+    const rFrac = Math.min(1, Math.hypot(lx / (rx * sc), lz / (rz * sc)))
+    return evalRaw(lx, lz, rFrac).y
+  }
+  const heightWorld = (wx: number, wz: number): number => {
+    const dx = wx - center[0], dz = wz - center[2]
+    // Inverse of frameAt: wx = cx + lx*cosY + lz*sinY, wz = cz - lx*sinY + lz*cosY
+    const lx = dx * cosY - dz * sinY
+    const lz = dx * sinY + dz * cosY
+    return heightAt(lx, lz)
+  }
+  const footprintMinY = (p: P, objYaw: number, w: number, d: number): number => {
+    const loc = frameAt(p, objYaw)
+    const hx = w * 0.5 + 0.7, hz = d * 0.5 + 0.7
+    let minY = heightWorld(p[0], p[2])
+    for (const sx of [-1, 0, 1]) {
+      for (const sz of [-1, 0, 1]) {
+        if (sx === 0 && sz === 0) continue
+        const q = loc(sx * hx, 0, sz * hz)
+        const h = heightWorld(q[0], q[2])
+        if (h < minY) minY = h
+      }
+    }
+    return minY
+  }
+
   return {
     at,
-    heightAt(lx: number, lz: number): number {
-      const a = Math.atan2(lz, lx)
-      const sc = coastScale(a)
-      const rFrac = Math.min(1, Math.hypot(lx / (rx * sc), lz / (rz * sc)))
-      return evalRaw(lx, lz, rFrac).y
-    },
+    heightAt,
+    heightWorld,
+    footprintMinY,
     padWorld(index: number): P {
       const pad = pads[index]
       return at(pad.lx, pad.y, pad.lz)
     },
   }
+}
+
+type HeadlandHandle = ReturnType<typeof sculptedHeadland>
+
+// Compute a stone retaining foundation height guaranteed to bury every corner
+// of a cliffside villa's footprint solidly into the underlying headland slope.
+function groundedRetainingH(
+  headland: HeadlandHandle,
+  p: P,
+  yaw: number,
+  w: number,
+  d: number,
+  minH = 3.0,
+) {
+  const lowest = headland.footprintMinY(p, yaw, w, d)
+  return Math.min(p[1] + 2.5, Math.max(minH, p[1] - lowest + 4.5))
 }
 
 // ============================================================================
@@ -1152,9 +1194,11 @@ function positanoTownIsland(
 
     // Dressed stone retaining terrace wall / arched waterfront arcade under every tier.
     const wallTile = t === 0 ? 15 : 11
-    const wallH = t === 0 ? Math.min(9.5, tierY + 0.5) : 9.0
-    const wallPt = island.at(lxBase - side * 5.2, tierY - wallH, 0)
-    atlas.block(frameAt(wallPt, faceYaw), zSpan * 1.45, wallH, 4.4, wallTile, 0.96)
+    const wallLen = zSpan * 1.45
+    const wallTopPt = island.at(lxBase - side * 5.2, tierY, 0)
+    const wallLow = island.footprintMinY(wallTopPt, faceYaw, wallLen, 4.6)
+    const wallH = Math.min(tierY + 2.5, Math.max(t === 0 ? Math.min(9.5, tierY + 0.5) : 9.0, tierY - wallLow + 3.5))
+    atlas.block(frameAt(add(wallTopPt, 0, -wallH, 0), faceYaw), wallLen, wallH, 4.4, wallTile, 0.96)
 
     for (let i = 0; i < count; i++) {
       const zf = count === 1 ? 0 : (i / (count - 1)) * 2 - 1
@@ -1167,13 +1211,14 @@ function positanoTownIsland(
       const d = b.rand(6.4, 8.6)
       const h = b.rand(7.6, 12.6) + frac * 1.5
       const isDome = (t >= 1 && (i + t + seed) % 3 === 0)
-      coastalVilla(b, atlas, vp, faceYaw + b.rand(-0.18, 0.18), w, d, h, style, {
+      const vYaw = faceYaw + b.rand(-0.18, 0.18)
+      coastalVilla(b, atlas, vp, vYaw, w, d, h, style, {
         awning: rich && t <= 1 && i % 2 === 0 ? awningPalette[(i + t + seed) % awningPalette.length] : undefined,
         pergola: rich && t === 1 && i === 1,
         chimney: !isDome && (i + t) % 2 === 0,
         lantern: rich && t <= 1,
         domeColor: isDome ? ((i + seed) % 2 === 0 ? cobaltDome : aegeanDome) : undefined,
-        retainingH: 3.4,
+        retainingH: groundedRetainingH(island, vp, vYaw, w, d, 3.4),
         detail: rich,
       })
     }
@@ -1192,12 +1237,13 @@ function positanoTownIsland(
   const treeCount = rich ? 26 : 18
   for (let i = 0; i < treeCount; i++) {
     const a = (i / treeCount) * TAU + seed * 0.37
-    const rScale = 0.25 + 0.56 * ((i * 37 + seed * 13) % 100) / 100
+    const rScale = 0.25 + 0.54 * ((i * 37 + seed * 13) % 100) / 100
     const lx = Math.cos(a) * rx * rScale
     const lz = Math.sin(a) * rz * rScale
     const h = island.heightAt(lx, lz)
-    if (h < 4.5) continue
-    const tp = island.at(lx, h - 0.9, lz)
+    if (h < 5.0) continue
+    // Ensure tree root sits solidly inside terrain even on sloping edges.
+    const tp = island.at(lx, h - 1.5, lz)
     const kind = (i + seed) % 5
     if (kind === 0 || kind === 3) cypress(b, tp, b.rand(13.5, 20.5))
     else if (kind === 1 || kind === 4) coastalPine(b, tp, b.rand(12.0, 17.5), a)
@@ -1338,7 +1384,7 @@ function buildSunsetBay(b: Landscape) {
   //   CRESCENT BEACH PORT TOWN, CAPRI TIERED VILLAGE & GROTTO WATERFALL
   // =========================================================================
 
-  // RIGHT BANK (d = 318): Sheer Limestone Gorge + Roman Aqueduct + Waterfall #1 + Hilltop Villas!
+  // RIGHT BANK (d = 318): Sheer Limestone Gorge + Roman Aqueduct + Waterfall #1 + Grounded Rim Villas!
   const wf1Frame = trackFrameNear(b, 318)
   const wf1Lip = add(b.shore(1, 318, 20, 42), 0, 43, 0)
   const wf1Heading = Math.atan2(wf1Frame.x - wf1Lip[0], wf1Frame.z - wf1Lip[2])
@@ -1347,30 +1393,43 @@ function buildSunsetBay(b: Landscape) {
     0,
     wf1Lip[2] - Math.cos(wf1Heading) * 48,
   ]
-  sculptedHeadland(b, terrain, {
+  const wf1Headland = sculptedHeadland(b, terrain, {
     center: wf1Back, rx: 62, rz: 54, yaw: wf1Heading, seed: 61,
     lobes: [
       { lx: -24, lz: -8, rx: 30, rz: 34, h: 55, steep: 1.50 },
       { lx: 24, lz: -10, rx: 28, rz: 32, h: 52, steep: 1.50 },
       { lx: 0, lz: -28, rx: 40, rz: 26, h: 58, steep: 1.38 },
     ],
+    pads: [
+      { lx: -22, lz: -10, r: 9.5, blend: 7, y: 50.0 },
+      { lx: 22, lz: -12, r: 9.5, blend: 7, y: 47.5 },
+    ],
     cove: { angle: Math.PI * 0.5, width: 0.54, depth: 0.42 },
     strata: 0.9, rings: 15, sectors: 32, lush: true,
   })
   stoneAqueduct(b, atlas, wf1Lip, wf1Heading, 4)
   coastalWaterfall(b, wf1Lip, wf1Heading, 7.2, 22)
-  const wf1At = frameAt(wf1Lip, wf1Heading)
-  // Crown the gorge rim with whitewashed aqueduct-keeper villas, cobalt chapel & dense cypress/pine forest!
-  coastalVilla(b, atlas, wf1At(-24, 9, -30), wf1Heading, 9.5, 7.2, 9.6, 0, { domeColor: cobaltDome, retainingH: 4.5 })
-  coastalVilla(b, atlas, wf1At(24, 7, -28), wf1Heading, 9.2, 7.0, 8.8, 2, { chimney: true, retainingH: 4.5 })
-  for (let i = 0; i < 12; i++) {
+  // Crown the gorge rim pads with deeply grounded aqueduct-keeper villas and terrain-sampled trees.
+  const wf1VillaL = wf1Headland.padWorld(0)
+  const wf1VillaR = wf1Headland.padWorld(1)
+  coastalVilla(b, atlas, wf1VillaL, wf1Heading, 9.5, 7.2, 9.6, 0, {
+    domeColor: cobaltDome,
+    retainingH: groundedRetainingH(wf1Headland, wf1VillaL, wf1Heading, 9.5, 7.2, 16),
+  })
+  coastalVilla(b, atlas, wf1VillaR, wf1Heading, 9.2, 7.0, 8.8, 2, {
+    chimney: true,
+    retainingH: groundedRetainingH(wf1Headland, wf1VillaR, wf1Heading, 9.2, 7.0, 16),
+  })
+  for (let i = 0; i < 14; i++) {
     const sx = i % 2 === 0 ? -1 : 1
-    const ox = sx * b.rand(14, 34)
-    const oz = -b.rand(20, 48)
-    const oy = b.rand(5, 11)
-    if (i % 3 === 0) coastalPine(b, wf1At(ox, oy, oz), b.rand(13, 18), i * 0.8)
-    else if (i % 3 === 1) cypress(b, wf1At(ox, oy, oz), b.rand(15, 20))
-    else oliveTree(b, wf1At(ox, oy, oz), b.rand(10, 13), i * 1.1)
+    const lx = sx * b.rand(12, 34)
+    const lz = b.rand(-28, 8)
+    const ty = wf1Headland.heightAt(lx, lz)
+    if (ty < 22) continue
+    const tp = wf1Headland.at(lx, ty - 1.8, lz)
+    if (i % 3 === 0) coastalPine(b, tp, b.rand(13, 18), i * 0.8)
+    else if (i % 3 === 1) cypress(b, tp, b.rand(15, 20))
+    else oliveTree(b, tp, b.rand(10, 13), i * 1.1)
   }
 
   // LEFT BANK (d = 312): Crescent Sandy Beach Bay & Dense Multi-Tiered Port Town with Campanile!
@@ -1393,12 +1452,14 @@ function buildSunsetBay(b: Landscape) {
   const portPiazza = port.padWorld(0), portUpper = port.padWorld(1), portNorth = port.padWorld(2)
   atlas.block(frameAt(add(portPiazza, 10, -9.8, 0), 1.48), 28, 10.0, 5.2, 15, 0.98)
   campanile(b, atlas, add(portPiazza, -3, 0, -2), 1.42, 28)
-  coastalVilla(b, atlas, add(portPiazza, 1, 0, 9), 1.25, 9.6, 7.2, 10.8, 2, { awning: coral, chimney: true, lantern: true })
-  coastalVilla(b, atlas, add(portPiazza, -1, 0, -11), 1.55, 9.0, 6.8, 9.6, 5, { awning: turquoise, pergola: true })
-  coastalVilla(b, atlas, add(portUpper, 0, 0, -4), 1.38, 10.0, 7.6, 11.8, 0, { domeColor: cobaltDome, lantern: true, retainingH: 3.0 })
-  coastalVilla(b, atlas, add(portUpper, -3, 0, 8), 1.22, 9.2, 7.0, 10.2, 3, { chimney: true, retainingH: 3.0 })
-  coastalVilla(b, atlas, add(portUpper, -5, 1.5, -16), 1.48, 8.8, 6.8, 9.8, 1, { domeColor: aegeanDome, retainingH: 3.2 })
-  coastalVilla(b, atlas, add(portNorth, 0, 0, 0), 1.10, 8.8, 6.6, 8.6, 4, { awning: saffron, lantern: true })
+  const portV1 = add(portPiazza, 1, 0, 9), portV2 = add(portPiazza, -1, 0, -11)
+  const portV3 = add(portUpper, 0, 0, -4), portV4 = add(portUpper, -3, 0, 8), portV5 = add(portUpper, -5, 1.5, -16)
+  coastalVilla(b, atlas, portV1, 1.25, 9.6, 7.2, 10.8, 2, { awning: coral, chimney: true, lantern: true, retainingH: groundedRetainingH(port, portV1, 1.25, 9.6, 7.2, 3.0) })
+  coastalVilla(b, atlas, portV2, 1.55, 9.0, 6.8, 9.6, 5, { awning: turquoise, pergola: true, retainingH: groundedRetainingH(port, portV2, 1.55, 9.0, 6.8, 3.0) })
+  coastalVilla(b, atlas, portV3, 1.38, 10.0, 7.6, 11.8, 0, { domeColor: cobaltDome, lantern: true, retainingH: groundedRetainingH(port, portV3, 1.38, 10.0, 7.6, 4.0) })
+  coastalVilla(b, atlas, portV4, 1.22, 9.2, 7.0, 10.2, 3, { chimney: true, retainingH: groundedRetainingH(port, portV4, 1.22, 9.2, 7.0, 4.0) })
+  coastalVilla(b, atlas, portV5, 1.48, 8.8, 6.8, 9.8, 1, { domeColor: aegeanDome, retainingH: groundedRetainingH(port, portV5, 1.48, 8.8, 6.8, 4.5) })
+  coastalVilla(b, atlas, portNorth, 1.10, 8.8, 6.6, 8.6, 4, { awning: saffron, lantern: true, retainingH: groundedRetainingH(port, portNorth, 1.10, 8.8, 6.6, 3.5) })
   for (let i = 0; i < 4; i++) {
     marketUmbrella(b, add(portPiazza, 15 + i * 0.6, -9.8, -8 + i * 5.2), awningPalette[i % awningPalette.length])
   }
@@ -1439,7 +1500,7 @@ function buildSunsetBay(b: Landscape) {
   coastalPine(b, add(mL2Top, 7, -1, -4), 13, 0.5)
   oliveTree(b, add(mL2Top, 8, -1.5, 5), 10, 2.2)
 
-  // LEFT BANK (d = 486): Natural Carved Limestone Grotto Waterfall #2 + Lush Hilltop Chapel!
+  // LEFT BANK (d = 486): Natural Carved Limestone Grotto Waterfall #2 + Grounded Hilltop Chapel!
   const wf2Frame = trackFrameNear(b, 486)
   const wf2Lip = add(b.shore(-1, 486, 20, 42), 0, 38, 0)
   const wf2Heading = Math.atan2(wf2Frame.x - wf2Lip[0], wf2Frame.z - wf2Lip[2])
@@ -1448,14 +1509,17 @@ function buildSunsetBay(b: Landscape) {
     0,
     wf2Lip[2] - Math.cos(wf2Heading) * 34,
   ]
-  sculptedHeadland(b, terrain, {
+  const wf2Headland = sculptedHeadland(b, terrain, {
     center: wf2Back, rx: 52, rz: 48, yaw: wf2Heading, seed: 107,
     lobes: [
       { lx: -18, lz: -2, rx: 26, rz: 30, h: 50, steep: 1.50 },
       { lx: 18, lz: -4, rx: 26, rz: 30, h: 48, steep: 1.50 },
       { lx: 0, lz: -20, rx: 34, rz: 24, h: 52, steep: 1.38 },
     ],
-    pads: [{ lx: 0, lz: 12, r: 9, blend: 7, y: 37.8 }],
+    pads: [
+      { lx: 0, lz: 12, r: 9, blend: 7, y: 37.8 },
+      { lx: -18, lz: -8, r: 9.5, blend: 7, y: 45.5 },
+    ],
     cove: { angle: Math.PI * 0.5, width: 0.46, depth: 0.28 },
     strata: 0.85, rings: 14, sectors: 30, lush: true,
   })
@@ -1467,16 +1531,25 @@ function buildSunsetBay(b: Landscape) {
   }
   b.rock(wf2At(0, -3.2, -3.5), 7.5, 3.0, 4.5, travertine)
   coastalWaterfall(b, wf2Lip, wf2Heading, 11.5, 16)
-  coastalVilla(b, atlas, wf2At(-18, 9, -22), wf2Heading, 8.8, 6.8, 8.8, 0, { domeColor: cobaltDome, retainingH: 4.0 })
-  for (let i = 0; i < 12; i++) {
+  const wf2Chapel = wf2Headland.padWorld(1)
+  coastalVilla(b, atlas, wf2Chapel, wf2Heading, 8.8, 6.8, 8.8, 0, {
+    domeColor: cobaltDome,
+    retainingH: groundedRetainingH(wf2Headland, wf2Chapel, wf2Heading, 8.8, 6.8, 16),
+  })
+  for (let i = 0; i < 14; i++) {
     const sx = i % 2 === 0 ? -1 : 1
-    const ox = sx * b.rand(10, 26), oz = -b.rand(10, 36), oy = b.rand(5, 11)
-    if (i % 3 === 0) coastalPine(b, wf2At(ox, oy, oz), b.rand(12, 16), i)
-    else if (i % 3 === 1) cypress(b, wf2At(ox, oy, oz), b.rand(14, 19))
-    else oliveTree(b, wf2At(ox, oy, oz), b.rand(9.5, 12.5), i)
+    const lx = sx * b.rand(10, 26), lz = b.rand(-24, 10)
+    const ty = wf2Headland.heightAt(lx, lz)
+    if (ty < 20) continue
+    const tp = wf2Headland.at(lx, ty - 1.8, lz)
+    if (i % 3 === 0) coastalPine(b, tp, b.rand(12, 16), i)
+    else if (i % 3 === 1) cypress(b, tp, b.rand(14, 19))
+    else oliveTree(b, tp, b.rand(9.5, 12.5), i)
   }
-  shrubCluster(b, wf2At(-8, 4.5, -8), 3.4, true)
-  shrubCluster(b, wf2At(8, 4.0, -7), 3.2, true)
+  for (const sx of [-9, 9]) {
+    const sy = wf2Headland.heightAt(sx, 14)
+    if (sy > 15) shrubCluster(b, wf2Headland.at(sx, sy - 0.6, 14), 3.3, true)
+  }
 
   // RIGHT BANK (d = 516): Dense 4-tier Monastery & Cliffside Village (fills 510m horizon!).
   positanoTownIsland(b, terrain, atlas, b.shore(1, 516, 48, 12), 1, 117, {
@@ -1525,8 +1598,9 @@ function buildSunsetBay(b: Landscape) {
     rings: 11, sectors: 24, lush: true,
   })
   const bL3Top = bridgeL3.padWorld(0)
-  coastalVilla(b, atlas, add(bL3Top, -2, 0, -2), 1.35, 9.0, 7.2, 9.2, 4, { domeColor: aegeanDome, lantern: true })
-  coastalVilla(b, atlas, add(bL3Top, 5, -2.5, 6), 1.15, 7.8, 6.2, 7.2, 1, { awning: coral })
+  const bL3V1 = add(bL3Top, -2, 0, -2), bL3V2 = add(bL3Top, 5, -2.5, 6)
+  coastalVilla(b, atlas, bL3V1, 1.35, 9.0, 7.2, 9.2, 4, { domeColor: aegeanDome, lantern: true, retainingH: groundedRetainingH(bridgeL3, bL3V1, 1.35, 9.0, 7.2, 4.0) })
+  coastalVilla(b, atlas, bL3V2, 1.15, 7.8, 6.2, 7.2, 1, { awning: coral, retainingH: groundedRetainingH(bridgeL3, bL3V2, 1.15, 7.8, 6.2, 4.0) })
   cypress(b, add(bL3Top, -8, 0, 5), 16)
   cypress(b, add(bL3Top, 8, -1.5, -5), 14.5)
   coastalPine(b, add(bL3Top, -7, -0.5, -6), 13.5, 1.2)
@@ -1556,10 +1630,12 @@ function buildSunsetBay(b: Landscape) {
   const acroLowA = acropolis.padWorld(1), acroLowB = acropolis.padWorld(2)
   atlas.block(frameAt(add(acroLowA, -7, -9.5, 2), -1.25), 22, 9.8, 4.4, 15, 0.97)
   atlas.block(frameAt(add(acroLowB, -7, -9.5, -2), -1.55), 20, 9.8, 4.4, 15, 0.97)
-  coastalVilla(b, atlas, add(acroLowA, -2, 0, -3), -1.12, 9.2, 7.0, 9.2, 2, { awning: coral, pergola: true, lantern: true, retainingH: 2.6 })
-  coastalVilla(b, atlas, add(acroLowA, 6, 0, 5), -1.45, 8.2, 6.4, 7.6, 0, { domeColor: cobaltDome, retainingH: 2.6 })
-  coastalVilla(b, atlas, add(acroLowB, -1, 0, 2), -1.48, 9.0, 7.0, 9.4, 3, { awning: saffron, chimney: true, retainingH: 2.6 })
-  coastalVilla(b, atlas, add(acroLowB, 6, 0, -6), -1.62, 8.2, 6.4, 8.0, 4, { domeColor: aegeanDome, retainingH: 2.6 })
+  const acV1 = add(acroLowA, -2, 0, -3), acV2 = add(acroLowA, 6, 0, 5)
+  const acV3 = add(acroLowB, -1, 0, 2), acV4 = add(acroLowB, 6, 0, -6)
+  coastalVilla(b, atlas, acV1, -1.12, 9.2, 7.0, 9.2, 2, { awning: coral, pergola: true, lantern: true, retainingH: groundedRetainingH(acropolis, acV1, -1.12, 9.2, 7.0, 4.0) })
+  coastalVilla(b, atlas, acV2, -1.45, 8.2, 6.4, 7.6, 0, { domeColor: cobaltDome, retainingH: groundedRetainingH(acropolis, acV2, -1.45, 8.2, 6.4, 4.0) })
+  coastalVilla(b, atlas, acV3, -1.48, 9.0, 7.0, 9.4, 3, { awning: saffron, chimney: true, retainingH: groundedRetainingH(acropolis, acV3, -1.48, 9.0, 7.0, 4.0) })
+  coastalVilla(b, atlas, acV4, -1.62, 8.2, 6.4, 8.0, 4, { domeColor: aegeanDome, retainingH: groundedRetainingH(acropolis, acV4, -1.62, 8.2, 6.4, 4.0) })
   for (let i = 0; i < 18; i++) {
     const a = (i / 18) * TAU + 0.4
     const lx = 4 + Math.cos(a) * 34, lz = Math.sin(a) * 34
@@ -1589,9 +1665,10 @@ function buildSunsetBay(b: Landscape) {
   })
   const millTop = millIslet.padWorld(0)
   aegeanWindmill(b, add(millTop, 0, 0, -2), 1.18)
-  coastalVilla(b, atlas, add(millTop, -7, -1.2, 8), 1.35, 8.6, 6.6, 7.6, 0, { domeColor: cobaltDome, lantern: true, retainingH: 2.5 })
-  coastalVilla(b, atlas, add(millTop, 7, -1.5, 7), 1.05, 8.0, 6.2, 6.8, 7, { awning: coral, retainingH: 2.5 })
-  coastalVilla(b, atlas, add(millTop, -10, -1.8, -6), 1.48, 8.2, 6.4, 8.2, 2, { chimney: true, retainingH: 2.5 })
+  const mV1 = add(millTop, -7, -1.2, 8), mV2 = add(millTop, 7, -1.5, 7), mV3 = add(millTop, -10, -1.8, -6)
+  coastalVilla(b, atlas, mV1, 1.35, 8.6, 6.6, 7.6, 0, { domeColor: cobaltDome, lantern: true, retainingH: groundedRetainingH(millIslet, mV1, 1.35, 8.6, 6.6, 4.0) })
+  coastalVilla(b, atlas, mV2, 1.05, 8.0, 6.2, 6.8, 7, { awning: coral, retainingH: groundedRetainingH(millIslet, mV2, 1.05, 8.0, 6.2, 4.0) })
+  coastalVilla(b, atlas, mV3, 1.48, 8.2, 6.4, 8.2, 2, { chimney: true, retainingH: groundedRetainingH(millIslet, mV3, 1.48, 8.2, 6.4, 4.0) })
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * TAU
     const lx = Math.cos(a) * 24, lz = Math.sin(a) * 22
@@ -1647,8 +1724,9 @@ function buildSunsetBay(b: Landscape) {
   })
   seaFortress(b, atlas, fortIsland.padWorld(0), -1.35)
   const fortBack = fortIsland.padWorld(1)
-  coastalVilla(b, atlas, add(fortBack, 0, 0, -2), -1.38, 9.6, 7.2, 10.4, 2, { chimney: true, retainingH: 3.0 })
-  coastalVilla(b, atlas, add(fortBack, 4, -2, 10), -1.52, 8.8, 7.0, 9.0, 0, { domeColor: cobaltDome, retainingH: 3.0 })
+  const fortV1 = add(fortBack, 0, 0, -2), fortV2 = add(fortBack, 4, -2, 10)
+  coastalVilla(b, atlas, fortV1, -1.38, 9.6, 7.2, 10.4, 2, { chimney: true, retainingH: groundedRetainingH(fortIsland, fortV1, -1.38, 9.6, 7.2, 4.5) })
+  coastalVilla(b, atlas, fortV2, -1.52, 8.8, 7.0, 9.0, 0, { domeColor: cobaltDome, retainingH: groundedRetainingH(fortIsland, fortV2, -1.52, 8.8, 7.0, 4.5) })
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * TAU + 0.2
     const lx = 8 + Math.cos(a) * 32, lz = Math.sin(a) * 30
@@ -1702,8 +1780,9 @@ function buildSunsetBay(b: Landscape) {
     })
     const flankTop = flank.padWorld(0)
     harborBastion(b, atlas, flankTop, 7.6, 16.5, s < 0 ? terracotta : copperDome)
-    coastalVilla(b, atlas, add(flankTop, -s * 12, -9.5, 11), s * -0.9, 8.4, 6.6, 8.2, s < 0 ? 1 : 4, {
-      awning: s < 0 ? coral : cerulean, retainingH: 3.0,
+    const flV = add(flankTop, -s * 12, -9.5, 11)
+    coastalVilla(b, atlas, flV, s * -0.9, 8.4, 6.6, 8.2, s < 0 ? 1 : 4, {
+      awning: s < 0 ? coral : cerulean, retainingH: groundedRetainingH(flank, flV, s * -0.9, 8.4, 6.6, 4.0),
     })
     cypress(b, add(flankTop, -s * 11, 0, 4), 16)
     cypress(b, add(flankTop, s * 11, -1, 6), 15)
@@ -1755,13 +1834,15 @@ function buildSunsetBay(b: Landscape) {
   atlas.block(frameAt(add(citW, 0, -9.5, 12), 0.1), 36, 10.0, 4.5, 15, 0.97)
   atlas.block(frameAt(add(citE, 0, -9.5, 12), -0.1), 36, 10.0, 4.5, 15, 0.97)
   for (const [base, dir] of [[citW, -1], [citE, 1]] as Array<[P, number]>) {
-    coastalVilla(b, atlas, add(base, -11, 0, 1), dir * -0.14, 10.6, 8.0, 12.0, dir < 0 ? 0 : 3, { domeColor: cobaltDome, lantern: true, retainingH: 3.5 })
-    coastalVilla(b, atlas, add(base, 0, 0, 4), dir * -0.05, 10.2, 7.6, 11.2, dir < 0 ? 2 : 5, { awning: coral, chimney: true, retainingH: 3.5 })
-    coastalVilla(b, atlas, add(base, 11, 0, 1), dir * 0.12, 10.4, 7.8, 11.6, dir < 0 ? 4 : 1, { domeColor: aegeanDome, retainingH: 3.5 })
+    const c1 = add(base, -11, 0, 1), c2 = add(base, 0, 0, 4), c3 = add(base, 11, 0, 1)
+    coastalVilla(b, atlas, c1, dir * -0.14, 10.6, 8.0, 12.0, dir < 0 ? 0 : 3, { domeColor: cobaltDome, lantern: true, retainingH: groundedRetainingH(citadel, c1, dir * -0.14, 10.6, 8.0, 4.5) })
+    coastalVilla(b, atlas, c2, dir * -0.05, 10.2, 7.6, 11.2, dir < 0 ? 2 : 5, { awning: coral, chimney: true, retainingH: groundedRetainingH(citadel, c2, dir * -0.05, 10.2, 7.6, 4.5) })
+    coastalVilla(b, atlas, c3, dir * 0.12, 10.4, 7.8, 11.6, dir < 0 ? 4 : 1, { domeColor: aegeanDome, retainingH: groundedRetainingH(citadel, c3, dir * 0.12, 10.4, 7.8, 4.5) })
   }
   for (const [upper, dir] of [[citUpperW, -1], [citUpperE, 1]] as Array<[P, number]>) {
-    coastalVilla(b, atlas, add(upper, -7, 0, 2), dir * -0.18, 10.8, 8.2, 12.2, dir < 0 ? 1 : 0, { domeColor: dir < 0 ? aegeanDome : cobaltDome, retainingH: 3.8 })
-    coastalVilla(b, atlas, add(upper, 6, 0, -2), dir * 0.10, 10.0, 7.6, 11.4, dir < 0 ? 3 : 2, { chimney: true, retainingH: 3.8 })
+    const u1 = add(upper, -7, 0, 2), u2 = add(upper, 6, 0, -2)
+    coastalVilla(b, atlas, u1, dir * -0.18, 10.8, 8.2, 12.2, dir < 0 ? 1 : 0, { domeColor: dir < 0 ? aegeanDome : cobaltDome, retainingH: groundedRetainingH(citadel, u1, dir * -0.18, 10.8, 8.2, 5.0) })
+    coastalVilla(b, atlas, u2, dir * 0.10, 10.0, 7.6, 11.4, dir < 0 ? 3 : 2, { chimney: true, retainingH: groundedRetainingH(citadel, u2, dir * 0.10, 10.0, 7.6, 5.0) })
     campanile(b, atlas, add(upper, dir * 13, 0, -4), 0, 23)
   }
   // Blanket the entire Citadel hillside with 38 dense Mediterranean cypresses, pines & olive trees!

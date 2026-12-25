@@ -547,6 +547,51 @@ export class BrassAtlas {
     this.quadTile(topTile, up(f0), up(f1), up(b1), up(b0), 1.04, 1.08)
   }
 
+  // Stacked vertical stories preserve crisp masonry and window proportions on
+  // towering 40-120 m canyon piers, clock towers, and viaduct bastions.
+  tallBlock(
+    at: At,
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    wallTile: number,
+    storyH = 22,
+    topTile = 14,
+    baseTile?: number,
+  ) {
+    const hw = w * 0.5, hd = d * 0.5
+    const tiers = Math.max(1, Math.round(h / storyH))
+    const step = h / tiers
+    for (let i = 0; i < tiers; i++) {
+      const y0 = y + i * step
+      const y1 = y0 + step
+      const tile = i === 0 && baseTile !== undefined ? baseTile : wallTile
+      const shade0 = 0.72 + 0.18 * (i / tiers)
+      const shade1 = 0.86 + 0.18 * ((i + 1) / tiers)
+      const f0 = at(x - hw, y0, z + hd), f1 = at(x + hw, y0, z + hd)
+      const b1 = at(x + hw, y0, z - hd), b0 = at(x - hw, y0, z - hd)
+      const tf0 = at(x - hw, y1, z + hd), tf1 = at(x + hw, y1, z + hd)
+      const tb1 = at(x + hw, y1, z - hd), tb0 = at(x - hw, y1, z - hd)
+      this.quadTile(tile, f0, f1, tf1, tf0, shade0, shade1)
+      this.quadTile(tile, b1, b0, tb0, tb1, shade0 * 0.94, shade1 * 0.94)
+      this.quadTile(tile, f1, b1, tb1, tf1, shade0 * 0.97, shade1 * 0.97)
+      this.quadTile(tile, b0, f0, tf0, tb0, shade0 * 0.91, shade1 * 0.91)
+    }
+    const yt = y + h
+    this.quadTile(
+      topTile,
+      at(x - hw, yt, z + hd),
+      at(x + hw, yt, z + hd),
+      at(x + hw, yt, z - hd),
+      at(x - hw, yt, z - hd),
+      1.02,
+      1.08,
+    )
+  }
+
   // Watchmaker guildhouse or observatory hall with steep verdigris/slate gable roof.
   workshop(at: At, w: number, d: number, h: number, wallTile: number, roofRise: number, roofTile = 8, clockFront = false) {
     const hw = w * 0.5, hd = d * 0.5

@@ -1,6 +1,19 @@
-# Surf or Fall · 0.10.0 checks
+# Surf or Fall · 0.10.1 checks
 
-## Release summary (0.10.0)
+## Release summary (0.10.1)
+
+- `npm test`: **48/48 passed** across all **26 courses** (`7 Easy`, `9 Medium`, `10 Hard`), verifying full corridor clearance across all spinning/animated landmarks, finish sightlines (`>= 4`), SHA-256 determinism, scenery budgets (`<= 320,000` tris / `<= 55` batches), Early-Z `renderOrder`, zero em dashes in TS/tests, `public/site.webmanifest` + `index.html` 26-map metadata, and all `Clockwork v2` double-jump / medal / single-jump-fail physics invariants.
+- `npm run build`: TypeScript (`tsc --noEmit`), Vite bundle, static pages, and portable `Surf-or-Fall.html` (embedding all 26 freshly regenerated map covers) built cleanly in ~202 ms.
+- `npm run test:browser`: Full Chrome offline menu (`menu.mjs`, 26 previews, `7/9/10` difficulty filters, touch steering/jump/rotation), real-time Islands Play (`00:35.723`) + Venice -> Paper World -> Clockwork -> Islands View run (`game.mjs`), and 9-track audio mixer (`sound.mjs`, overlaps `3.53-12.24 s`, peak `0.681`) all passed.
+- **Hardware GPU benchmark & 26-map memory soak (`Intel(R) Graphics 0x00007D67`, D3D11 ANGLE, `1920x1080 @ 1.5 DPR`):**
+  - `sunset-bay` (Islands grounding audit): `7.02 ms` (`142 FPS` Auto) / `12.82 ms` (`78 FPS` High); `247,501` tris / `18` batches; `course.ts` untouched.
+  - `brick-bay` (Solid LEGO metropolis rebuild): `5.46 ms` (`183 FPS` Auto) / `12.69 ms` (`79 FPS` High); `192,318` tris / `21` batches; `course.ts` untouched.
+  - `windvale` (Cel-shaded anime ink-outline rebuild): `6.78 ms` (`147 FPS` Auto) / `14.25 ms` (`70 FPS` High); `291,696` tris / `42` batches; `course.ts` untouched.
+  - `clockwork` (Steampunk canyon + `v2` parkour overhaul): `4.39 ms` (`228 FPS` Auto) / `8.03 ms` (`125 FPS` High); `240,994` tris / `44` batches; `13/16` double jumps (`72-75 m`), `21` boosts (`pilot: 55.88 s`, `medals: [71, 61]`, `recordNamespace: 'v2'`).
+  - **26-map GPU memory cycle:** Pass 1 = `67` geometries / `8` textures; Pass 2 = `67` geometries / `8` textures (flat, zero leaks, 0 console errors, 0 console warnings).
+- **Art assets & strict adversarial independent ADO review:** Regenerated all 26 covers (`public/maps/*.jpg`) and `public/share.jpg`. Persistent independent reviewer inspected 31 full-resolution (`1280x720` + `430x880` portrait) captures, route sheets, and map covers under the hardened anti-sycophancy rubric: initial grade **8.94 / 10 REVISE** (0 Critical, 1 Major blocker M1: stale 0.10.0 thumbnails + unrun browser E2E; 2 Minor: `m1` Windvale windmill tail-pole brace, `m2` Clockwork center wall pilaster overlapping gear). Orchestrator fixed `m1`, `m2`, regenerated covers & share artwork, rebuilt, ran full `npm test` + `npm run test:browser`, visually verified regenerated covers and post-fix `15-161-1280.png` / `25-1700-1280.png`, and finalized **9.24 / 10 PASS** (orchestrator post-revision verification).
+
+## Previous release · 0.10.0 checks
 
 - `npm test`: **48/48 passed** across all **26 courses** (`7 Easy`, `9 Medium`, `10 Hard`), including new `public/site.webmanifest` count verification in `tests/site.test.ts`, corridor clearance across all 18 new `userData.spin` meshes, finish sightline `>= 4` on every course, SHA-256 determinism, medal reachability, and zero core/cross-map boundary violations.
 - `npm run build`: TypeScript (`tsc --noEmit`), Vite bundle, static pages, and portable `Surf-or-Fall.html` (embedding all 26 map covers) built cleanly in ~234 ms.
