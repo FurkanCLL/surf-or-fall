@@ -1,6 +1,6 @@
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, FogExp2, InstancedMesh, Light, Line,
-  Material, MathUtils, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshLambertMaterial, PCFSoftShadowMap, PerspectiveCamera, Points,
+  BufferGeometry, Color, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, InstancedMesh, Light, Line,
+  Material, MathUtils, Mesh, MeshBasicMaterial, MeshDepthMaterial, MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera, Points,
   Scene, ShaderMaterial, Texture, Vector2, WebGLRenderer,
 } from 'three'
 import { point, elevation, incline, type Course, type Rider } from '../game/types'
@@ -91,9 +91,10 @@ export class View {
   private initial = true
 
   constructor(canvas: HTMLCanvasElement, private settings: Preferences) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+    // PostPipeline provides hardware MSAA on Auto/High, so skip redundant swapchain MSAA.
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
     this.renderer.shadowMap.enabled = true
-    this.renderer.shadowMap.type = PCFSoftShadowMap
+    this.renderer.shadowMap.type = PCFShadowMap
     this.post = new PostPipeline(this.renderer, settings.quality)
     this.resize()
   }
@@ -132,6 +133,9 @@ export class View {
     this.scene.background = new Color(style.haze)
     const density = world.fogDensity ?? (style.dark ? .0038 : .0034)
     this.scene.fog = new FogExp2(style.haze, density)
+    // Clip beyond 99.97% fog density while letting extendScene override if needed.
+    this.camera.far = Math.min(1800, Math.ceil(2.85 / density))
+    this.camera.updateProjectionMatrix()
     this.air = makeAtmosphere(course, world)
     this.post.configure(world.graphics ?? {}, style)
     this.weather = makeMotion(course, world.particles)
@@ -182,6 +186,35 @@ export class View {
       }
     })
     this.scene.add(this.air.group, track, scenery, this.weather.group)
+    // Precompute frustum culling spheres and freeze static transforms before extendScene runs.
+    const freezeStatic = (root: Object3D, shouldFreeze: (obj: Object3D) => boolean) => {
+      root.updateMatrixWorld(true)
+      root.traverse(obj => {
+        if (obj instanceof Mesh && obj.geometry && !obj.geometry.boundingSphere) {
+          obj.geometry.computeBoundingSphere()
+        }
+        if (shouldFreeze(obj)) {
+          obj.matrixAutoUpdate = false
+        }
+      })
+    }
+    const animatedTargets = new Set<Object3D>()
+    for (const anim of this.animations) {
+      if (anim.target) animatedTargets.add(anim.target)
+    }
+    const hasTrackAnims = Boolean((track.userData.animations as SceneAnimation[] | undefined)?.length)
+    freezeStatic(track, obj => !hasTrackAnims && !animatedTargets.has(obj))
+    freezeStatic(scenery, obj =>
+      obj instanceof Mesh && !obj.userData.spin && !obj.userData.swim && !animatedTargets.has(obj))
+    const dynamicAir = new Set<Object3D>()
+    this.air.group.traverse(obj => {
+      if (obj instanceof DirectionalLight) {
+        dynamicAir.add(obj)
+        dynamicAir.add(obj.target)
+      }
+    })
+    const allowFreezeAir = !world.sky?.custom && !world.water?.custom
+    freezeStatic(this.air.group, obj => allowFreezeAir && obj instanceof Mesh && !dynamicAir.has(obj))
     const cleanup = world.extendScene?.({
       scene: this.scene,
       camera: this.camera,
@@ -295,7 +328,8 @@ export class View {
     } else this.preview(time)
     if (this.line) this.line.visible = Boolean(rider && 'mode' in rider && rider.mode === 'play' && this.settings.ghost)
     this.camera.updateProjectionMatrix()
-    this.air?.update(time, this.settings.quality !== 'Low' && this.scale > .8, rider?.s ?? 0)
+    const useReflection = this.settings.quality !== 'Low' && this.scale > .8
+    this.air?.update(time, useReflection, rider?.s ?? 0)
     const s = rider?.s ?? 0
     const hasRider = Boolean(rider)
     const motion = this.settings.motion
@@ -306,6 +340,7 @@ export class View {
       anim.update(motion ? time : 0)
     }
     this.weather?.update(motion && hasRider ? time : 0, this.renderer.domElement.height, rider?.speed ?? 0, this.boost)
+    this.air?.renderReflection(this.renderer, this.scene, this.camera, useReflection, this.weather?.group)
     const usePost = this.settings.quality !== 'Low' && this.scale >= 0.85
     this.post.render(this.scene, this.camera, usePost)
   }

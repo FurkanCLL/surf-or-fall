@@ -9,41 +9,81 @@ const hud = el('hud')
 const timer = el('timer')
 const progress = el('progress')
 const speed = el('speed')
+const wipe = el('wipe')
+const attempt = el('attempt')
+const runName = el('run-name')
+const skipBtn = el('skip')
 let watchUntil = 0
+let lastTimer = ''
+let lastSpeed = ''
+let lastFraction = ''
+let lastPercent = ''
+let lastCinema = false
+let lastFalling = false
 
 export function revealPlayer() {
   // Reveal controls on a touch or mouse movement, then leave the view clear.
   watchUntil = performance.now()+3000
-  hud.classList.remove('cinema')
+  if (lastCinema) {
+    hud.classList.remove('cinema')
+    lastCinema = false
+  }
 }
 
 export function startHud(ride: Ride) {
   hud.hidden = false
-  hud.classList.remove('falling')
-  el('wipe').hidden = true
+  lastTimer = ''
+  lastSpeed = ''
+  lastFraction = ''
+  lastPercent = ''
+  lastCinema = false
+  lastFalling = false
+  hud.classList.remove('falling', 'cinema')
+  wipe.hidden = true
   hud.classList.toggle('watching',ride.mode==='view')
-  el('skip').hidden = ride.mode!=='view'
+  skipBtn.hidden = ride.mode!=='view'
   revealPlayer()
-  el('run-name').textContent = ride.course.name
+  runName.textContent = ride.course.name
   updateHud(ride)
 }
 
 export function updateHud(ride: Ride) {
   if (ride.mode === 'view') {
-    hud.classList.toggle('cinema',performance.now()>watchUntil)
+    const cinema = performance.now() > watchUntil
+    if (cinema !== lastCinema) {
+      lastCinema = cinema
+      hud.classList.toggle('cinema', cinema)
+    }
     return
   }
-  timer.textContent = clock(ride.elapsed)
-  speed.textContent = String(Math.round(ride.speed*3.6))
+  const timeText = clock(ride.elapsed)
+  if (timeText !== lastTimer) {
+    lastTimer = timeText
+    timer.textContent = timeText
+  }
+  const speedText = String(Math.round(ride.speed*3.6))
+  if (speedText !== lastSpeed) {
+    lastSpeed = speedText
+    speed.textContent = speedText
+  }
   const fraction = ride.s / ride.course.length
-  progress.style.setProperty('--fraction',String(fraction))
+  const fractionText = String(fraction)
+  if (fractionText !== lastFraction) {
+    lastFraction = fractionText
+    progress.style.setProperty('--fraction', fractionText)
+  }
   const percent = String(Math.floor(fraction*100))
-  if (progress.getAttribute('aria-valuenow') !== percent) progress.setAttribute('aria-valuenow',percent)
+  if (percent !== lastPercent) {
+    lastPercent = percent
+    progress.setAttribute('aria-valuenow', percent)
+  }
   // Freeze the attempt time on impact. View never enters this state.
-  if (!!ride.falling !== hud.classList.contains('falling')) {
-    hud.classList.toggle('falling', !!ride.falling)
-    el('wipe').hidden = !ride.falling
-    if (ride.falling) el('attempt').textContent = clock(ride.elapsed-ride.falling)
+  const falling = Boolean(ride.falling)
+  if (falling !== lastFalling) {
+    lastFalling = falling
+    hud.classList.toggle('falling', falling)
+    wipe.hidden = !falling
+    if (ride.falling) attempt.textContent = clock(ride.elapsed-ride.falling)
   }
 }
 

@@ -118,6 +118,7 @@ export function makeMotion(course: Course, particlesConfig?: ParticleConfig): Mo
       }`,
   })
   const particles = new Points(geo, material)
+  particles.renderOrder = 80
   particles.frustumCulled = false
   group.add(particles)
   // Tapered slips of air in the periphery. Only the thin ribbons are

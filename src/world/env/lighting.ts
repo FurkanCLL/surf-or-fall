@@ -86,7 +86,7 @@ export function applyStorybookLighting(material: MeshLambertMaterial, opts: Stor
   const scatterColor = new Color(palette.light).lerp(new Color(palette.horizon), 0.25)
 
   const hasSurface = Boolean(surfaceFragment && grain)
-  const cacheKey = `${hasSurface ? (surfaceKey ?? 'surf') : 'plain'}+sb`
+  const cacheKey = `${hasSurface ? `${surfaceKey ?? 'surf'}${surfaceEmissive ? '+em' : ''}` : 'plain'}+sb`
   material.userData.storybook = true
   material.customProgramCacheKey = () => cacheKey
   material.onBeforeCompile = shader => {
@@ -136,22 +136,44 @@ export function applyStorybookLighting(material: MeshLambertMaterial, opts: Stor
     frag = frag.replace('#include <lights_lambert_pars_fragment>', storybookLambertPars)
 
     if (hasSurface && surfaceFragment) {
-      frag = frag.replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
+      // Hoist screen-space derivatives out of the non-uniform nearView branch for
+      // strict GLSL ES 3.00 compliance on mobile GPUs while skipping distant ALU/fetches.
+      const usesDerivatives = surfaceFragment.includes('dFdx(pos)') || surfaceFragment.includes('dFdy(pos)')
+      const derivDecls = usesDerivatives ? 'vec3 sbDpdx = dFdx(pos); vec3 sbDpdy = dFdy(pos);\n' : ''
+      const bodyFragment = usesDerivatives
+        ? surfaceFragment.replaceAll('dFdx(pos)', 'sbDpdx').replaceAll('dFdy(pos)', 'sbDpdy')
+        : surfaceFragment
+      const surfaceBlock = surfaceEmissive
+        ? `#include <color_fragment>
         {
           vec3 pos = vStorybookWorldPos;
+          ${derivDecls}float nearView = 1. - smoothstep(38., 176., length(pos - cameraPosition));
           vec2 uvRock = pos.xz + pos.y * vec2(.31, .85);
           float coarse = texture2D(surfaceNoise, uvRock * .00087).r;
-          float fine = texture2D(surfaceNoise, uvRock * .008).r;
-          vec3 color = diffuseColor.rgb;
-          ${surfaceFragment}
-          float nearView = 1. - smoothstep(38., 176., length(pos - cameraPosition));
-          color *= 1. + .105 * (fine - .5);
-          diffuseColor.rgb = mix(diffuseColor.rgb, color, nearView);
-          ${surfaceEmissive ?? ''}
-        }`,
-      )
+          if (nearView > 0.0) {
+            float fine = texture2D(surfaceNoise, uvRock * .008).r;
+            vec3 color = diffuseColor.rgb;
+            ${bodyFragment}
+            color *= 1. + .105 * (fine - .5);
+            diffuseColor.rgb = mix(diffuseColor.rgb, color, nearView);
+          }
+          ${surfaceEmissive}
+        }`
+        : `#include <color_fragment>
+        {
+          vec3 pos = vStorybookWorldPos;
+          ${derivDecls}float nearView = 1. - smoothstep(38., 176., length(pos - cameraPosition));
+          if (nearView > 0.0) {
+            vec2 uvRock = pos.xz + pos.y * vec2(.31, .85);
+            float coarse = texture2D(surfaceNoise, uvRock * .00087).r;
+            float fine = texture2D(surfaceNoise, uvRock * .008).r;
+            vec3 color = diffuseColor.rgb;
+            ${bodyFragment}
+            color *= 1. + .105 * (fine - .5);
+            diffuseColor.rgb = mix(diffuseColor.rgb, color, nearView);
+          }
+        }`
+      frag = frag.replace('#include <color_fragment>', surfaceBlock)
     }
 
     // Grounded contact darkening near water/base level plus soft upward sky-fill.
@@ -182,11 +204,15 @@ export function applyStorybookLighting(material: MeshLambertMaterial, opts: Stor
         #else
           float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
         #endif
-        vec3 sbViewDir = normalize( vStorybookWorldPos - cameraPosition );
-        float sbSunGlow = pow( max( dot( sbViewDir, uSunDir ), 0.0 ), 4.0 );
-        vec3 sbScatter = linearToOutputTexel( vec4( uSunScatterColor, 1.0 ) ).rgb;
-        vec3 sbFogCol = mix( fogColor, sbScatter, sbSunGlow * uSunScatter );
-        gl_FragColor.rgb = mix( gl_FragColor.rgb, sbFogCol, fogFactor );
+        if ( fogFactor > 0.001 ) {
+          vec3 sbViewDir = normalize( vStorybookWorldPos - cameraPosition );
+          float sbDot = max( dot( sbViewDir, uSunDir ), 0.0 );
+          float sbDot2 = sbDot * sbDot;
+          float sbSunGlow = sbDot2 * sbDot2;
+          vec3 sbScatter = linearToOutputTexel( vec4( uSunScatterColor, 1.0 ) ).rgb;
+          vec3 sbFogCol = mix( fogColor, sbScatter, sbSunGlow * uSunScatter );
+          gl_FragColor.rgb = mix( gl_FragColor.rgb, sbFogCol, fogFactor );
+        }
       #endif`,
     )
 

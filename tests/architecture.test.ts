@@ -2,11 +2,15 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { test } from 'node:test'
-import { DataTexture, Mesh, RedFormat } from 'three'
+import { DataTexture, FogExp2, Mesh, RedFormat } from 'three'
 import { courses } from '../src/maps/courses'
 import { getMapWorld, mapWorlds } from '../src/maps/worlds'
+import { makeAtmosphere } from '../src/world/atmosphere'
+import { createCanvasAtlas } from '../src/world/env/atlas'
 import { Landscape } from '../src/world/env/kit'
+import { makeMotion } from '../src/world/motion'
 import { makeScenery } from '../src/world/scenery'
+import { makeTrack } from '../src/world/track'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -179,5 +183,77 @@ test('soft geometry helpers produce finite vertices without advancing rand()', (
   assert.ok(pos.count > 0)
   for (let i = 0; i < pos.count; i++) {
     assert.ok(Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i)))
+  }
+})
+
+test('rendering pipeline enforces front-to-back Early-Z order and pre-pass reflection hooks', () => {
+  const sample = courses[0]
+  const world = getMapWorld(sample.id)
+  const air = makeAtmosphere(sample, world)
+  assert.equal(typeof air.renderReflection, 'function')
+
+  const meshes: Mesh[] = []
+  air.group.traverse(obj => { if (obj instanceof Mesh) meshes.push(obj) })
+  const water = meshes.find(m => (m as Mesh & { isReflector?: boolean }).isReflector)
+  const sky = meshes.find(m => m.renderOrder === 50)
+  assert.ok(water, 'reflective map exposes planar reflector water mesh')
+  assert.equal(water.renderOrder, 10, 'water renders after track and scenery for Early-Z')
+  assert.ok(sky, 'procedural sky renders at renderOrder 50')
+
+  const prevDoc = globalThis.document
+  const stubCtx = {
+    fillStyle: '', font: '', textAlign: '',
+    fillRect() {}, fillText() {}, save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+  }
+  ;(globalThis as unknown as { document: unknown }).document = {
+    createElement: () => ({ width: 0, height: 0, getContext: () => stubCtx }),
+  }
+  try {
+    const track = makeTrack(sample, world, new FogExp2(world.palette.haze, 0.0034))
+    let checkedTrackMeshes = 0
+    track.traverse(obj => {
+      if (obj instanceof Mesh) {
+        assert.equal(obj.renderOrder, -10, 'opaque track meshes render first for Early-Z')
+        checkedTrackMeshes++
+      }
+    })
+    assert.ok(checkedTrackMeshes > 0)
+  } finally {
+    ;(globalThis as unknown as { document: unknown }).document = prevDoc
+  }
+
+  const motion = makeMotion(sample, world.particles)
+  const orders = motion.group.children.map(ch => ch.renderOrder)
+  assert.ok(orders.includes(80) && orders.includes(90), 'particles and streaks render after sky')
+
+  air.dispose()
+  motion.dispose()
+})
+
+test('createCanvasAtlas returns null without DOM and caches painted bitmaps with fresh textures', () => {
+  assert.equal(createCanvasAtlas(1234, () => {}), null)
+  const prevDoc = globalThis.document
+  const stubCtx = { save() {}, restore() {}, beginPath() {}, rect() {}, clip() {} }
+  let canvasCreates = 0
+  ;(globalThis as unknown as { document: unknown }).document = {
+    createElement: () => {
+      canvasCreates++
+      return { width: 0, height: 0, getContext: () => stubCtx }
+    },
+  }
+  try {
+    let paints = 0
+    const painter = () => { paints++ }
+    const t1 = createCanvasAtlas(9911, painter, { grid: 2, size: 64 })
+    const t2 = createCanvasAtlas(9911, painter, { grid: 2, size: 64 })
+    assert.ok(t1 && t2)
+    assert.notEqual(t1, t2, 'each load gets a fresh CanvasTexture for independent GPU disposal')
+    assert.equal(t1.image, t2.image, 'revisited atlas reuses cached CPU canvas bitmap')
+    assert.equal(canvasCreates, 1)
+    assert.equal(paints, 4)
+    t1.dispose()
+    t2.dispose()
+  } finally {
+    ;(globalThis as unknown as { document: unknown }).document = prevDoc
   }
 })

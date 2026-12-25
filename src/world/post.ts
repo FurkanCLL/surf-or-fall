@@ -1,6 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, HalfFloatType, LinearFilter, Mesh, OrthographicCamera,
-  Scene, ShaderMaterial, Vector2, type PerspectiveCamera, type WebGLRenderer, WebGLRenderTarget,
+  RGBAFormat, RGBFormat, Scene, ShaderMaterial, UnsignedInt101111Type, Vector2,
+  type PerspectiveCamera, type RenderTargetOptions, type WebGLRenderer, WebGLRenderTarget,
 } from 'three'
 import type { Preferences } from '../game/profile'
 import { resolveGraphics } from './env/lighting'
@@ -144,6 +145,7 @@ function makeTriangleGeometry() {
 // Bypasses all render targets cleanly when inactive (Low quality or scaled Auto).
 export class PostPipeline {
   private supported = false
+  private usePackedHdr = false
   private pixelWidth = 1
   private pixelHeight = 1
   private samples = 2
@@ -168,9 +170,10 @@ export class PostPipeline {
   constructor(private renderer: WebGLRenderer, quality: Preferences['quality']) {
     this.samples = quality === 'High' ? 4 : 2
     const gl = renderer.getContext()
+    this.usePackedHdr = Boolean(renderer.capabilities.isWebGL2 && gl.getExtension('EXT_color_buffer_float'))
     this.supported = Boolean(
       renderer.capabilities.isWebGL2 &&
-      (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float')),
+      (this.usePackedHdr || gl.getExtension('EXT_color_buffer_half_float')),
     )
 
     this.quadGeo = makeTriangleGeometry()
@@ -214,6 +217,31 @@ export class PostPipeline {
     this.quadScene.add(this.quad)
   }
 
+  private targetOptions(depthBuffer: boolean, samples: number): RenderTargetOptions {
+    // Prefer 32-bit R11F_G11F_B10F HDR buffers to halve MSAA and bloom bandwidth.
+    if (this.usePackedHdr) {
+      return {
+        format: RGBFormat,
+        type: UnsignedInt101111Type,
+        internalFormat: 'R11F_G11F_B10F',
+        minFilter: LinearFilter,
+        magFilter: LinearFilter,
+        depthBuffer,
+        stencilBuffer: false,
+        samples,
+      }
+    }
+    return {
+      format: RGBAFormat,
+      type: HalfFloatType,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      depthBuffer,
+      stencilBuffer: false,
+      samples,
+    }
+  }
+
   private ensureTargets() {
     if (!this.supported) return false
     const w = Math.max(1, this.pixelWidth)
@@ -224,24 +252,11 @@ export class PostPipeline {
     const eh = Math.max(1, h >> 3)
 
     if (!this.sceneTarget) {
-      const targetOpts = {
-        type: HalfFloatType,
-        minFilter: LinearFilter,
-        magFilter: LinearFilter,
-        depthBuffer: true,
-        stencilBuffer: false,
-        samples: this.samples,
-      }
-      this.sceneTarget = new WebGLRenderTarget(w, h, targetOpts)
-      this.brightTarget = new WebGLRenderTarget(qw, qh, {
-        type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, stencilBuffer: false,
-      })
-      this.blurA = new WebGLRenderTarget(ew, eh, {
-        type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, stencilBuffer: false,
-      })
-      this.blurB = new WebGLRenderTarget(qw, qh, {
-        type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, stencilBuffer: false,
-      })
+      this.sceneTarget = new WebGLRenderTarget(w, h, this.targetOptions(true, this.samples))
+      const bloomOpts = this.targetOptions(false, 0)
+      this.brightTarget = new WebGLRenderTarget(qw, qh, bloomOpts)
+      this.blurA = new WebGLRenderTarget(ew, eh, bloomOpts)
+      this.blurB = new WebGLRenderTarget(qw, qh, bloomOpts)
     } else if (this.sceneTarget.width !== w || this.sceneTarget.height !== h) {
       this.sceneTarget.setSize(w, h)
       this.brightTarget!.setSize(qw, qh)
@@ -252,6 +267,13 @@ export class PostPipeline {
     this.downMat.uniforms.uHalfPixel.value.set(1 / qw, 1 / qh)
     this.upMat.uniforms.uHalfPixel.value.set(this.bloomRadius / ew, this.bloomRadius / eh)
     return true
+  }
+
+  private checkTargetsComplete(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+    this.renderer.setRenderTarget(this.sceneTarget!)
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false
+    this.renderer.setRenderTarget(this.brightTarget!)
+    return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE
   }
 
   setSamples(samples: number) {
@@ -286,8 +308,15 @@ export class PostPipeline {
 
   private renderPass(target: WebGLRenderTarget | null, mat: ShaderMaterial) {
     this.quad.material = mat
-    this.renderer.setRenderTarget(target)
-    this.renderer.render(this.quadScene, this.quadCamera)
+    // Fullscreen triangle overwrites every pixel, so skip redundant gl.clear().
+    const prevAutoClear = this.renderer.autoClear
+    this.renderer.autoClear = false
+    try {
+      this.renderer.setRenderTarget(target)
+      this.renderer.render(this.quadScene, this.quadCamera)
+    } finally {
+      this.renderer.autoClear = prevAutoClear
+    }
   }
 
   render(scene: Scene, camera: PerspectiveCamera, active: boolean) {
@@ -307,37 +336,31 @@ export class PostPipeline {
     }
 
     const prevTarget = this.renderer.getRenderTarget()
-    this.renderer.setRenderTarget(this.sceneTarget!)
     if (!this.validated) {
       // Check framebuffer completeness once per target creation so steady frames avoid GPU stalls.
       const gl = this.renderer.getContext()
-      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-        if (this.samples > 0) {
-          this.setSamples(0)
-          if (!this.ensureTargets()) {
-            this.renderer.setRenderTarget(prevTarget)
-            this.renderer.render(scene, camera)
-            return
-          }
-          this.renderer.setRenderTarget(this.sceneTarget!)
-          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-            this.supported = false
-            this.releaseTargets()
-            this.renderer.setRenderTarget(prevTarget)
-            this.renderer.render(scene, camera)
-            return
-          }
-        } else {
-          this.supported = false
-          this.releaseTargets()
-          this.renderer.setRenderTarget(prevTarget)
-          this.renderer.render(scene, camera)
-          return
-        }
+      let ok = this.checkTargetsComplete(gl)
+      if (!ok && this.usePackedHdr) {
+        this.usePackedHdr = false
+        this.releaseTargets()
+        ok = this.ensureTargets() && this.checkTargetsComplete(gl)
+      }
+      if (!ok && this.samples > 0) {
+        this.samples = 0
+        this.releaseTargets()
+        ok = this.ensureTargets() && this.checkTargetsComplete(gl)
+      }
+      if (!ok) {
+        this.supported = false
+        this.releaseTargets()
+        this.renderer.setRenderTarget(prevTarget)
+        this.renderer.render(scene, camera)
+        return
       }
       this.validated = true
     }
 
+    this.renderer.setRenderTarget(this.sceneTarget!)
     this.renderer.render(scene, camera)
 
     if (this.bloomStrength > 0) {

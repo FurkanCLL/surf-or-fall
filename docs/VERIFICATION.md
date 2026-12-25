@@ -1,6 +1,19 @@
-# Surf or Fall · 0.9.0 checks
+# Surf or Fall · 0.9.1 checks
 
-## Release summary (0.9.0)
+## Release summary (0.9.1)
+
+- `npm test`: **48/48 passed** (adds 2 tests in `tests/architecture.test.ts` verifying front-to-back Early-Z `renderOrder` layers, pre-pass `renderReflection` hook, and Node-safe LRU canvas bitmap caching in `createCanvasAtlas`).
+- `npm run build`: TypeScript (`tsc --noEmit`), Vite production bundle, static policy pages, and portable `Surf-or-Fall.html` built cleanly with 0 errors.
+- `npm run test:browser`: Chrome offline menu (`menu.mjs`), full real-time Islands Play + Venice -> Paper World -> Islands View runs (`game.mjs`), and 9-track audio mixer (`sound.mjs`) all passed.
+- **Hardware GPU timer query benchmark (`EXT_disjoint_timer_query_webgl2`, Intel(R) Graphics `0x00007D67`, D3D11 ANGLE, `1920x1080 @ 1.5 DPR`):**
+  - `Auto` (`2.2M` px, 2x MSAA): baseline `7.90 ms` (`127 FPS`) -> **`5.40 ms` (`185 FPS`)**, `-31.6%` GPU frame time; 22/23 courses at `139-266 FPS` (`sunset-bay` `5.06 ms / 198 FPS`, `venice` `11.01 -> 7.06 ms / 142 FPS`, `typhoon` `10.09 -> 4.94 ms / 202 FPS`, `cloudspire` `7.93 -> 4.55 ms / 220 FPS`, `paper-world` `8.47 -> 5.07 ms / 197 FPS`, `golden-fields` `6.46 ms / 155 FPS` isolated and `10.16 ms` cold-transition in 23-map sweep).
+  - `High` (`3.6M` px, 4x MSAA): baseline `14.54 ms` (`69 FPS`) -> **`10.17 ms` (`98 FPS`)**, `-30.1%` GPU frame time.
+  - **23-map GPU memory soak:** Pass 1 = `50` geometries / `8` textures; Pass 2 = `50` geometries / `8` textures (flat, zero leaks), with **0 console errors and 0 console warnings**.
+- **Visual parity (`1280x720` BEFORE vs AFTER captures, 10 shots):** `venice_900_High` `0.706`, `venice_900_Auto` `0.706`, `cloudspire_1200_High` `0.761`, `moonveil_1400_High` `0.784`, `sunset-bay_210_High` `0.829`, `ronin_800_High` `0.870`, `golden-fields_800_High` `0.916`, `skyline_450_High` `0.986`, `sunset-bay_preview_Auto` `1.018`, `paper-world_950_High` `1.212` RMSE (0-255 scale).
+- **Persistent independent ADO review:** `9.13 / 10` **PASS** (0 Critical, 0 Major). Four minor hardening refinements (widened `fwidth` guard margins in `track.ts`, hoisted `dFdx`/`dFdy` in `lighting.ts`, `SceneAnimation.target` exclusion and redundant matrix-call cleanup in `view.ts`, and optional `cacheKey` in `atlas.ts`) were applied and re-verified after review.
+- **Additional limits for `0.9.1`:** `Low`-quality visual appearance without swapchain MSAA and GPU driver fallback ladders (`R11F_G11F_B10F` -> `HalfFloatType` -> `samples = 0` -> bypass) were audited statically rather than fault-injected on legacy hardware; sustained FPS on discrete desktop GPUs and mobile devices was not separately profiled here.
+
+## Previous release · 0.9.0 checks
 
 - `npm test`: **46/46 passed** (adds 2 tests in `tests/architecture.test.ts` verifying custom `onBeforeCompile` preservation and finite/non-advancing `kit.ts` soft geometry helpers; all clearance, finish skyline, waterfall continuity, determinism, medal, profile, sound, and em-dash tests green).
 - `npm run build`: TypeScript, Vite, Pages, and offline portable `Surf-or-Fall.html` built cleanly with all 23 regenerated map covers and `public/share.jpg`.

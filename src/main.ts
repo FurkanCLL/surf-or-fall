@@ -307,7 +307,7 @@ canvas.addEventListener('webglcontextlost',event => {
 })
 canvas.addEventListener('webglcontextrestored',() => requestAnimationFrame(redraw))
 
-if (canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance'})) {
+if (canvas.getContext('webgl2',{antialias:false,powerPreference:'high-performance'})) {
   view = new View(canvas,profile.settings)
   controls()
   load(profile.course)

@@ -16,6 +16,7 @@ export interface AtlasOptions {
   grid?: number
   size?: number
   anisotropy?: number
+  cacheKey?: string
 }
 
 function makeRng(seed: number): AtlasRng {
@@ -26,26 +27,48 @@ function makeRng(seed: number): AtlasRng {
   }
 }
 
+const ATLAS_CACHE_LIMIT = 8
+// LRU cache of painted CPU canvases; Map insertion order tracks recency.
+// Keyed by seed, grid, size, and painter source so repeated map visits reuse
+// the 2D bitmap without repainting while still issuing a fresh CanvasTexture.
+const canvasCache = new Map<string, HTMLCanvasElement>()
+
 // Deterministic 4x4 (1536x1536 by default) procedural canvas atlas helper.
-// Call only in a browser context; tile helpers stay lightweight and reusable.
-export function createCanvasAtlas(seed: number, paintTile: TilePainter, opts?: AtlasOptions) {
+// Safe in Node (returns null when document is absent); tile helpers stay reusable.
+export function createCanvasAtlas(seed: number, paintTile: TilePainter, opts?: AtlasOptions): CanvasTexture | null {
+  if (typeof document === 'undefined') return null
   const grid = opts?.grid ?? 4
   const size = opts?.size ?? 1536
   const tile = Math.floor(size / grid)
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = tile * grid
-  const ctx = canvas.getContext('2d')!
-  const rand = makeRng(seed)
-  for (let row = 0; row < grid; row++) {
-    for (let col = 0; col < grid; col++) {
-      const idx = row * grid + col
-      ctx.save()
-      ctx.beginPath()
-      ctx.rect(col * tile, row * tile, tile, tile)
-      ctx.clip()
-      paintTile(ctx, col * tile, row * tile, tile, idx, rand)
-      ctx.restore()
+  // Cache assumes paintTile is pure unless an explicit cacheKey is supplied.
+  const key = opts?.cacheKey
+    ? `${seed >>> 0}:${grid}:${size}:${opts.cacheKey}`
+    : `${seed >>> 0}:${grid}:${size}:${paintTile.toString()}`
+  let canvas = canvasCache.get(key)
+  if (canvas) {
+    canvasCache.delete(key)
+    canvasCache.set(key, canvas)
+  } else {
+    canvas = document.createElement('canvas')
+    canvas.width = canvas.height = tile * grid
+    const ctx = canvas.getContext('2d')!
+    const rand = makeRng(seed)
+    for (let row = 0; row < grid; row++) {
+      for (let col = 0; col < grid; col++) {
+        const idx = row * grid + col
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(col * tile, row * tile, tile, tile)
+        ctx.clip()
+        paintTile(ctx, col * tile, row * tile, tile, idx, rand)
+        ctx.restore()
+      }
     }
+    if (canvasCache.size >= ATLAS_CACHE_LIMIT) {
+      const oldest = canvasCache.keys().next().value
+      if (oldest !== undefined) canvasCache.delete(oldest)
+    }
+    canvasCache.set(key, canvas)
   }
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace

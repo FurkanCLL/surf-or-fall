@@ -1,6 +1,12 @@
 # Surf or Fall roadmap
 
-## Playable prototype · 0.9.0
+## Playable prototype · 0.9.1
+
+- **Zero-visual-loss WebGL 2 optimization pass.** Cut hardware GPU frame times across all 23 courses by ~31% on `Auto` (`7.90 ms -> 5.40 ms`, **185 FPS average**, 22/23 courses at `139-266 FPS`, Venice `91 -> 142 FPS`, Typhoon `99 -> 202 FPS`, Paper World `118 -> 197 FPS`) and ~30% on `High` (`14.54 ms -> 10.17 ms`, **98 FPS average**) with identical storybook visuals (`RMSE 0.71-1.21 / 255` across 10 before/after captures) and flat GPU memory (`50` geometries / `8` textures across 23-map cycles).
+- **Pipeline, shader and runtime improvements.** Added 32-bit packed HDR (`R11F_G11F_B10F`) MSAA/bloom/reflection targets with automatic `HalfFloatType` fallback, removed redundant swapchain double-MSAA, moved planar water reflections to a pre-pass with strict front-to-back Early-Z draw order (`track -10 -> scenery 0 -> water 10 -> sky 50 -> particles 80 -> streaks 90`), tightened fog-exact `camera.far` with an infinite-depth sky dome, compiled static shader flags via GLSL `defines` with lossless early-outs in `skyShader`, `oceanShader`, `lighting.ts`, and `deckFragment`, froze static scene transforms, added an 8-entry LRU CPU bitmap cache for procedural canvas atlases, and converted the HUD progress runner to GPU-composited `transform` with dirty-checked DOM updates.
+- **Verification and review.** Passed `48/48` unit tests (adding Early-Z renderOrder, pre-pass reflection, and atlas-cache tests), production + portable builds, full Chrome browser suite (`menu`, `game`, `sound`), and persistent independent ADO review (`9.13/10` PASS, 0 Critical/Major blockers).
+
+## Previous update · 0.9.0
 
 - **Storybook graphics engine.** Added soft wrap-diffuse lighting, warm shadow bounce, grounded AO, atmospheric sun-scatter fog, soft shadows, beveled geometry helpers, reusable procedural canvas atlases (`src/world/env/atlas.ts`), and an adaptive WebGL 2 Dual-Kawase bloom + soft filmic ACES post pipeline (`src/world/post.ts`) that bypasses itself and frees its FBOs on `Low` quality or scaled-down `Auto`.
 - **14-map depth overhaul (Islands flagship).** Overhauled `Islands` (`sunset-bay`) into a layered Mediterranean archipelago showcase (lighthouse headland, 2-story cottages, bank-facing waterfalls and sea arches, 3-masted galleon finale) and deepened 13 more routes (`Mountains`, `Canyon`, `Cherry Blossoms`, `Arctic`, `Ski Resort`, `Desert`, `Temples`, `Glacier`, `Sky Castle`, `Wind Farm`, `Alps`, `Badlands`, `Observatory`) with regional painted atlases, recessed multi-peak ridges, zero empty-ocean voids, and clear finish sightlines. All route layouts, IDs, seeds, medals, and records stayed identical.
