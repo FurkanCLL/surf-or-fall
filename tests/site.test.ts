@@ -11,6 +11,7 @@ test('the share card and installed game use real assets at the declared sizes',(
   const game = JSON.parse(home.match(/application\/ld\+json">([\s\S]*?)<\/script>/)![1])
   assert.equal(game.name,listing.name)
   assert.ok(game.description.includes(courses.length+' maps'))
+  assert.ok(listing.description.includes(courses.length+' maps'))
   assert.ok(home.includes('property="og:image" content="'+game.image+'"'))
   assert.ok(home.includes('name="twitter:image" content="'+game.image+'"'))
   assert.equal(new URL(game.image).origin,new URL(game.url).origin)

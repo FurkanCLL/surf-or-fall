@@ -22,6 +22,9 @@ import { eventideWorld } from './eventide/world'
 import { moonveilWorld } from './moonveil/world'
 import { veniceWorld } from './venice/world'
 import { paperWorldWorld } from './paper-world/world'
+import { brickBayWorld } from './brick-bay/world'
+import { windvaleWorld } from './windvale/world'
+import { clockworkWorld } from './clockwork/world'
 
 export const mapWorlds = new Map<string, MapWorld>()
 
@@ -35,6 +38,7 @@ registerMapWorld('red-mesa', redMesaWorld)
 registerMapWorld('skyline', skylineWorld)
 registerMapWorld('bloom', bloomWorld)
 registerMapWorld('polar-night', polarNightWorld)
+registerMapWorld('brick-bay', brickBayWorld)
 registerMapWorld('breakwater', breakwaterWorld)
 registerMapWorld('avalanche', avalancheWorld)
 registerMapWorld('dry-river', dryRiverWorld)
@@ -43,6 +47,7 @@ registerMapWorld('torii-pass', toriiPassWorld)
 registerMapWorld('ice-shelf', iceShelfWorld)
 registerMapWorld('cloudspire', cloudspireWorld)
 registerMapWorld('golden-fields', goldenFieldsWorld)
+registerMapWorld('windvale', windvaleWorld)
 registerMapWorld('typhoon', typhoonWorld)
 registerMapWorld('black-diamond', blackDiamondWorld)
 registerMapWorld('viper-canyon', viperCanyonWorld)
@@ -52,6 +57,7 @@ registerMapWorld('eventide', eventideWorld)
 registerMapWorld('moonveil', moonveilWorld)
 registerMapWorld('venice', veniceWorld)
 registerMapWorld('paper-world', paperWorldWorld)
+registerMapWorld('clockwork', clockworkWorld)
 
 export function getMapWorld(id: string): MapWorld {
   const registered = mapWorlds.get(id)

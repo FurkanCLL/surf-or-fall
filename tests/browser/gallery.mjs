@@ -31,7 +31,7 @@ try {
       return {index:courses.indexOf(course),name:course.name,high,turn}
     }))
   })
-  assert.equal(rows.length,23)
+  assert.equal(rows.length,26)
   mkdirSync('test-results',{recursive:true})
   const grid=await browser.newPage()
   const modes=process.argv.slice(2)

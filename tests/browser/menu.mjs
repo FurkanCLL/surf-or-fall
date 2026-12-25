@@ -9,9 +9,9 @@ const browser = await chromium.launch({ channel:process.argv[2] || 'chrome',args
 const errors = []
 const url = pathToFileURL('Surf-or-Fall.html').href
 const names = [
-  'Islands','Mountains','Canyon','Downtown','Cherry Blossoms','Arctic',
-  'Harbor','Ski Resort','Desert','Tokyo','Temples','Glacier','Sky Castle','Golden Fields',
-  'Wind Farm','Alps','Badlands','Metro','Kyoto','Observatory','Mushrooms','Venice','Paper World',
+  'Islands','Mountains','Canyon','Downtown','Cherry Blossoms','Arctic','Brick Bay',
+  'Harbor','Ski Resort','Desert','Tokyo','Temples','Glacier','Sky Castle','Golden Fields','Windvale',
+  'Wind Farm','Alps','Badlands','Metro','Kyoto','Observatory','Mushrooms','Venice','Paper World','Clockwork',
 ]
 mkdirSync('test-results',{recursive:true})
 async function open(width,height,touch=false) {
@@ -114,7 +114,7 @@ try {
   assert.equal(await page.locator('#shuffle').getAttribute('aria-pressed'),'true')
   for (const grade of ['Easy','Medium','Hard']) {
     await page.getByRole('button',{name:grade,exact:true}).click()
-    assert.equal(await page.locator('.card').count(),grade==='Easy' ? 6 : grade==='Medium' ? 8 : 9)
+    assert.equal(await page.locator('.card').count(),grade==='Easy' ? 7 : grade==='Medium' ? 9 : 10)
   }
   await page.locator('.card').filter({hasText:'Alps'}).click()
   assert.equal(await page.locator('#title').textContent(),'Alps')
@@ -169,7 +169,7 @@ try {
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.locator('#title').textContent(),'Badlands')
   await page.close()
-  console.log('Offline launch, all 23 previews, difficulty filters, selection and settings passed')
+  console.log('Offline launch, all 26 previews, difficulty filters, selection and settings passed')
 
   const mobile = await open(390,844,true)
   assert.equal(await mobile.locator('#fov').inputValue(),'88')
@@ -231,15 +231,15 @@ try {
   assert.ok(landscapeMark.x < mobile.viewportSize().width * 0.15)
   await shot(mobile,'landscape')
   await tap('prev')
-  assert.equal(await mobile.locator('#title').textContent(),'Golden Fields')
+  assert.equal(await mobile.locator('#title').textContent(),'Windvale')
   await mobile.locator('label[for=view]').tap()
   await tap('maps')
-  await mobile.locator('.card').filter({hasText:'Paper World'}).tap()
-  await shot(mobile,'paper-menu')
+  await mobile.locator('.card').filter({hasText:'Clockwork'}).tap()
+  await shot(mobile,'clockwork-menu')
   await mobile.setViewportSize({width:390,height:844})
-  await shot(mobile,'paper-portrait')
+  await shot(mobile,'clockwork-portrait')
   await mobile.setViewportSize({width:844,height:390})
-  assert.equal(await mobile.locator('#title').textContent(),'Paper World')
+  assert.equal(await mobile.locator('#title').textContent(),'Clockwork')
   await tap('surf')
   assert.equal(await mobile.locator('#pad').count(),0)
   await tap('pause')

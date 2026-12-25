@@ -1,6 +1,19 @@
-# Surf or Fall · 0.9.1 checks
+# Surf or Fall · 0.10.0 checks
 
-## Release summary (0.9.1)
+## Release summary (0.10.0)
+
+- `npm test`: **48/48 passed** across all **26 courses** (`7 Easy`, `9 Medium`, `10 Hard`), including new `public/site.webmanifest` count verification in `tests/site.test.ts`, corridor clearance across all 18 new `userData.spin` meshes, finish sightline `>= 4` on every course, SHA-256 determinism, medal reachability, and zero core/cross-map boundary violations.
+- `npm run build`: TypeScript (`tsc --noEmit`), Vite bundle, static pages, and portable `Surf-or-Fall.html` (embedding all 26 map covers) built cleanly in ~234 ms.
+- `npm run test:browser`: Chrome offline menu (`menu.mjs`, 26 previews, `7/9/10` difficulty filters, Wind Farm -> Windvale backtrack, Clockwork -> Islands wrap), real-time Islands Play (`35.723 s`) + Venice -> Paper World -> Clockwork -> Islands View run (`game.mjs`), and 9-track audio mixer (`sound.mjs`) all passed.
+- **Hardware GPU benchmark & 26-map memory soak (`Intel(R) Graphics 0x00007D67`, D3D11 ANGLE, `1920x1080 @ 1.5 DPR`):**
+  - `clockwork`: `3.69 ms` (`271 FPS` Auto) / `18.05 ms` (`55 FPS` High); `53,066` tris / `33` batches; 12/16 double jumps, 22 boosts (`pilot: 56.51 s`, `22/22` boosts).
+  - `brick-bay`: `4.26 ms` (`235 FPS` Auto) / `10.63 ms` (`94 FPS` High); `142,298` tris / `21` batches; 0 double jumps, 16 boosts (`pilot: 52.29 s`, `16/16` boosts).
+  - `windvale`: `6.08 ms` (`164 FPS` Auto) / `15.81 ms` (`63 FPS` High); `140,777` tris / `32` batches; 4/12 double jumps, 20 boosts (`pilot: 59.71 s`, `20/20` boosts).
+  - `sunset-bay` (Positano rework): `9.06 ms` (`110 FPS` Auto) / `10.32 ms` (`97 FPS` High); `244,982` tris / `18` batches; `course.ts` untouched.
+  - **26-map GPU memory cycle:** Pass 1 = `63` geometries / `8` textures; Pass 2 = `63` geometries / `8` textures (flat, zero leaks, 0 console errors, 0 console warnings).
+- **Art assets & persistent independent ADO review:** Regenerated all 26 covers (`public/maps/*.jpg`) and `public/share.jpg`. Inspected 15-station route contact sheets (`0.jpg`, `6.jpg`, `15.jpg`, `25.jpg`), phone portrait previews (`430x880`), and high-res hero captures. Persistent reviewer verdict: **9.14 / 10 PASS** (0 Critical, 0 Major). Both minor findings (`public/site.webmanifest` count + `fwidth` guard margins in `windvale`/`clockwork` custom decks) were fixed and re-verified before commit.
+
+## Previous release · 0.9.1 checks
 
 - `npm test`: **48/48 passed** (adds 2 tests in `tests/architecture.test.ts` verifying front-to-back Early-Z `renderOrder` layers, pre-pass `renderReflection` hook, and Node-safe LRU canvas bitmap caching in `createCanvasAtlas`).
 - `npm run build`: TypeScript (`tsc --noEmit`), Vite production bundle, static policy pages, and portable `Surf-or-Fall.html` built cleanly with 0 errors.

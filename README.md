@@ -20,14 +20,14 @@ Start on **Islands**. Press Space just before the striped edge. Aim for the pain
 
 **Play** saves your best times and a line you can race against. A fall starts a fresh attempt. Your records stay in this browser.
 
-**View** lets the game take over. It rides all 23 maps without touching your scores. Pick **Random** in Maps to shuffle the route order in either mode.
+**View** lets the game take over. It rides all 26 maps without touching your scores. Pick **Random** in Maps to shuffle the route order in either mode.
 
 ## A few places to start
 
-| [Mountains](public/maps/snowline.jpg) | [Golden Fields](public/maps/golden-fields.jpg) | [Paper World](public/maps/paper-world.jpg) |
+| [Brick Bay](public/maps/brick-bay.jpg) | [Windvale](public/maps/windvale.jpg) | [Clockwork](public/maps/clockwork.jpg) |
 | --- | --- | --- |
-| ![Balloons above a mountain lake](public/maps/snowline.jpg) | ![Swaying golden wheat and windmills](public/maps/golden-fields.jpg) | ![Folded origami peaks and paper cranes](public/maps/paper-world.jpg) |
-| **Easy** · Follow the waterfalls through the valley. | **Medium** · Carve past swaying wheat fields, giant trees, windmills and a stone aqueduct. | **Hard** · Soar between folded origami mountains, flapping paper cranes and five double jumps. |
+| ![Studded toy brick harbor and castle](public/maps/brick-bay.jpg) | ![Sunlit anime valley, windmills and cathedral](public/maps/windvale.jpg) | ![Rotating brass gears, airships and celestial orrery](public/maps/clockwork.jpg) |
+| **Easy** · Surf glossy brick tiles past a toy harbor, train viaduct, pirate ship and dragon castle. | **Medium** · Glide through a cel-shaded emerald valley with spinning windmills, floating rune isles and a grand cathedral. | **Hard** · Chain twelve wide double jumps into landing boosts through giant brass gears, airships and a celestial orrery. |
 
 If you like exploring, look for the lantern dragon over Kyoto’s night market. The view on the way in is different from the one you get looking down from the next jump.
 

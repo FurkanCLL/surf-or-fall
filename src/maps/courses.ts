@@ -23,6 +23,9 @@ import { eventideLayout } from './eventide/course'
 import { groveLayout } from './moonveil/course'
 import { venice } from './venice/course'
 import { paperWorld } from './paper-world/course'
+import { brickBayLayout } from './brick-bay/course'
+import { windvale } from './windvale/course'
+import { clockwork } from './clockwork/course'
 
 const layouts: Layout[] = [
   sunsetBayLayout,
@@ -31,6 +34,7 @@ const layouts: Layout[] = [
   skylineLayout,
   bloomLayout,
   polarNightLayout,
+  brickBayLayout,
   breakwaterLayout,
   avalancheLayout,
   dryRiverLayout,
@@ -47,7 +51,9 @@ const layouts: Layout[] = [
   groveLayout,
   venice,
   goldenFields,
+  windvale,
   paperWorld,
+  clockwork,
 ]
 
 // One order for the picker, menu arrows, results and spectator playlist.

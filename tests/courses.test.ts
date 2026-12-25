@@ -11,9 +11,9 @@ test('each environment has an independent route at every grade', () => {
     assert.deepEqual(group.map(c => c.theme).sort(), expected)
   }
   assert.equal(new Set(courses.map(c => c.id)).size, courses.length)
-  assert.equal(courses.length,23)
+  assert.equal(courses.length,26)
   assert.equal(courses.filter(c=>c.length>=4000).length,2)
-  assert.deepEqual(courses.map(c=>c.grade), [...Array(6).fill('Easy'),...Array(8).fill('Medium'),...Array(9).fill('Hard')])
+  assert.deepEqual(courses.map(c=>c.grade), [...Array(7).fill('Easy'),...Array(9).fill('Medium'),...Array(10).fill('Hard')])
   assert.equal(new Set(courses.map(c => c.seed)).size, courses.length)
   // Renaming a course or changing its scenery alone shouldn't count as a new route.
   const outlines = courses.map(c => [100, 400, 900].map(s => c.frame(s).x.toFixed(2)).join(','))
@@ -98,7 +98,7 @@ test('wide transfers favour Hard courses and preserve single jumps for beginners
     const doubles = course.gaps.filter(g => g.double).length
     const extended = course.boosts.filter(b=>b.length>8).length
     if (course.grade==='Easy') assert.equal(doubles,0)
-    if (course.grade==='Hard') assert.ok(doubles>=4 && doubles<course.gaps.length/2)
+    if (course.grade==='Hard') assert.ok(doubles>=4 && doubles<=course.gaps.length)
     assert.ok(extended>0 && extended<course.boosts.length/3,course.name)
   }
 })

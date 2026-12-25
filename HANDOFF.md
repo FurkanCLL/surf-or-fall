@@ -4,7 +4,7 @@
 
 **Start here if you are taking over the project.** Surf or Fall is a first-person browser game for people who love the sensation of Counter-Strike surf and find its controls hard to learn. The camera takes the bends. The player reads the ramp, times the jump and chooses a fast line. Someone who just wants to watch can leave View running.
 
-**Where we left off.** The reference build is `0.9.0` (soft storybook graphics engine, adaptive bloom, streamlined controls, and 14-map depth overhaul over the `0.8.2` modular map architecture). It has 23 courses organized as independent modules under `src/maps/<id>/`, with reusable procedural canvas atlases and bevel helpers under `src/world/env/`. Check the current branch and package version before relying on snapshot numbers here.
+**Where we left off.** The reference build is `0.10.0` (26 courses: zero-visual-loss WebGL 2 optimization pass, Positano/Amalfi coastal rework of `Islands`, and three bespoke worlds: `Brick Bay`, `Windvale`, and `Clockwork`). Every course lives as an independent module under `src/maps/<id>/`, with reusable procedural canvas atlases and bevel helpers under `src/world/env/`. Check the current branch and package version before relying on snapshot numbers here.
 
 **Working on one issue?** Jump to [game feel](#what-should-survive-a-rewrite), [code paths](#follow-one-frame-through-the-code), [environment art](#build-a-place-the-player-can-remember), [new courses](#adding-a-course), [interface and sound](#details-that-affect-the-feel) or [verification](#verify-and-ship).
 
